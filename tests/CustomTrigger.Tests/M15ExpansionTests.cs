@@ -228,6 +228,8 @@ internal static partial class Program
             AutomationPeer peer = UIElementAutomationPeer.CreatePeerForElement(card);
             True(peer.GetPattern(PatternInterface.ScrollItem) is IScrollItemProvider,
                 "Rule and block cards must expose the real WPF ScrollItemPattern peer.");
+            True(peer.GetPattern(PatternInterface.Invoke) is IInvokeProvider,
+                "Adaptive block summaries must expose the InvokePattern used by the drag verifier.");
         });
 
         string root = FindProjectRoot();

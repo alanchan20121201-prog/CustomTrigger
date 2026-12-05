@@ -23,8 +23,6 @@
                         Style="{StaticResource TextLinkButton}"
                         Click="Close_Click"
                         AutomationProperties.Name="返回主視窗" />
-                <TextBlock Text="執行歷史" Style="{StaticResource TextWindowStyle}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <Button Content="開啟日誌資料夾" DockPanel.Dock="Right"
                         HorizontalAlignment="Right" Click="OpenLogFolder_Click" />
             </DockPanel>
@@ -32,12 +30,15 @@
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
-            <Grid MaxWidth="920" Margin="36,40" HorizontalAlignment="Center">
+            <Grid x:Name="HistoryContentGrid" MaxWidth="920" Margin="36,40"
+                  HorizontalAlignment="Center">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
+                <!-- Forces the audited 920px content measure; it shrinks with the window. -->
+                <Border Width="920" Height="0" IsHitTestVisible="False" />
                 <StackPanel>
                     <TextBlock Text="執行歷史" Style="{StaticResource TextDisplayStyle}" />
                     <TextBlock x:Name="HeaderSummaryText" FontSize="13"

@@ -1,0 +1,258 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Generated from mockups/icons: Lucide v0.468.0, ISC. Do not edit by hand. -->
+    <GeometryGroup x:Key="Lucide.app-window">
+        <RectangleGeometry Rect="2,4,20,16" RadiusX="2" RadiusY="2" />
+        <PathGeometry Figures="M10 4v4" />
+        <PathGeometry Figures="M2 8h20" />
+        <PathGeometry Figures="M6 4v4" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.arrow-down">
+        <PathGeometry Figures="M12 5v14" />
+        <PathGeometry Figures="m19 12-7 7-7-7" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.arrow-up">
+        <PathGeometry Figures="m5 12 7-7 7 7" />
+        <PathGeometry Figures="M12 19V5" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.bell">
+        <PathGeometry Figures="M10.268 21a2 2 0 0 0 3.464 0" />
+        <PathGeometry Figures="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.braces">
+        <PathGeometry Figures="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1" />
+        <PathGeometry Figures="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.check">
+        <PathGeometry Figures="M20 6 9 17l-5-5" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.chevron-down">
+        <PathGeometry Figures="m6 9 6 6 6-6" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.chevron-left">
+        <PathGeometry Figures="m15 18-6-6 6-6" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.chevron-right">
+        <PathGeometry Figures="m9 18 6-6-6-6" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.chevrons-down-up">
+        <PathGeometry Figures="m7 20 5-5 5 5" />
+        <PathGeometry Figures="m7 4 5 5 5-5" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.circle-play">
+        <EllipseGeometry Center="12,12" RadiusX="10" RadiusY="10" />
+        <PathGeometry Figures="M 10,8 L 16,12 L 10,16 L 10,8 Z" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.clipboard">
+        <RectangleGeometry Rect="8,2,8,4" RadiusX="1" RadiusY="1" />
+        <PathGeometry Figures="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.clock">
+        <EllipseGeometry Center="12,12" RadiusX="10" RadiusY="10" />
+        <PathGeometry Figures="M 12,6 L 12,12 L 16,14" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.code">
+        <PathGeometry Figures="M 16,18 L 22,12 L 16,6" />
+        <PathGeometry Figures="M 8,6 L 2,12 L 8,18" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.copy">
+        <RectangleGeometry Rect="8,8,14,14" RadiusX="2" RadiusY="2" />
+        <PathGeometry Figures="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.ellipsis">
+        <EllipseGeometry Center="12,12" RadiusX="1" RadiusY="1" />
+        <EllipseGeometry Center="19,12" RadiusX="1" RadiusY="1" />
+        <EllipseGeometry Center="5,12" RadiusX="1" RadiusY="1" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.file">
+        <PathGeometry Figures="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+        <PathGeometry Figures="M14 2v4a2 2 0 0 0 2 2h4" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.file-text">
+        <PathGeometry Figures="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+        <PathGeometry Figures="M14 2v4a2 2 0 0 0 2 2h4" />
+        <PathGeometry Figures="M10 9H8" />
+        <PathGeometry Figures="M16 13H8" />
+        <PathGeometry Figures="M16 17H8" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.folder-open">
+        <PathGeometry Figures="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.git-branch">
+        <LineGeometry StartPoint="6,3" EndPoint="6,15" />
+        <EllipseGeometry Center="18,6" RadiusX="3" RadiusY="3" />
+        <EllipseGeometry Center="6,18" RadiusX="3" RadiusY="3" />
+        <PathGeometry Figures="M18 9a9 9 0 0 1-9 9" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.grip-vertical">
+        <EllipseGeometry Center="9,12" RadiusX="1" RadiusY="1" />
+        <EllipseGeometry Center="9,5" RadiusX="1" RadiusY="1" />
+        <EllipseGeometry Center="9,19" RadiusX="1" RadiusY="1" />
+        <EllipseGeometry Center="15,12" RadiusX="1" RadiusY="1" />
+        <EllipseGeometry Center="15,5" RadiusX="1" RadiusY="1" />
+        <EllipseGeometry Center="15,19" RadiusX="1" RadiusY="1" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.hash">
+        <LineGeometry StartPoint="4,9" EndPoint="20,9" />
+        <LineGeometry StartPoint="4,15" EndPoint="20,15" />
+        <LineGeometry StartPoint="10,3" EndPoint="8,21" />
+        <LineGeometry StartPoint="16,3" EndPoint="14,21" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.history">
+        <PathGeometry Figures="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+        <PathGeometry Figures="M3 3v5h5" />
+        <PathGeometry Figures="M12 7v5l4 2" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.keyboard">
+        <PathGeometry Figures="M10 8h.01" />
+        <PathGeometry Figures="M12 12h.01" />
+        <PathGeometry Figures="M14 8h.01" />
+        <PathGeometry Figures="M16 12h.01" />
+        <PathGeometry Figures="M18 8h.01" />
+        <PathGeometry Figures="M6 8h.01" />
+        <PathGeometry Figures="M7 16h10" />
+        <PathGeometry Figures="M8 12h.01" />
+        <RectangleGeometry Rect="2,4,20,16" RadiusX="2" RadiusY="2" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.layout-template">
+        <RectangleGeometry Rect="3,3,18,7" RadiusX="1" RadiusY="1" />
+        <RectangleGeometry Rect="3,14,9,7" RadiusX="1" RadiusY="1" />
+        <RectangleGeometry Rect="16,14,5,7" RadiusX="1" RadiusY="1" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.list">
+        <PathGeometry Figures="M3 12h.01" />
+        <PathGeometry Figures="M3 18h.01" />
+        <PathGeometry Figures="M3 6h.01" />
+        <PathGeometry Figures="M8 12h13" />
+        <PathGeometry Figures="M8 18h13" />
+        <PathGeometry Figures="M8 6h13" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.list-ordered">
+        <PathGeometry Figures="M10 12h11" />
+        <PathGeometry Figures="M10 18h11" />
+        <PathGeometry Figures="M10 6h11" />
+        <PathGeometry Figures="M4 10h2" />
+        <PathGeometry Figures="M4 6h1v4" />
+        <PathGeometry Figures="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.lock">
+        <RectangleGeometry Rect="3,11,18,11" RadiusX="2" RadiusY="2" />
+        <PathGeometry Figures="M7 11V7a5 5 0 0 1 10 0v4" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.message-square">
+        <PathGeometry Figures="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.play">
+        <PathGeometry Figures="M 6,3 L 20,12 L 6,21 L 6,3 Z" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.plus">
+        <PathGeometry Figures="M5 12h14" />
+        <PathGeometry Figures="M12 5v14" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.power">
+        <PathGeometry Figures="M12 2v10" />
+        <PathGeometry Figures="M18.4 6.6a9 9 0 1 1-12.77.04" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.redo-2">
+        <PathGeometry Figures="m15 14 5-5-5-5" />
+        <PathGeometry Figures="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.regex">
+        <PathGeometry Figures="M17 3v10" />
+        <PathGeometry Figures="m12.67 5.5 8.66 5" />
+        <PathGeometry Figures="m12.67 10.5 8.66-5" />
+        <PathGeometry Figures="M9 17a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-2z" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.repeat">
+        <PathGeometry Figures="m17 2 4 4-4 4" />
+        <PathGeometry Figures="M3 11v-1a4 4 0 0 1 4-4h14" />
+        <PathGeometry Figures="m7 22-4-4 4-4" />
+        <PathGeometry Figures="M21 13v1a4 4 0 0 1-4 4H3" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.search">
+        <EllipseGeometry Center="11,11" RadiusX="8" RadiusY="8" />
+        <PathGeometry Figures="m21 21-4.3-4.3" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.search-x">
+        <PathGeometry Figures="m13.5 8.5-5 5" />
+        <PathGeometry Figures="m8.5 8.5 5 5" />
+        <EllipseGeometry Center="11,11" RadiusX="8" RadiusY="8" />
+        <PathGeometry Figures="m21 21-4.3-4.3" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.settings">
+        <PathGeometry Figures="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+        <EllipseGeometry Center="12,12" RadiusX="3" RadiusY="3" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.skip-forward">
+        <PathGeometry Figures="M 5,4 L 15,12 L 5,20 L 5,4 Z" />
+        <LineGeometry StartPoint="19,5" EndPoint="19,19" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.speaker">
+        <RectangleGeometry Rect="4,2,16,20" RadiusX="2" RadiusY="2" />
+        <PathGeometry Figures="M12 6h.01" />
+        <EllipseGeometry Center="12,14" RadiusX="4" RadiusY="4" />
+        <PathGeometry Figures="M12 14h.01" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.square">
+        <RectangleGeometry Rect="3,3,18,18" RadiusX="2" RadiusY="2" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.terminal">
+        <PathGeometry Figures="M 4,17 L 10,11 L 4,5" />
+        <LineGeometry StartPoint="12,19" EndPoint="20,19" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.text-cursor">
+        <PathGeometry Figures="M17 22h-1a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4h1" />
+        <PathGeometry Figures="M7 22h1a4 4 0 0 0 4-4v-1" />
+        <PathGeometry Figures="M7 2h1a4 4 0 0 1 4 4v1" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.timer">
+        <LineGeometry StartPoint="10,2" EndPoint="14,2" />
+        <LineGeometry StartPoint="12,14" EndPoint="15,11" />
+        <EllipseGeometry Center="12,14" RadiusX="8" RadiusY="8" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.trash-2">
+        <PathGeometry Figures="M3 6h18" />
+        <PathGeometry Figures="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+        <PathGeometry Figures="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+        <LineGeometry StartPoint="10,11" EndPoint="10,17" />
+        <LineGeometry StartPoint="14,11" EndPoint="14,17" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.triangle-alert">
+        <PathGeometry Figures="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+        <PathGeometry Figures="M12 9v4" />
+        <PathGeometry Figures="M12 17h.01" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.type">
+        <PathGeometry Figures="M 4,7 L 4,4 L 20,4 L 20,7" />
+        <LineGeometry StartPoint="9,20" EndPoint="15,20" />
+        <LineGeometry StartPoint="12,4" EndPoint="12,20" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.undo-2">
+        <PathGeometry Figures="M9 14 4 9l5-5" />
+        <PathGeometry Figures="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.usb">
+        <EllipseGeometry Center="10,7" RadiusX="1" RadiusY="1" />
+        <EllipseGeometry Center="4,20" RadiusX="1" RadiusY="1" />
+        <PathGeometry Figures="M4.7 19.3 19 5" />
+        <PathGeometry Figures="m21 3-3 1 2 2Z" />
+        <PathGeometry Figures="M9.26 7.68 5 12l2 5" />
+        <PathGeometry Figures="m10 14 5 2 3.5-3.5" />
+        <PathGeometry Figures="m18 12 1-1 1 1-1 1Z" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.volume-2">
+        <PathGeometry Figures="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+        <PathGeometry Figures="M16 9a5 5 0 0 1 0 6" />
+        <PathGeometry Figures="M19.364 18.364a9 9 0 0 0 0-12.728" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.wifi">
+        <PathGeometry Figures="M12 20h.01" />
+        <PathGeometry Figures="M2 8.82a15 15 0 0 1 20 0" />
+        <PathGeometry Figures="M5 12.859a10 10 0 0 1 14 0" />
+        <PathGeometry Figures="M8.5 16.429a5 5 0 0 1 7 0" />
+    </GeometryGroup>
+    <GeometryGroup x:Key="Lucide.x">
+        <PathGeometry Figures="M18 6 6 18" />
+        <PathGeometry Figures="m6 6 12 12" />
+    </GeometryGroup>
+</ResourceDictionary>

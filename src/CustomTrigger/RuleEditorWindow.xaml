@@ -25,20 +25,54 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Grid VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
                         <Button x:Name="BackButton" Content="‹ 我的捷徑"
                                 Style="{StaticResource TextLinkButton}"
                                 AutomationProperties.Name="返回我的捷徑"
                                 Click="Cancel_Click" />
-                        <Border Width="1" Height="20" Margin="10,0,12,0"
+                        <Border Grid.Column="1" Width="1" Height="20" Margin="10,0,12,0"
                                 Background="{StaticResource BorderBrush}" />
-                        <TextBox x:Name="NameTextBox" Width="260" Height="36"
-                                 FontSize="{StaticResource TypeWindow}" FontWeight="SemiBold"
-                                 TextWrapping="NoWrap"
-                                 VerticalScrollBarVisibility="Hidden"
-                                 AutomationProperties.Name="捷徑名稱"
-                                 TextChanged="NameTextBox_TextChanged" />
-                    </StackPanel>
+                        <Grid Grid.Column="2" MinWidth="120" MaxWidth="520"
+                              HorizontalAlignment="Stretch">
+                            <TextBox x:Name="NameTextBox" Height="40" MinWidth="120"
+                                     Padding="10,0"
+                                     FontSize="{StaticResource TypeWindow}"
+                                     FontWeight="SemiBold"
+                                     TextWrapping="NoWrap"
+                                     HorizontalScrollBarVisibility="Hidden"
+                                     VerticalScrollBarVisibility="Hidden"
+                                     AutomationProperties.Name="捷徑名稱"
+                                     TextChanged="NameTextBox_TextChanged" />
+                            <TextBlock Text="{Binding Text, ElementName=NameTextBox}"
+                                       ToolTip="{Binding Text, ElementName=NameTextBox}"
+                                       Background="{StaticResource SurfaceBrush}"
+                                       Padding="10,0"
+                                       FontSize="{StaticResource TypeWindow}"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="NoWrap"
+                                       TextTrimming="CharacterEllipsis"
+                                       IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock"
+                                           BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsKeyboardFocused,
+                                                ElementName=NameTextBox}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </Grid>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Content="檢查" Click="Validate_Click"
                                 AutomationProperties.AutomationId="Editor.Validate" />
@@ -65,9 +99,15 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <Border x:Name="TriggerRow" Grid.Row="0"
+                    <TextBlock Text="觸發器" Style="{StaticResource TextLabelStyle}"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               Margin="2,0,0,6" />
+
+                    <Border x:Name="TriggerRow" Grid.Row="1"
                             MinHeight="40" MaxHeight="64"
                             CornerRadius="{StaticResource RadiusBlock}"
                             Background="{StaticResource SurfaceBrush}"
@@ -76,10 +116,20 @@
                             AutomationProperties.AutomationId="Editor.Trigger"
                             Focusable="True"
                             MouseLeftButtonUp="TriggerRow_MouseLeftButtonUp">
-                        <Grid x:Name="TriggerRowContent" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="3" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="3" Margin="0,9"
+                                    Background="{StaticResource TriggerCategoryBrush}"
+                                    CornerRadius="2" />
+                            <Grid x:Name="TriggerRowContent" Grid.Column="1"
+                                  Margin="4,0,0,0" />
+                        </Grid>
                     </Border>
 
-                    <StackPanel Grid.Row="1">
+                    <StackPanel Grid.Row="2">
                         <Border x:Name="TriggerParamsPanel"
                                 Visibility="Collapsed"
                                 Background="{StaticResource SurfaceBrush}"
@@ -127,7 +177,12 @@
                         </Border>
                     </StackPanel>
 
-                    <StackPanel x:Name="BlocksPanel" Grid.Row="2" Margin="0,12,0,0"
+                    <TextBlock Grid.Row="3" Text="動作"
+                               Style="{StaticResource TextLabelStyle}"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               Margin="2,22,0,8" />
+
+                    <StackPanel x:Name="BlocksPanel" Grid.Row="4" Margin="0,0,0,0"
                                 VirtualizingPanel.IsVirtualizing="False" />
                 </Grid>
             </ScrollViewer>
@@ -136,18 +191,23 @@
                     BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="0,1,0,0"
                     Focusable="True">
                 <DockPanel Margin="24,0">
-                    <TextBlock x:Name="BlockCountText" VerticalAlignment="Center"
-                               FontSize="{StaticResource TypeCaption}"
-                               Foreground="{StaticResource TextSecondaryBrush}" />
                     <TextBlock x:Name="StatusMessageText" DockPanel.Dock="Right"
-                               Text="已儲存"
+                               Text="觸發器：尚未選擇"
                                AutomationProperties.LiveSetting="Polite"
                                VerticalAlignment="Center" HorizontalAlignment="Right"
                                FontSize="{StaticResource TypeCaption}"
                                Foreground="{StaticResource TextMutedBrush}" />
-                    <Border Width="1" Height="12" Margin="12,0"
+                    <Ellipse x:Name="SaveStateDot" Width="6" Height="6" Margin="0,0,7,0"
+                             Fill="{StaticResource SuccessBrush}"
+                             VerticalAlignment="Center" />
+                    <TextBlock x:Name="SaveStateText" Text="已儲存"
+                               VerticalAlignment="Center"
+                               FontSize="{StaticResource TypeCaption}"
+                               Foreground="{StaticResource TextSecondaryBrush}" />
+                    <Border Width="1" Height="12" Margin="10,0"
                             Background="{StaticResource BorderBrush}" />
-                    <TextBlock Text="本機編輯；不會連上網路" VerticalAlignment="Center"
+                    <TextBlock x:Name="BlockCountText" Text="0 塊 · 1 層"
+                               VerticalAlignment="Center"
                                FontSize="{StaticResource TypeCaption}"
                                Foreground="{StaticResource TextMutedBrush}" />
                 </DockPanel>
@@ -183,7 +243,7 @@
             <Border x:Name="ToastHost" Grid.Row="1" Visibility="Collapsed"
                     IsHitTestVisible="False" Panel.ZIndex="90"
                     Height="40" MaxWidth="480" MinWidth="240"
-                    Margin="24,0,24,56" Padding="14,0"
+                    Margin="24,0,24,24" Padding="14,0"
                     HorizontalAlignment="Center" VerticalAlignment="Bottom"
                     Background="{StaticResource SurfaceBrush}"
                     BorderBrush="{StaticResource BorderBrush}"
@@ -241,20 +301,40 @@
                                        Foreground="{StaticResource TextMutedBrush}"
                                        Margin="0,4,0,0" />
                         </StackPanel>
-                        <Button Grid.Column="1" Content="✕" Style="{StaticResource IconButton}"
+                        <Button Grid.Column="1" Style="{StaticResource IconButton}"
                                 Height="28" Width="28" MinWidth="28"
                                 AutomationProperties.Name="關閉新增積木"
-                                Click="ClosePanel_Click" />
+                                Click="ClosePanel_Click">
+                            <Path Data="{StaticResource Lucide.x}" Width="15" Height="15"
+                                  Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}"
+                                  StrokeThickness="1.75" StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                        </Button>
                     </Grid>
 
-                    <TextBox x:Name="PanelSearchTextBox" Grid.Row="1"
-                             Height="44" Margin="18,14,18,0" Padding="12,0"
+                    <Grid Grid.Row="1" Height="40" Margin="18,14,18,0">
+                        <Border Background="{StaticResource SurfaceSunkenBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="{StaticResource RadiusMd}">
+                            <Path Data="{StaticResource Lucide.search}" Width="16" Height="16"
+                                  Margin="12,0,0,0" HorizontalAlignment="Left"
+                                  VerticalAlignment="Center" Stretch="Uniform"
+                                  Stroke="{StaticResource TextMutedBrush}"
+                                  StrokeThickness="1.75" StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  IsHitTestVisible="False" />
+                        </Border>
+                        <TextBox x:Name="PanelSearchTextBox"
+                             Height="38" Padding="34,0,10,0"
+                             Background="Transparent" BorderThickness="0"
                              AutomationProperties.Name="搜尋積木"
                              AutomationProperties.AutomationId="PlusPanel.Search"
+                             Tag="搜尋積木"
                              TextChanged="PanelSearchTextBox_TextChanged" />
+                    </Grid>
 
                     <TabControl x:Name="PanelTabs" Grid.Row="2" Margin="18,4,18,0"
-                                Height="40" BorderThickness="0" Background="Transparent"
+                                Style="{StaticResource SegmentedTabControl}"
                                 SelectionChanged="PanelTabs_SelectionChanged"
                                 AutomationProperties.Name="新增積木分類">
                         <TabItem x:Name="TriggerTab" Header="觸發器" Tag="trigger"
@@ -275,8 +355,11 @@
                         <StackPanel x:Name="PanelEmptyPanel" Visibility="Collapsed"
                                     VerticalAlignment="Center" HorizontalAlignment="Center"
                                     MaxWidth="460" Margin="24">
-                            <TextBlock Text="⌕" FontSize="24" Foreground="{StaticResource TextMutedBrush}"
-                                       HorizontalAlignment="Center" />
+                            <Path Data="{StaticResource Lucide.search-x}" Width="24" Height="24"
+                                  Stretch="Uniform" Stroke="{StaticResource TextMutedBrush}"
+                                  StrokeThickness="1.75" StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  HorizontalAlignment="Center" />
                             <TextBlock x:Name="PanelEmptyTitle" FontSize="14" FontWeight="SemiBold"
                                        TextAlignment="Center" Margin="0,8,0,0"
                                        TextWrapping="Wrap" />
@@ -292,14 +375,22 @@
 
                     <Border Grid.Row="4" Background="{StaticResource SurfaceAltBrush}"
                             BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="0,1,0,0">
-                        <DockPanel Margin="18,0">
+                        <Grid Margin="18,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
                             <TextBlock Text="↑↓ 選擇 · Enter 插入 · Esc 取消"
                                        FontSize="12" Foreground="{StaticResource TextMutedBrush}"
                                        VerticalAlignment="Center" />
-                            <TextBlock Text="中英文皆可搜尋" DockPanel.Dock="Right"
+                            <Border Grid.Column="1" Width="1" Height="12"
+                                    Margin="14,0" Background="{StaticResource BorderBrush}"
+                                    VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="中英文皆可搜尋"
                                        FontSize="12" Foreground="{StaticResource TextMutedBrush}"
                                        VerticalAlignment="Center" />
-                        </DockPanel>
+                        </Grid>
                     </Border>
                 </Grid>
             </Border>

@@ -14,7 +14,14 @@
     <FileVersion>1.1.0</FileVersion>
     <AssemblyVersion>1.1.0</AssemblyVersion>
     <ProductVersion>1.1.0</ProductVersion>
+    <InformationalVersion>1.1.0</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Deterministic>true</Deterministic>
+    <DeterministicSourcePaths>true</DeterministicSourcePaths>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <DebugType>None</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <PathMap>$(MSBuildProjectDirectory)\..\..\=/source</PathMap>
     <Product>CustomTrigger</Product>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -33,6 +40,7 @@
     <None Include="..\..\M1-VERIFICATION.md" Link="M1-VERIFICATION.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\M15-VERIFICATION.md" Link="M15-VERIFICATION.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\LICENSE-THIRD-PARTY.md" Link="LICENSE-THIRD-PARTY.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

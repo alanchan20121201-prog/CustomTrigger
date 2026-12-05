@@ -63,6 +63,7 @@ internal static partial class Program
         await RunAsync("M15-A21 delete last rule returns to empty state", TestM15A21Async);
         await RunAsync("M15-A25 blank editor guidance", TestM15A25Async);
         await RunAsync("M15 regression save/run gating before trigger", TestM15GatingAsync);
+        await RunAsync("RC4 22-item design remediation", TestRc4AuditContractsAsync);
         if (headless)
         {
             Console.WriteLine("SKIP  M1 WPF smoke (--headless: foreground UI tests are deferred)");

@@ -1,0 +1,6 @@
+CustomTrigger M1.5 rc4 static verification
+sdk: 10.0.401
+icons: Lucide 0.468.0 / ISC / 52 approved names
+drag-ast-errors: 0
+checks-failed: 0
+PASS: 22-item UI contracts, deterministic build controls, icon/license, offscreen capture, XML, drag AST, and no-window StaticCheck

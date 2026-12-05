@@ -173,8 +173,26 @@ function Invoke-StaticRuleEntryCheck {
         'AutomationProperties.SetAutomationId(handle, $"Block.{block.Id}.Grip");'
     Assert-StaticSourceContains $editorCode $gripAutomationIdFragment `
         "the block grip exposes the stable Block.<id>.Grip AutomationId"
+    $branchMarkerFragment =
+        'AutomationProperties.SetAutomationId(add,'
+    Assert-StaticSourceContains $editorCode $branchMarkerFragment `
+        "nested child markers expose a stable block/sequence AutomationId"
+    Assert-StaticSourceContains $editorCode '$"Block.{block.Id}.{kind}.Add"' `
+        "nested child marker AutomationId uses the block and sequence identity"
     Write-Log ("STATIC selector: PASS; block_grips=ControlType.Button+AutomationId('Block.*.Grip'); " +
         "source=RuleEditorWindow.xaml.cs")
+
+    $scrollableCard = Join-Path $repoRoot "src/CustomTrigger/UI/ScrollableCard.cs"
+    Assert-StaticSourceContains $scrollableCard "IInvokeProvider" `
+        "the adaptive block summary card exposes the standard Invoke peer"
+    Assert-StaticSourceContains $scrollableCard "public void Invoke()" `
+        "the adaptive block summary peer routes Invoke to the card"
+    $summaryLookupFragment = '$summaryId = $gripId.Substring(0, $gripId.Length -'
+    Assert-StaticSourceContains ([IO.Path]::GetFullPath($PSCommandPath)) $summaryLookupFragment `
+        "the block summary lookup derives the adjacent summary AutomationId from the grip"
+    Assert-StaticSourceContains ([IO.Path]::GetFullPath($PSCommandPath)) `
+        '"Block.depth_5.Body.Add"' `
+        "V-003 resolves the audited deepest child marker by stable AutomationId"
 
     $automationIdFragment =
         'AutomationProperties.SetAutomationId(card, $"RuleCard.{rule.Id}");'
@@ -1238,6 +1256,17 @@ function Get-NearestSummaryButton {
         [object]$Grip,
         [double]$Scale
     )
+
+    $gripId = [string]$Grip.Current.AutomationId
+    if ($gripId.EndsWith(
+            $script:blockGripAutomationIdSuffix, [StringComparison]::Ordinal)) {
+        $summaryId = $gripId.Substring(0, $gripId.Length -
+            $script:blockGripAutomationIdSuffix.Length)
+        $summary = Find-ById $Editor $summaryId
+        if ($null -ne $summary) {
+            return $summary
+        }
+    }
 
     $gripRect = $Grip.Current.BoundingRectangle
     $candidates = New-Object System.Collections.Generic.List[object]
@@ -2411,9 +2440,7 @@ function Invoke-CheckV003 {
             -Name "V-003: candidate to depth_5.body" `
             -ResolveTarget {
                 Wait-Until "V-003 deepest visible child marker after grab" {
-                    Get-DeepestChildMarker `
-                        $session.Editor $session.Scroller $bodyLabel `
-                        ([string][char]0xFF0B) $session.Metrics.Scale
+                    Find-ById $session.Editor "Block.depth_5.Body.Add"
                 }
             } `
             -InspectAtTarget {

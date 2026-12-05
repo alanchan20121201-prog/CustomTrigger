@@ -8,6 +8,7 @@ using CustomTrigger.Models;
 using CustomTrigger.Services;
 using CustomTrigger.UI;
 using MediaColor = System.Windows.Media.Color;
+using WpfPath = System.Windows.Shapes.Path;
 
 namespace CustomTrigger;
 
@@ -170,21 +171,15 @@ public partial class HistoryWindow : Window
         });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+        string statusIcon = statusText == "成功" ? "check"
+            : statusText == "失敗" ? "x" : "timer";
         Border tile = new()
         {
             Width = 34,
             Height = 34,
             CornerRadius = new CornerRadius(9),
             Background = statusTint,
-            Child = new TextBlock
-            {
-                Text = statusText == "成功" ? "✓" : statusText == "失敗" ? "×" : "◷",
-                FontSize = 15,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = statusBrush,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Child = LucideIcons.Create(statusIcon, 15, statusBrush)
         };
         row.Children.Add(tile);
 
@@ -203,7 +198,7 @@ public partial class HistoryWindow : Window
         });
         main.Children.Add(new TextBlock
         {
-            Text = $"{record.Trigger} · {SourceText(record.Source)} · {record.TotalSteps} 步",
+            Text = $"{TriggerText(record.Trigger)} · {SourceText(record.Source)} · {record.TotalSteps} 步",
             FontSize = 13,
             Foreground = (Brush)FindResource("TextSecondaryBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis
@@ -235,32 +230,37 @@ public partial class HistoryWindow : Window
         };
         Grid.SetColumn(time, 3);
         row.Children.Add(time);
+        StackPanel statusContent = new()
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        WpfPath statusGlyph = LucideIcons.Create(statusIcon, 12, statusBrush);
+        statusContent.Children.Add(statusGlyph);
+        statusContent.Children.Add(new TextBlock
+        {
+            Text = statusText,
+            FontSize = 12,
+            FontWeight = FontWeights.Medium,
+            Foreground = statusBrush,
+            Margin = new Thickness(4, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        });
         Border pill = new()
         {
             Style = (Style)FindResource("PillBorder"),
             Background = statusTint,
-            Child = new TextBlock
-            {
-                Text = statusText,
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = statusBrush
-            }
+            Child = statusContent
         };
-        pill.Opacity = 0;
-        pill.Loaded += (_, _) =>
-            MotionPreferences.AnimateOpacity(pill, 0, 1,
-                MotionPreferences.Timings.StatusChange);
+        pill.Opacity = 1;
+        pill.Loaded += (_, _) => MotionPreferences.AnimateOpacity(pill, pill.Opacity,
+            1, MotionPreferences.Timings.StatusChange);
         Grid.SetColumn(pill, 4);
         row.Children.Add(pill);
-        TextBlock chevron = new()
-        {
-            Text = "›",
-            FontSize = 22,
-            Foreground = (Brush)FindResource("TextSecondaryBrush"),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center
-        };
+        WpfPath chevron = LucideIcons.Create("chevron-right", 16,
+            (Brush)FindResource("TextSecondaryBrush"));
+        chevron.HorizontalAlignment = HorizontalAlignment.Right;
+        chevron.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(chevron, 5);
         row.Children.Add(chevron);
         header.Content = row;
@@ -317,7 +317,9 @@ public partial class HistoryWindow : Window
             details.Visibility = details.Visibility == Visibility.Visible
                 ? Visibility.Collapsed
                 : Visibility.Visible;
-            chevron.Text = details.Visibility == Visibility.Visible ? "⌄" : "›";
+            chevron.Data = LucideIcons.Geometry(details.Visibility == Visibility.Visible
+                ? "chevron-down"
+                : "chevron-right");
         };
         stack.Children.Add(details);
         card.Child = stack;
@@ -338,6 +340,7 @@ public partial class HistoryWindow : Window
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        string stepIcon = failed ? "x" : skipped ? "skip-forward" : "check";
         Border dot = new()
         {
             Width = 20,
@@ -345,14 +348,7 @@ public partial class HistoryWindow : Window
             CornerRadius = new CornerRadius(999),
             Background = tint,
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = failed ? "×" : skipped ? "–" : "✓",
-                FontSize = 10,
-                Foreground = accent,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Child = LucideIcons.Create(stepIcon, 10, accent)
         };
         row.Children.Add(dot);
         StackPanel text = new()
@@ -455,11 +451,21 @@ public partial class HistoryWindow : Window
             ? $"{milliseconds / 1000d:0.0} 秒"
             : $"{milliseconds} ms";
 
-    private static string SourceText(string source) => source switch
+    internal static string SourceText(string source) => source switch
     {
         "manual" => "手動執行",
         "shutdown" => "程式關閉",
         _ => "自動觸發"
+    };
+
+    internal static string TriggerText(string trigger) => trigger switch
+    {
+        RuleTypes.Usb or "USB" => "USB",
+        RuleTypes.Wifi or "Wi-Fi" => "Wi-Fi",
+        RuleTypes.Time or "TIME" => "時間",
+        RuleTypes.App or "APP" => "程式",
+        RuleTypes.Hotkey or "KEY" => "快捷鍵",
+        _ => "捷徑"
     };
 
     private static string ReasonText(string? reason) => reason switch

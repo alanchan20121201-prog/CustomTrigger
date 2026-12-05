@@ -18,7 +18,7 @@ namespace CustomTrigger.UI;
 
 public static class CaptureFixture
 {
-    public const string Id = "rc3-v1";
+    public const string Id = "rc4-v1";
     public static readonly DateTimeOffset ReferenceNow =
         new(2026, 12, 6, 12, 0, 0, TimeSpan.FromHours(8));
 

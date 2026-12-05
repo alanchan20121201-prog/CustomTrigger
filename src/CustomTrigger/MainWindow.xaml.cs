@@ -10,6 +10,7 @@ using CustomTrigger.Services;
 using CustomTrigger.UI;
 using CustomTrigger.Editing;
 using MediaColor = System.Windows.Media.Color;
+using WpfPath = System.Windows.Shapes.Path;
 
 namespace CustomTrigger;
 
@@ -44,6 +45,8 @@ public partial class MainWindow : Window
     public int ExistingTemplateEntryCount => 0;
     public int RuleColumnCount => FindRuleGrid()?.Columns ?? 0;
     public int RenderedRuleCount => _ruleCards.Count;
+    internal IReadOnlyList<ScrollableCard> RuleCardsSnapshot => _ruleCards;
+    internal string SearchPlaceholder => RuleSearchTextBox.Tag?.ToString() ?? "";
 
     public void Refresh()
     {
@@ -83,9 +86,9 @@ public partial class MainWindow : Window
 
     private void Controller_PauseChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(Refresh);
 
-    private UniformGrid? FindRuleGrid()
+    private RuleCardGrid? FindRuleGrid()
     {
-        return FindVisualChild<UniformGrid>(RulesItems);
+        return FindVisualChild<RuleCardGrid>(RulesItems);
     }
 
     private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
@@ -108,7 +111,7 @@ public partial class MainWindow : Window
 
     private void UpdateResponsiveGrid()
     {
-        UniformGrid? grid = FindRuleGrid();
+        RuleCardGrid? grid = FindRuleGrid();
         if (grid is null)
         {
             return;
@@ -125,15 +128,13 @@ public partial class MainWindow : Window
         ScrollableCard card = new()
         {
             MinHeight = M15DesignSystem.RuleCardMinHeight,
-            Margin = new Thickness(0, 0, 18, 18),
+            Margin = new Thickness(0),
             Padding = new Thickness(18),
             Background = paused
                 ? new SolidColorBrush(MediaColor.FromRgb(252, 252, 254))
                 : (Brush)FindResource("SurfaceBrush"),
-            BorderBrush = failed
-                ? (Brush)FindResource("DangerBrush")
-                : (Brush)FindResource("BorderBrush"),
-            BorderThickness = new Thickness(failed ? 2 : 1),
+            BorderBrush = (Brush)FindResource("BorderBrush"),
+            BorderThickness = new Thickness(1),
             CornerRadius = (CornerRadius)FindResource("RadiusCard"),
             Tag = rule.Id,
             Cursor = System.Windows.Input.Cursors.Hand,
@@ -148,9 +149,7 @@ public partial class MainWindow : Window
         };
         card.MouseEnter += (_, _) =>
         {
-            card.BorderBrush = failed
-                ? (Brush)FindResource("DangerBrush")
-                : (Brush)FindResource("RuleCardHoverBorderBrush");
+            card.BorderBrush = (Brush)FindResource("RuleCardHoverBorderBrush");
             card.Effect = new DropShadowEffect
             {
                 Color = MediaColor.FromRgb(16, 24, 40),
@@ -163,9 +162,7 @@ public partial class MainWindow : Window
         };
         card.MouseLeave += (_, _) =>
         {
-            card.BorderBrush = failed
-                ? (Brush)FindResource("DangerBrush")
-                : (Brush)FindResource("BorderBrush");
+            card.BorderBrush = (Brush)FindResource("BorderBrush");
             card.Effect = new DropShadowEffect
             {
                 Color = MediaColor.FromRgb(16, 24, 40),
@@ -205,17 +202,10 @@ public partial class MainWindow : Window
             Height = 42,
             CornerRadius = new CornerRadius(11),
             Background = RuleVisualPalette.Gradient(accent, paused),
-            Child = new TextBlock
-            {
-                Text = TriggerIcon(rule.Trigger.Type),
-                FontSize = 18,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = paused
+            Child = LucideIcons.Create(LucideIcons.TriggerIcon(rule.Trigger.Type), 20,
+                paused
                     ? (Brush)FindResource("PausedRuleIconBrush")
-                    : new SolidColorBrush(accent.Foreground),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+                    : new SolidColorBrush(accent.Foreground))
         };
         header.Children.Add(iconTile);
 
@@ -233,14 +223,10 @@ public partial class MainWindow : Window
         };
         Grid.SetColumn(title, 1);
         header.Children.Add(title);
-        TextBlock chevron = new()
-        {
-            Text = "›",
-            FontSize = 24,
-            Foreground = (Brush)FindResource("TextMutedBrush"),
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(4, 8, 0, 0)
-        };
+        WpfPath chevron = LucideIcons.Create("chevron-right", 18,
+            (Brush)FindResource("TextMutedBrush"));
+        chevron.VerticalAlignment = VerticalAlignment.Top;
+        chevron.Margin = new Thickness(4, 10, 0, 0);
         Grid.SetColumn(chevron, 2);
         header.Children.Add(chevron);
         grid.Children.Add(header);
@@ -284,22 +270,34 @@ public partial class MainWindow : Window
                 : waiting
                     ? ("等待中", (Brush)FindResource("WarningTintBrush"), (Brush)FindResource("WarningBrush"))
                     : ("成功", (Brush)FindResource("SuccessTintBrush"), (Brush)FindResource("SuccessBrush"));
+        string statusIcon = paused
+            ? "power"
+            : failed ? "triangle-alert" : waiting ? "timer" : "check";
+        StackPanel statusContent = new()
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        WpfPath statusGlyph = LucideIcons.Create(statusIcon, 12, statusFore);
+        statusContent.Children.Add(statusGlyph);
+        statusContent.Children.Add(new TextBlock
+        {
+            Text = statusText,
+            FontSize = 12,
+            FontWeight = FontWeights.Medium,
+            Foreground = statusFore,
+            Margin = new Thickness(4, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        });
         Border status = new()
         {
             Style = (Style)FindResource("PillBorder"),
             Background = statusBack,
-            Child = new TextBlock
-            {
-                Text = statusText,
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = statusFore
-            }
+            Child = statusContent
         };
-        status.Opacity = 0;
-        status.Loaded += (_, _) =>
-            MotionPreferences.AnimateOpacity(status, 0, 1,
-                MotionPreferences.Timings.StatusChange);
+        status.Opacity = 1;
+        status.Loaded += (_, _) => MotionPreferences.AnimateOpacity(status, status.Opacity,
+            1, MotionPreferences.Timings.StatusChange);
         Grid.SetColumn(status, 1);
         footer.Children.Add(status);
         grid.Children.Add(footer);
@@ -319,6 +317,7 @@ public partial class MainWindow : Window
         menu.Items.Add(delete);
         card.ContextMenu = menu;
         card.Child = grid;
+        card.InvokeRequested += (_, _) => OpenEditor(rule.Clone());
         AutomationProperties.SetName(card,
             $"{rule.Name}，{TriggerSentence(rule)}，{statusText}");
         AutomationProperties.SetAutomationId(card, $"RuleCard.{rule.Id}");
@@ -539,16 +538,6 @@ public partial class MainWindow : Window
         Hide();
         _controller.Tray.ShowMinimizeHint();
     }
-
-    private static string TriggerIcon(string type) => type switch
-    {
-        RuleTypes.Usb => "USB",
-        RuleTypes.Wifi => "Wi-Fi",
-        RuleTypes.Time => "TIME",
-        RuleTypes.App => "APP",
-        RuleTypes.Hotkey => "KEY",
-        _ => "RULE"
-    };
 
     private static string TriggerSentence(Rule rule)
     {

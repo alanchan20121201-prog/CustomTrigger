@@ -11,17 +11,25 @@ namespace CustomTrigger.UI;
 /// </summary>
 public sealed class ScrollableCard : Border
 {
+    public event EventHandler? InvokeRequested;
+
     protected override AutomationPeer OnCreateAutomationPeer() =>
         new ScrollableCardAutomationPeer(this);
 
+    internal void RequestInvoke() => InvokeRequested?.Invoke(this, EventArgs.Empty);
+
     private sealed class ScrollableCardAutomationPeer(ScrollableCard owner)
-        : FrameworkElementAutomationPeer(owner), IScrollItemProvider
+        : FrameworkElementAutomationPeer(owner), IScrollItemProvider, IInvokeProvider
     {
         public override object? GetPattern(PatternInterface patternInterface) =>
-            patternInterface == PatternInterface.ScrollItem
-                ? this
-                : base.GetPattern(patternInterface);
+            patternInterface switch
+            {
+                PatternInterface.ScrollItem or PatternInterface.Invoke => this,
+                _ => base.GetPattern(patternInterface)
+            };
 
         public void ScrollIntoView() => ((FrameworkElement)Owner).BringIntoView();
+
+        public void Invoke() => ((ScrollableCard)Owner).RequestInvoke();
     }
 }

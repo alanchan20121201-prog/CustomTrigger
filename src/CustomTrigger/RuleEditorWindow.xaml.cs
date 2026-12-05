@@ -3,10 +3,10 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 using CustomTrigger.Actions;
 using CustomTrigger.Editing;
@@ -16,6 +16,7 @@ using CustomTrigger.UI;
 using MediaColor = System.Windows.Media.Color;
 using WpfCursors = System.Windows.Input.Cursors;
 using WpfRectangle = System.Windows.Shapes.Rectangle;
+using WpfPath = System.Windows.Shapes.Path;
 using MediaFontFamily = System.Windows.Media.FontFamily;
 
 namespace CustomTrigger;
@@ -248,34 +249,40 @@ public partial class RuleEditorWindow : Window
         {
             return;
         }
+        UniformGrid fields = new()
+        {
+            Columns = 2,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
         JsonObject parameters = _model.Rule.Trigger.Params;
         switch (_model.Rule.Trigger.Type)
         {
             case RuleTypes.Usb:
-                TriggerParamsContentPanel.Children.Add(TriggerField("磁碟標籤（選填）", "volumeLabel", parameters));
-                TriggerParamsContentPanel.Children.Add(TriggerField("磁碟代號（選填）", "driveLetter", parameters));
+                fields.Children.Add(TriggerField("磁碟標籤（選填）", "volumeLabel", parameters));
+                fields.Children.Add(TriggerField("磁碟代號（選填）", "driveLetter", parameters));
                 break;
             case RuleTypes.Wifi:
-                TriggerParamsContentPanel.Children.Add(TriggerField("SSID 清單（逗號或換行）", "ssids",
+                fields.Children.Add(TriggerField("SSID 清單（逗號或換行）", "ssids",
                     parameters, multiline: true));
                 break;
             case RuleTypes.Time:
-                TriggerParamsContentPanel.Children.Add(TriggerField("時間 HH:MM", "time", parameters));
-                TriggerParamsContentPanel.Children.Add(TriggerField("星期（逗號分隔，0=週日）", "weekdaysText",
+                fields.Children.Add(TriggerField("時間 HH:MM", "time", parameters));
+                fields.Children.Add(TriggerField("星期（逗號分隔，0=週日）", "weekdaysText",
                     parameters, getOverride: () => WeekdaysText(parameters),
                     setOverride: value => parameters["weekdays"] = ParseWeekdays(value)));
                 break;
             case RuleTypes.App:
-                TriggerParamsContentPanel.Children.Add(TriggerField("執行檔名", "exeName", parameters));
+                fields.Children.Add(TriggerField("執行檔名", "exeName", parameters));
                 break;
             case RuleTypes.Hotkey:
-                TriggerParamsContentPanel.Children.Add(HotkeyEditor(parameters));
+                fields.Children.Add(HotkeyEditor(parameters));
                 break;
         }
-        TriggerParamsContentPanel.Children.Add(TriggerField("冷卻秒數", "cooldown", parameters,
+        fields.Children.Add(TriggerField("冷卻秒數", "cooldown", parameters,
             getOverride: () => _model.Rule.Trigger.CooldownSeconds.ToString(),
             setOverride: value => _model.Rule.Trigger.CooldownSeconds =
                 int.TryParse(value, out int parsed) ? Math.Max(1, parsed) : 1));
+        TriggerParamsContentPanel.Children.Add(fields);
     }
 
     private FrameworkElement TriggerField(string label, string key, JsonObject parameters,
@@ -284,7 +291,6 @@ public partial class RuleEditorWindow : Window
         TextBox textBox = new()
         {
             Text = getOverride?.Invoke() ?? PrivacyMasker.GetString(parameters, key),
-            Width = multiline ? 560 : 300,
             AcceptsReturn = multiline,
             TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
             Height = multiline ? double.NaN : M15DesignSystem.FieldHeight,
@@ -296,7 +302,7 @@ public partial class RuleEditorWindow : Window
             VerticalContentAlignment = multiline
                 ? VerticalAlignment.Top
                 : VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Left
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
         textBox.TextChanged += (_, _) =>
         {
@@ -310,7 +316,11 @@ public partial class RuleEditorWindow : Window
             }
             MarkDirty();
         };
-        StackPanel wrapper = new() { Margin = new Thickness(0, 0, 14, 4) };
+        StackPanel wrapper = new()
+        {
+            Margin = new Thickness(0, 0, 14, 10),
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
         wrapper.Children.Add(new TextBlock
         {
             Text = label,
@@ -326,7 +336,7 @@ public partial class RuleEditorWindow : Window
         DockPanel panel = new();
         TextBox textBox = new()
         {
-            Width = 260,
+            MinWidth = 120,
             Text = PrivacyMasker.GetString(parameters, "combination")
         };
         textBox.TextChanged += (_, _) =>
@@ -343,7 +353,11 @@ public partial class RuleEditorWindow : Window
         };
         panel.Children.Add(textBox);
         panel.Children.Add(record);
-        StackPanel wrapper = new() { Margin = new Thickness(0, 0, 0, 4) };
+        StackPanel wrapper = new()
+        {
+            Margin = new Thickness(0, 0, 14, 10),
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
         wrapper.Children.Add(new TextBlock
         {
             Text = "快捷鍵",
@@ -545,19 +559,12 @@ public partial class RuleEditorWindow : Window
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             content.Children.Add(new Border
             {
-                Width = 34,
-                Height = 34,
-                CornerRadius = new CornerRadius(9),
+                Width = 26,
+                Height = 26,
+                CornerRadius = new CornerRadius(7),
                 Background = (Brush)FindResource("TriggerCategoryTintBrush"),
-                Child = new TextBlock
-                {
-                    Text = template.Icon,
-                    FontSize = 10,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = (Brush)FindResource("TriggerCategoryBrush"),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                }
+                Child = LucideIcons.Create(LucideIcons.TemplateIcon(template.Icon), 15,
+                    (Brush)FindResource("TriggerCategoryBrush"))
             });
             StackPanel copy = new()
             {
@@ -672,15 +679,12 @@ public partial class RuleEditorWindow : Window
             Height = 26,
             CornerRadius = new CornerRadius(7),
             Background = tint,
-            Child = new TextBlock
+            Child = LucideIcons.Create(tag switch
             {
-                Text = name[..1],
-                FontSize = 11,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = accent,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+                string triggerType => LucideIcons.TriggerIcon(triggerType),
+                BlockCatalogItem catalogItem => LucideIcons.BlockIcon(catalogItem.Type),
+                _ => "layout-template"
+            }, 15, accent)
         };
         content.Children.Add(tile);
         TextBlock nameText = new()
@@ -803,8 +807,8 @@ public partial class RuleEditorWindow : Window
             return;
         }
         ClosePlusPanel();
-        StatusMessageText.Text = $"已插入：{item.Name}（Ctrl+Z 可復原）";
-        ShowToast($"已插入：{item.Name}");
+        ShowToast($"已插入：{item.Name}（Ctrl+Z 可復原）");
+        UpdateStatusBar();
         _model.SetInsertionTarget(BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count));
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(FocusSelected));
     }
@@ -813,8 +817,7 @@ public partial class RuleEditorWindow : Window
     {
         ApplyTriggerType(type);
         ClosePlusPanel(TriggerRow);
-        StatusMessageText.Text =
-            $"觸發器已設定：{TriggerNames[type]}。請確認參數後儲存。";
+        ShowToast($"觸發器已設定：{TriggerNames[type]}");
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => TriggerRow.Focus()));
     }
 
@@ -843,7 +846,7 @@ public partial class RuleEditorWindow : Window
         _model.ReplaceContent(applied.Trigger, applied.Blocks);
         BuildTriggerEditor();
         ClosePlusPanel(TriggerRow);
-        StatusMessageText.Text = $"已套用範本：{template.Title}";
+        ShowToast($"已套用範本：{template.Title}");
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => TriggerRow.Focus()));
     }
 
@@ -1003,9 +1006,7 @@ public partial class RuleEditorWindow : Window
         AutomationProperties.SetAutomationId(_addBlockButton, "Editor.AddBlock");
         _addBlockButton.Click += AddBlockButton_Click;
         BlocksPanel.Children.Add(_addBlockButton);
-        BlockCountText.Text =
-            $"{(_isDirty ? "未儲存" : "已儲存")} · {_model.BlockCount} 塊 · " +
-            $"{MaximumDepth(_model.Rule.Blocks)} 層";
+        UpdateStatusBar();
         if (_model.InsertionTarget is null)
         {
             _suppressModelChanged = true;
@@ -1080,7 +1081,7 @@ public partial class RuleEditorWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition
         {
-            Width = new GridLength(M15DesignSystem.BlockActionReserve)
+            Width = new GridLength(68)
         });
         Border tile = new()
         {
@@ -1088,15 +1089,9 @@ public partial class RuleEditorWindow : Window
             Height = 26,
             CornerRadius = new CornerRadius(7),
             Background = (Brush)FindResource("TriggerCategoryTintBrush"),
-            Child = new TextBlock
-            {
-                Text = HasSelectedTrigger ? TriggerLetter(_model.Rule.Trigger.Type) : "＋",
-                FontSize = 11,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("TriggerCategoryBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Child = LucideIcons.Create(HasSelectedTrigger
+                ? LucideIcons.TriggerIcon(_model.Rule.Trigger.Type)
+                : "plus", 18, (Brush)FindResource("TriggerCategoryBrush"))
         };
         grid.Children.Add(tile);
 
@@ -1170,38 +1165,47 @@ public partial class RuleEditorWindow : Window
         Grid.SetColumn(content, 1);
         grid.Children.Add(content);
 
-        Button plus = new()
+        Grid changeContent = new();
+        changeContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        changeContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        changeContent.Children.Add(new TextBlock
         {
-            Content = "＋",
-            Style = (Style)FindResource("MiniIconButton"),
-            ToolTip = HasSelectedTrigger ? "插入到最前面" : "先選擇觸發器",
+            Text = HasSelectedTrigger ? "更改" : "選擇",
+            FontSize = 12,
+            Foreground = (Brush)FindResource("PrimaryBrush"),
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        WpfPath changeChevron = LucideIcons.Create("chevron-right", 12,
+            (Brush)FindResource("PrimaryBrush"));
+        changeChevron.Margin = new Thickness(2, 0, 0, 0);
+        Grid.SetColumn(changeChevron, 1);
+        changeContent.Children.Add(changeChevron);
+        Button change = new()
+        {
+            Content = changeContent,
+            Style = (Style)FindResource("TextLinkButton"),
+            MinWidth = 0,
+            Padding = new Thickness(4,0,4,0),
+            ToolTip = "更換觸發器",
             Opacity = 1,
-            IsEnabled = HasSelectedTrigger,
-            Focusable = HasSelectedTrigger,
-            IsTabStop = HasSelectedTrigger
+            Focusable = true,
+            IsTabStop = true
         };
-        ToolTipService.SetShowOnDisabled(plus, true);
-        AutomationProperties.SetName(plus, "在觸發器後插入積木");
-        AutomationProperties.SetAutomationId(plus, "Editor.Trigger.Add");
-        plus.Click += (_, args) =>
+        AutomationProperties.SetName(change, "更換觸發器");
+        AutomationProperties.SetAutomationId(change, "Editor.Trigger.Change");
+        change.Click += (_, args) =>
         {
             args.Handled = true;
-            if (!HasSelectedTrigger)
-            {
-                ShowValidationMessage("先選擇觸發器。", isError: true);
-                return;
-            }
-            BlockDropTarget target =
-                new(new BlockSequenceAddress(null, BlockSequenceKind.Root), 0);
-            _model.SetInsertionTarget(target);
-            OpenPlusPanel(PlusPanelTab.Blocks, target, plus, panelOpenedByControlF: false);
+            OpenPlusPanel(PlusPanelTab.Trigger,
+                BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count), change,
+                panelOpenedByControlF: false);
         };
         Grid actions = new()
         {
-            Width = M15DesignSystem.BlockActionReserve,
-            HorizontalAlignment = HorizontalAlignment.Right
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center
         };
-        actions.Children.Add(plus);
+        actions.Children.Add(change);
         Grid.SetColumn(actions, 2);
         grid.Children.Add(actions);
         TriggerRowContent.Children.Add(grid);
@@ -1234,15 +1238,32 @@ public partial class RuleEditorWindow : Window
             return;
         }
         _isDirty = true;
-        if (BlockCountText is not null)
+        UpdateStatusBar();
+    }
+
+    private void UpdateStatusBar()
+    {
+        if (SaveStateText is null || BlockCountText is null || StatusMessageText is null)
         {
-            BlockCountText.Text = $"未儲存 · {_model.BlockCount} 塊 · " +
-                                  $"{MaximumDepth(_model.Rule.Blocks)} 層";
+            return;
         }
-        if (StatusMessageText is not null)
+        SaveStateText.Text = _isDirty ? "尚未儲存" : "已儲存";
+        SaveStateDot.Fill = (Brush)FindResource(_isDirty
+            ? "WarningBrush"
+            : "SuccessBrush");
+        BlockCountText.Text =
+            $"{_model.BlockCount} 塊 · {MaximumDepth(_model.Rule.Blocks)} 層";
+        StatusMessageText.Text = TriggerSummary();
+    }
+
+    private string TriggerSummary()
+    {
+        if (!HasSelectedTrigger)
         {
-            StatusMessageText.Text = "尚未儲存";
+            return "觸發器：尚未選擇";
         }
+        string parameters = string.Join(" · ", TriggerChips().Take(2));
+        return $"觸發器：{TriggerNames[_model.Rule.Trigger.Type]} · {parameters}";
     }
 
     private void BuildSequence(StackPanel panel, IReadOnlyList<StepDefinition> blocks,
@@ -1346,12 +1367,12 @@ public partial class RuleEditorWindow : Window
 
         Button handle = new()
         {
-            Content = "⋮⋮",
+            Content = LucideIcons.Create("grip-vertical", 13,
+                (Brush)FindResource("TextMutedBrush")),
             Style = (Style)FindResource("IconButton"),
-            Width = 16,
+            Width = 20,
             Height = 40,
-            MinWidth = 16,
-            FontSize = 9,
+            MinWidth = 20,
             Padding = new Thickness(0),
             Opacity = 0,
             ToolTip = "拖曳積木"
@@ -1371,15 +1392,8 @@ public partial class RuleEditorWindow : Window
             CornerRadius = new CornerRadius(7),
             Background = CategoryTintBrush(block.Type),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = BlockLetter(block),
-                FontSize = 11,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = CategoryBrush(block.Type),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Child = LucideIcons.Create(LucideIcons.BlockIcon(block.Type), 15,
+                CategoryBrush(block.Type))
         };
         icon.HorizontalAlignment = HorizontalAlignment.Right;
         icon.Margin = new Thickness(0, 0, 6, 0);
@@ -1448,7 +1462,8 @@ public partial class RuleEditorWindow : Window
         };
         Button plus = new()
         {
-            Content = "＋",
+            Content = LucideIcons.Create("plus", 14,
+                (Brush)FindResource("TextSecondaryBrush")),
             Style = (Style)FindResource("MiniIconButton"),
             Opacity = 0,
             ToolTip = "在此積木後插入"
@@ -1466,7 +1481,8 @@ public partial class RuleEditorWindow : Window
 
         Button more = new()
         {
-            Content = "⋯",
+            Content = LucideIcons.Create("ellipsis", 14,
+                (Brush)FindResource("TextSecondaryBrush")),
             Style = (Style)FindResource("MiniIconButton"),
             Opacity = 0,
             ToolTip = "更多積木操作"
@@ -1601,6 +1617,11 @@ public partial class RuleEditorWindow : Window
             card.Background = (Brush)FindResource(card.IsMouseOver
                 ? "BlockHoverBackgroundBrush"
                 : "SurfaceBrush");
+        card.InvokeRequested += (_, _) =>
+        {
+            _model.Select(block.Id);
+            _model.ToggleExpanded(block.Id);
+        };
 
         if (container && !expanded)
         {
@@ -1737,6 +1758,8 @@ public partial class RuleEditorWindow : Window
             ToolTip = "插入到此分支最後"
         };
         AutomationProperties.SetName(add, $"{label}分支加入積木");
+        AutomationProperties.SetAutomationId(add,
+            $"Block.{block.Id}.{kind}.Add");
         add.Click += (_, _) =>
         {
             BlockDropTarget target = new(address, sequence?.Count ?? 0);
@@ -2627,7 +2650,7 @@ public partial class RuleEditorWindow : Window
 
     private void PresentKeyboardMove(KeyboardMoveResult result)
     {
-        StatusMessageText.Text = result.Message;
+        ShowToast(result.Message);
         ShowValidationMessage(result.Message, isError: result.IsRejection);
         if (!result.Changed)
         {
@@ -3093,16 +3116,6 @@ public partial class RuleEditorWindow : Window
         return chips;
     }
 
-    private static string TriggerLetter(string type) => type switch
-    {
-        RuleTypes.Usb => "U",
-        RuleTypes.Wifi => "W",
-        RuleTypes.Time => "T",
-        RuleTypes.App => "A",
-        RuleTypes.Hotkey => "K",
-        _ => "?"
-    };
-
     private static string TriggerPanelDescription(string type) => type switch
     {
         RuleTypes.Usb => "可掛載磁碟插入時觸發",
@@ -3112,12 +3125,6 @@ public partial class RuleEditorWindow : Window
         RuleTypes.Hotkey => "按下全域快捷鍵時觸發",
         _ => "選擇觸發器"
     };
-
-    private static string BlockLetter(StepDefinition block)
-    {
-        string name = BlockCatalog.Find(block.Type)?.Name ?? block.Type;
-        return name.Length == 0 ? "?" : name[..Math.Min(1, name.Length)];
-    }
 
     private static IReadOnlyList<string> ParameterChips(StepDefinition block)
     {

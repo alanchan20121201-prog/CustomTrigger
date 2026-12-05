@@ -243,6 +243,49 @@ gh release create v1.0.0 `
 
 **發佈前檢查**：`.gitignore` 不含建置產物與 `data\`；`dist\` 與 `bin\`、`obj\` 不進 repo；README／CHANGELOG 版本與 tag 一致；zip 是乾淨的（沒有測試資料）。
 
+## rc4 reproducible clean build
+
+rc4 pins SDK **10.0.401** through `global.json` with roll-forward disabled.
+The application disables source-link, debug-symbol, debug-directory, and
+revision metadata emission and maps the checkout root to `/source`. This
+removes the checkout branch directory (`v1.1-dev`) from build metadata.
+
+The Reviewer's earlier 1024-byte DLL delta was caused by publishing once from
+the stale `obj/bin` state and once after a clean build. The stale WPF/generated
+outputs produced the larger DLL. A fresh `bin`/`obj` tree is mandatory:
+two independent clean publishes of the same commit are byte-identical.
+
+From the repository root, this is the complete rc4 publish command. It refuses
+to overwrite any existing rc4 directory and publishes only
+`dist\CustomTrigger-m15-rc4`:
+
+```powershell
+$repo = (Resolve-Path '.').Path
+$out = Join-Path $repo 'dist\CustomTrigger-m15-rc4'
+if (Test-Path -LiteralPath $out) {
+    throw "Refusing to overwrite $out"
+}
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+    -File (Join-Path $repo 'scripts\clean-rc4-build.ps1') `
+    -RepositoryRoot $repo
+dotnet publish (Join-Path $repo 'src\CustomTrigger\CustomTrigger.csproj') `
+    -c Release -r win-x64 --self-contained true `
+    -p:PublishSingleFile=false -p:PublishTrimmed=false `
+    -p:DebugType=None -p:DebugSymbols=false `
+    -p:Deterministic=true -p:ContinuousIntegrationBuild=true `
+    -p:DeterministicSourcePaths=true -p:EnableSourceLink=false `
+    -p:PublishRepositoryUrl=false `
+    -p:IncludeSourceRevisionInInformationalVersion=false `
+    -p:InformationalVersion=1.1.0 `
+    -p:PathMap="$repo=/source" `
+    -o $out
+```
+
+For the release reproducibility proof, run the same clean commands twice into
+two new sibling directories, then compare `CustomTrigger.exe`,
+`CustomTrigger.dll`, and the sorted `PACKAGE-MANIFEST.sha256`. Never reuse a
+previous publish directory.
+
 ---
 
 ## 10. 實測記錄（2026-12-05，G3 打包已執行）

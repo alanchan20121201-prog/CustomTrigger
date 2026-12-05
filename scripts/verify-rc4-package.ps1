@@ -1,0 +1,142 @@
+param(
+    [string]$PackageRoot = ""
+)
+
+$ErrorActionPreference = "Stop"
+$repo = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
+if ([string]::IsNullOrWhiteSpace($PackageRoot)) {
+    $PackageRoot = Join-Path $repo "dist\CustomTrigger-m15-rc4"
+}
+$PackageRoot = [IO.Path]::GetFullPath($PackageRoot)
+if ((Split-Path -Leaf $PackageRoot) -ne "CustomTrigger-m15-rc4") {
+    throw "Refusing to package or verify a non-rc4 directory: $PackageRoot"
+}
+if (-not (Test-Path -LiteralPath $PackageRoot)) {
+    throw "rc4 package directory does not exist: $PackageRoot"
+}
+
+$requiredCaptures = @(
+    "01-main", "02-empty", "03-editor-collapsed", "04-editor-expanded",
+    "05-plus-panel", "06-history", "07-dialog", "08-toast"
+)
+foreach ($capture in $requiredCaptures) {
+    foreach ($extension in @(".png", ".txt")) {
+        $path = Join-Path $PackageRoot ("captures\" + $capture + $extension)
+        if (-not (Test-Path -LiteralPath $path)) {
+            throw "Missing rc4 capture: $path"
+        }
+    }
+}
+if (-not (Test-Path -LiteralPath (Join-Path $PackageRoot "captures\capture-ok.txt"))) {
+    throw "Missing captures/capture-ok.txt."
+}
+
+$forbiddenExtensions = @(".pdb", ".ttf", ".otf", ".ttc", ".woff", ".woff2")
+$forbidden = Get-ChildItem -LiteralPath $PackageRoot -Recurse -File |
+    Where-Object {
+        $forbiddenExtensions -contains $_.Extension.ToLowerInvariant() -or
+        $_.FullName -match '[\\/]data[\\/]'
+    }
+if ($forbidden) {
+    throw "Forbidden package content: $(($forbidden.FullName) -join ', ')"
+}
+
+function Write-SortedHashes {
+    param(
+        [string]$Destination,
+        [string[]]$ExcludedNames
+    )
+    $prefix = $PackageRoot.TrimEnd("\") + "\"
+    $rows = Get-ChildItem -LiteralPath $PackageRoot -Recurse -File |
+        Where-Object { $ExcludedNames -notcontains $_.Name } |
+        ForEach-Object {
+            $relative = $_.FullName.Substring($prefix.Length).Replace("\", "/")
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash
+            [pscustomobject]@{ Relative = $relative; Hash = $hash }
+        } |
+        Sort-Object Relative -CaseSensitive
+    $lines = $rows | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $($_.Relative)" }
+    [IO.File]::WriteAllLines($Destination, $lines, [Text.UTF8Encoding]::new($false))
+}
+
+$manifestPath = Join-Path $PackageRoot "PACKAGE-MANIFEST.sha256"
+$sumsPath = Join-Path $PackageRoot "SHA256SUMS.txt"
+Write-SortedHashes $manifestPath @("PACKAGE-MANIFEST.sha256", "SHA256SUMS.txt")
+Write-SortedHashes $sumsPath @("SHA256SUMS.txt")
+
+foreach ($checksumFile in @($manifestPath, $sumsPath)) {
+    foreach ($line in [IO.File]::ReadAllLines($checksumFile)) {
+        if ($line -notmatch '^([0-9a-f]{64})  (.+)$') {
+            throw "Malformed checksum line in $checksumFile"
+        }
+        $expected = $Matches[1]
+        $relative = $Matches[2]
+        $target = Join-Path $PackageRoot $relative
+        $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $target).Hash.ToLowerInvariant()
+        if ($actual -ne $expected) {
+            throw "Checksum mismatch: $relative"
+        }
+    }
+}
+
+$branchMarker = "v1.1-dev"
+$dll = Join-Path $PackageRoot "CustomTrigger.dll"
+$bytes = [IO.File]::ReadAllBytes($dll)
+$dllText = [Text.Encoding]::GetEncoding(28591).GetString($bytes)
+if ($dllText.IndexOf($branchMarker, [StringComparison]::Ordinal) -ge 0) {
+    throw "CustomTrigger.dll still embeds checkout branch text '$branchMarker'."
+}
+
+function Get-PackageAggregate {
+    param([string]$Directory)
+    $prefix = ([IO.Path]::GetFullPath($Directory)).TrimEnd("\") + "\"
+    $lines = Get-ChildItem -LiteralPath $Directory -Recurse -File |
+        Sort-Object FullName |
+        ForEach-Object {
+            $relative = $_.FullName.Substring($prefix.Length).Replace("\", "/")
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+            "$hash  $relative"
+        }
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($lines -join "`n") + "`n")
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        return ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace("-", "").ToLowerInvariant()
+    }
+    finally {
+        $sha.Dispose()
+    }
+}
+
+$expectedProtected = [ordered]@{
+    "CustomTrigger-m1" = "ff545346b4465506b1d8fcdc298616fc35e865617641359e210fc7b652d8ae09"
+    "CustomTrigger-m1-fix" = "3124dabb8536b50c3bd23eb834d1dbc8d34c788a73681e61e43e22e65345306a"
+    "CustomTrigger-m1-rc" = "706790e5818f39e66dc466248d5fc909d38a533a82a0611eabac40cba5179f65"
+    "CustomTrigger-m1-rc2" = "ecc594bae24024da2d903b926b32e1b445777a8e535c464b6018f1f385bf13eb"
+    "CustomTrigger-m15-rc" = "ace9fb56bd10d4b6b32be21d80cf59c2b3fc829b029183572ba25e5384378859"
+    "CustomTrigger-m15-rc2" = "ee087b26da98272ecf54b39d4ca3802c30b3bd7a09fe3a9688d711b6d468980e"
+    "CustomTrigger-m15-rc3" = "3f5adcbc8308abd84a4c5fe68d3c8c35214cd6f470188551458d6a9095f0b5b2"
+    "release-v1.1.0-M1" = "a9fc947457090db41d6f2ce9ec0107fe3ba3953dca6d49baa32f07a0286a5ad4"
+}
+foreach ($entry in $expectedProtected.GetEnumerator()) {
+    $directory = Join-Path $repo ("dist\" + $entry.Key)
+    if (-not (Test-Path -LiteralPath $directory)) {
+        throw "Protected package is missing: $($entry.Key)"
+    }
+    $actual = Get-PackageAggregate $directory
+    if ($actual -ne $entry.Value) {
+        throw "Protected package changed: $($entry.Key); expected=$($entry.Value), actual=$actual"
+    }
+}
+
+$hashes = foreach ($name in @(
+    "CustomTrigger.exe", "CustomTrigger.dll", "PACKAGE-MANIFEST.sha256",
+    "SHA256SUMS.txt"
+)) {
+    $path = Join-Path $PackageRoot $name
+    [pscustomobject]@{
+        Name = $name
+        Sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLowerInvariant()
+    }
+}
+$hashes | Format-Table -AutoSize
+Write-Output "PASS: rc4 package files, captures, no-PDB/no-font/no-data, branch metadata, and checksums"
