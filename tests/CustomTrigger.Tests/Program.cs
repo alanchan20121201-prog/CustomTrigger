@@ -100,6 +100,9 @@ internal static partial class Program
         await RunAsync("RC9 row, hit-target, field, tooltip, and token contracts", TestRc9LayoutAndAccessibilityAsync);
         await RunAsync("RC9 depth-five insertion, reveal, and focus recovery", TestRc9DepthAndFocusAsync);
         await RunAsync("RC9 16-DIP outer-frame child indentation", TestRc9OuterFrameIndentAsync);
+        await RunAsync("RC10 A32 measured chip width and overflow", TestRc10A32ChipWidthAsync);
+        await RunAsync("RC10 A45 five-level focus and container events", TestRc10FocusAndContainerEventsAsync);
+        await RunAsync("RC10 A46 rule-card peers and keyboard navigation", TestRc10MainRuleCardsAsync);
         if (headless)
         {
             Console.WriteLine("SKIP  M1 WPF smoke (--headless: foreground UI tests are deferred)");

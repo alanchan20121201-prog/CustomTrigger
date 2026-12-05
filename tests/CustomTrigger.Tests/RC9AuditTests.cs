@@ -81,7 +81,7 @@ internal static partial class Program
             RuleEditorWindow wrapped = new(controller, wrappedRule);
             FrameworkElement wrappedRoot = (FrameworkElement)wrapped.Content;
             LayoutAt(wrappedRoot, 900, 600);
-            Equal(64d, Card(wrappedRoot, "wrapped_notify").ActualHeight);
+            Equal(40d, Card(wrappedRoot, "wrapped_notify").ActualHeight);
 
             Rule pathRule = CaptureFixture.Rules()[0].Clone();
             StepDefinition pathBlock = Block("path_block", RuleTypes.OpenFolder);

@@ -468,6 +468,45 @@ captures with `--capture`, run the packaged-capture audit and
 `scripts\verify-rc9-package.ps1 -BuildCommit <commit>`, and write the package
 manifest and `SHA256SUMS.txt` only after captures exist.
 
+## rc10 reproducible clean build
+
+rc10 keeps the pinned **10.0.401** SDK and deterministic no-symbol publish
+settings. It makes realized block and rule cards list-item AutomationPeers
+with explicit focus, Invoke, ScrollItem, finite geometry, and keyboard
+navigation. A32 now measures the complete chip line: any number of chips that
+fit in 638 DIP keep the 40-DIP row, a measured total above 638 wraps to 64, and
+the second line retains a `+N` overflow chip when needed. Publish only into
+`dist\CustomTrigger-m15-rc10`; rc9 and every earlier package remain immutable.
+
+```powershell
+$repo = (Resolve-Path '.').Path
+$out = Join-Path $repo 'dist\CustomTrigger-m15-rc10'
+if (Test-Path -LiteralPath $out) {
+    throw "Refusing to overwrite $out"
+}
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+    -File (Join-Path $repo 'scripts\clean-rc10-build.ps1') `
+    -RepositoryRoot $repo
+dotnet publish (Join-Path $repo 'src\CustomTrigger\CustomTrigger.csproj') `
+    -c Release -r win-x64 --self-contained true `
+    -p:PublishSingleFile=false -p:PublishTrimmed=false `
+    -p:DebugType=None -p:DebugSymbols=false `
+    -p:Deterministic=true -p:ContinuousIntegrationBuild=true `
+    -p:DeterministicSourcePaths=true -p:EnableSourceLink=false `
+    -p:PublishRepositoryUrl=false `
+    -p:IncludeSourceRevisionInInformationalVersion=false `
+    -p:InformationalVersion=1.1.0 `
+    -p:PathMap="$repo=/source" `
+    -o $out
+```
+
+For rc10 evidence, publish independently into two temporary directories outside
+`dist`, require identical sorted manifests and file aggregates, then clean and
+publish the single authorized rc10 directory. Generate the eight offscreen
+captures with `--capture`, run the packaged-capture audit and
+`scripts\verify-rc10-package.ps1 -BuildCommit <commit>`, and write the package
+manifest and `SHA256SUMS.txt` only after captures exist.
+
 ---
 
 ## 10. 實測記錄（2026-12-05，G3 打包已執行）

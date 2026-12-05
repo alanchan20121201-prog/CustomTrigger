@@ -193,17 +193,13 @@ internal static partial class Program
                 .Single();
             AdaptiveChipPanel chipPanel =
                 VisualDescendants<AdaptiveChipPanel>(notifyCard).Single();
-            Equal(4, chipPanel.Children.Count);
-            True(chipPanel.Children.OfType<FrameworkElement>()
-                    .Select(child => child.TranslatePoint(new WpfPoint(0, 0), chipPanel).Y)
-                    .Distinct()
-                    .Count() >= 2,
-                "Notification's title/content/sound chips must occupy a second line at 900px.");
+            Equal(5, chipPanel.Children.Count);
+            Equal(0, chipPanel.OverflowCount);
             True(VisualDescendants<TextBlock>(chipPanel)
                     .Any(text => text.Text == "聲音：預設"),
                 "Complete Notification parameters must expose the frozen sound chip.");
-            True(notifyCard.ActualHeight is >= 63 and <= 65,
-                $"The two-line Notification row must be 64px, not {notifyCard.ActualHeight:0.##} " +
+            True(notifyCard.ActualHeight is >= 39 and <= 41,
+                $"Three short chips must keep the Notification row at 40px, not {notifyCard.ActualHeight:0.##} " +
                 $"(desired={notifyCard.DesiredSize.Height:0.##}, " +
                 $"chips={chipPanel.DesiredSize.Height:0.##}/{chipPanel.ActualHeight:0.##}).");
 

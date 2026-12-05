@@ -84,6 +84,7 @@ public sealed class BlockEditorModel
     private readonly HashSet<string> _expanded = new(StringComparer.OrdinalIgnoreCase);
 
     public event EventHandler? Changed;
+    public event EventHandler? SelectionChanged;
     public event Action<string>? ExpansionChanged;
 
     public int BlockCount => CountBlocks(Rule.Blocks);
@@ -125,11 +126,16 @@ public sealed class BlockEditorModel
             return;
         }
         SelectedBlockId = blockId;
+        if (selectionChanged)
+        {
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
         ExpansionChanged?.Invoke(blockId);
     }
 
     public void ToggleAndSelect(string blockId)
     {
+        bool selectionChanged = SelectedBlockId != blockId;
         bool expanded = !_expanded.Contains(blockId);
         if (expanded)
         {
@@ -140,6 +146,10 @@ public sealed class BlockEditorModel
             _expanded.Remove(blockId);
         }
         SelectedBlockId = blockId;
+        if (selectionChanged)
+        {
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
         ExpansionChanged?.Invoke(blockId);
     }
 
@@ -160,7 +170,7 @@ public sealed class BlockEditorModel
             return;
         }
         SelectedBlockId = blockId;
-        NotifyChanged();
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public StepDefinition? SelectedBlock =>

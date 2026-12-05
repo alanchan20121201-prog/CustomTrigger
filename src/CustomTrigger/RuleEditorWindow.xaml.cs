@@ -46,7 +46,8 @@ public partial class RuleEditorWindow : Window
     private readonly AppController _controller;
     private readonly BlockEditorModel _model;
     private readonly List<MarkerInfo> _markers = [];
-    private readonly Dictionary<string, Border> _blockCards = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ScrollableCard> _blockCards =
+        new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Border> _blockCardOutlines =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, BlockCardContext> _blockCardContexts =
@@ -68,7 +69,7 @@ public partial class RuleEditorWindow : Window
     private bool _closingPanel;
     private string? _dragBlockId;
     private Button? _dragHandle;
-    private Border? _dragSourceCard;
+    private ScrollableCard? _dragSourceCard;
     private Grid? _triggerParameterGrid;
     private BlockDropTarget? _dragTarget;
     private BlockDropTarget? _lastTraceTarget;
@@ -101,6 +102,7 @@ public partial class RuleEditorWindow : Window
         NameTextBox.ToolTip = _model.Rule.Name;
         _suppressDirty = false;
         _model.Changed += Model_Changed;
+        _model.SelectionChanged += Model_SelectionChanged;
         _model.ExpansionChanged += Model_ExpansionChanged;
         PreviewMouseMove += Window_PreviewMouseMove;
         PreviewMouseLeftButtonUp += Window_PreviewMouseLeftButtonUp;
@@ -135,6 +137,7 @@ public partial class RuleEditorWindow : Window
         _markers.Count(marker => marker.Line.Visibility == Visibility.Visible);
     internal int CanvasRebuildCount { get; private set; }
     internal string? SelectedBlockId => _model.SelectedBlockId;
+    internal string? LastFocusRequestedBlockId { get; private set; }
     internal bool HasKeyboardFocus => IsKeyboardFocusWithin ||
         (_blockCards.Values.Any(card => card.IsKeyboardFocusWithin));
     public bool IsPlusPanelOpen => ModalLayer.Visibility == Visibility.Visible;
@@ -227,10 +230,17 @@ public partial class RuleEditorWindow : Window
         RebuildCanvas();
     }
 
+    private void Model_SelectionChanged(object? sender, EventArgs e)
+    {
+        UpdateCardSelectionStyles();
+        UpdateEditorState();
+        UpdateStatusBar();
+    }
+
     private void Model_ExpansionChanged(string blockId)
     {
         if (!_blockCardContexts.TryGetValue(blockId, out BlockCardContext? context) ||
-            !_blockCards.TryGetValue(blockId, out Border? currentCard))
+            !_blockCards.TryGetValue(blockId, out ScrollableCard? currentCard))
         {
             RebuildCanvas();
             return;
@@ -282,7 +292,7 @@ public partial class RuleEditorWindow : Window
 
     private void UpdateCardSelectionStyles()
     {
-        foreach ((string id, Border card) in _blockCards)
+        foreach ((string id, ScrollableCard card) in _blockCards)
         {
             bool selected = id.Equals(_model.SelectedBlockId,
                 StringComparison.OrdinalIgnoreCase);
@@ -1502,7 +1512,8 @@ public partial class RuleEditorWindow : Window
         return marker;
     }
 
-    private Border BuildBlockCard(StepDefinition block, BlockSequenceAddress address, int index, int depth)
+    private ScrollableCard BuildBlockCard(StepDefinition block,
+        BlockSequenceAddress address, int index, int depth)
     {
         bool selected = block.Id == _model.SelectedBlockId;
         bool hasError = _lastValidation?.Issues.Any(issue => issue.BlockId == block.Id) == true;
@@ -1527,20 +1538,14 @@ public partial class RuleEditorWindow : Window
         AutomationProperties.SetName(card,
             M15DesignSystem.BlockAutomationName(block, index, depth, expanded));
         AutomationProperties.SetAutomationId(card, $"Block.{block.Id}");
+        card.FocusRequested += (_, _) =>
+        {
+            LastFocusRequestedBlockId = block.Id;
+            _model.Select(block.Id);
+        };
         card.GotKeyboardFocus += (_, _) =>
         {
-            bool selectionChanged = _model.SelectedBlockId != block.Id;
             _model.Select(block.Id);
-            if (selectionChanged)
-            {
-                Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
-                {
-                    if (_blockCards.TryGetValue(block.Id, out Border? selectedCard))
-                    {
-                        selectedCard.Focus();
-                    }
-                }));
-            }
         };
 
         Grid outer = new() { ClipToBounds = true };
@@ -1622,6 +1627,7 @@ public partial class RuleEditorWindow : Window
             Margin = new Thickness(0, 0, 4, 0),
             ClipToBounds = true
         };
+        titleArea.EnableOverflowIndicator();
         TextBlock typeName = new()
         {
             Text = BlockCatalog.Find(block.Type)?.Name ?? block.Type,
@@ -1819,7 +1825,7 @@ public partial class RuleEditorWindow : Window
             card.Background = (Brush)FindResource("BlockPressedBackgroundBrush");
             if (!InteractiveBlockDescendant(args.OriginalSource as DependencyObject, card))
             {
-                card.Focus();
+                card.RequestFocus();
             }
         };
         card.PreviewMouseLeftButtonUp += (_, _) =>
@@ -1912,7 +1918,7 @@ public partial class RuleEditorWindow : Window
         MinWidth = M15DesignSystem.MinimumHitTarget,
         MaxWidth = M15DesignSystem.ChipMaxWidth,
         Padding = new Thickness(0),
-        Margin = new Thickness(4, 0, 0, 0),
+        Margin = new Thickness(0),
         Background = Brushes.Transparent,
         BorderBrush = Brushes.Transparent,
         BorderThickness = new Thickness(0),
@@ -2620,7 +2626,7 @@ public partial class RuleEditorWindow : Window
         {
             TriggerRow.Height = TriggerRow.ActualHeight;
         }
-        foreach (Border card in _blockCards.Values)
+        foreach (ScrollableCard card in _blockCards.Values)
         {
             if (card.ActualHeight > 0)
             {
@@ -2652,7 +2658,7 @@ public partial class RuleEditorWindow : Window
     private void ShowDragGhost(string blockId)
     {
         StepDefinition? block = BlockEditorModel.FindBlock(_model.Rule.Blocks, blockId);
-        if (block is null || !_blockCards.TryGetValue(blockId, out Border? source))
+        if (block is null || !_blockCards.TryGetValue(blockId, out ScrollableCard? source))
         {
             return;
         }
@@ -2789,7 +2795,7 @@ public partial class RuleEditorWindow : Window
             marker.Line.Visibility =
                 InsertionMarkerVisibility(_dragActive, target, marker.Target);
         }
-        foreach ((string id, Border card) in _blockCards)
+        foreach ((string id, ScrollableCard card) in _blockCards)
         {
             SetCardOutline(id, target?.Address.ParentBlockId == id
                 ? (Brush)FindResource("AccentBrush")
@@ -2877,7 +2883,8 @@ public partial class RuleEditorWindow : Window
                 ? InsertionDescription.After(_model.Rule, selected)
                 : BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count);
             FrameworkElement source = _model.SelectedBlockId is not null &&
-                                      _blockCards.TryGetValue(_model.SelectedBlockId, out Border? card)
+                                      _blockCards.TryGetValue(_model.SelectedBlockId,
+                                          out ScrollableCard? card)
                 ? card
                 : TriggerRow;
             OpenPlusPanel(PlusPanelTab.Blocks, target, source, panelOpenedByControlF: true);
@@ -2997,9 +3004,24 @@ public partial class RuleEditorWindow : Window
 
     internal KeyboardMoveResult ExecuteSelectedKeyboardMove(KeyboardMoveDirection direction)
     {
+        SynchronizeSelectionToFocusedBlock();
         KeyboardMoveResult result = _model.MoveSelectedByKeyboard(direction);
         PresentKeyboardMove(result);
         return result;
+    }
+
+    private void SynchronizeSelectionToFocusedBlock()
+    {
+        string? focusedBlockId = _blockCards
+            .Where(pair => pair.Value.IsKeyboardFocusWithin)
+            .Select(pair => pair.Key)
+            .FirstOrDefault();
+        if (focusedBlockId is not null &&
+            !string.Equals(focusedBlockId, _model.SelectedBlockId,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            _model.Select(focusedBlockId);
+        }
     }
 
     private void PresentKeyboardMove(KeyboardMoveResult result)
@@ -3022,7 +3044,7 @@ public partial class RuleEditorWindow : Window
     private void AnnounceAutomation(string message)
     {
         if (_model.SelectedBlockId is null ||
-            !_blockCards.TryGetValue(_model.SelectedBlockId, out Border? card))
+            !_blockCards.TryGetValue(_model.SelectedBlockId, out ScrollableCard? card))
         {
             return;
         }
@@ -3101,7 +3123,7 @@ public partial class RuleEditorWindow : Window
         }
         _model.Select(blockId);
         FocusSelected();
-        return _blockCards.TryGetValue(blockId, out Border? card) &&
+        return _blockCards.TryGetValue(blockId, out ScrollableCard? card) &&
                card.IsKeyboardFocusWithin;
     }
 
@@ -3125,7 +3147,7 @@ public partial class RuleEditorWindow : Window
             _model.SetExpanded(ancestorId, true);
         }
 
-        if (_blockCards.TryGetValue(_model.SelectedBlockId, out Border? card))
+        if (_blockCards.TryGetValue(_model.SelectedBlockId, out ScrollableCard? card))
         {
             card.Focus();
             card.BringIntoView();
@@ -3288,7 +3310,7 @@ public partial class RuleEditorWindow : Window
             issue.Message.Contains("只能在外層最後", StringComparison.Ordinal))
             ? Visibility.Visible
             : Visibility.Collapsed;
-        foreach ((string id, Border card) in _blockCards)
+        foreach ((string id, ScrollableCard card) in _blockCards)
         {
             bool hasError = issues.Any(issue => issue.BlockId == id);
             card.BorderThickness = new Thickness(0);

@@ -12,6 +12,7 @@ public static class M15DesignSystem
     public const double BlockGap = 6;
     public const double ChipHeight = 20;
     public const double ChipMaxWidth = 240;
+    public const double ChipLineCapacity = 638;
     public const double MinimumHitTarget = 32;
     public const double ToolTipMaxWidth = 360;
     public const double FieldHeight = 32;

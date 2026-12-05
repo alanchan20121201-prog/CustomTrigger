@@ -18,6 +18,7 @@ public partial class MainWindow : Window
 {
     private readonly AppController _controller;
     private readonly List<ScrollableCard> _ruleCards = [];
+    private int _lastRuleCardNavigationIndex = -1;
     private bool _allowClose;
     private bool _openingEditor;
 
@@ -47,6 +48,7 @@ public partial class MainWindow : Window
     public int RuleColumnCount => FindRuleGrid()?.Columns ?? 0;
     public int RenderedRuleCount => _ruleCards.Count;
     internal IReadOnlyList<ScrollableCard> RuleCardsSnapshot => _ruleCards;
+    internal int LastRuleCardNavigationIndex => _lastRuleCardNavigationIndex;
     internal string SearchPlaceholder => RuleSearchTextBox.Tag?.ToString() ?? "";
     internal Func<Rule, PlusPanelTab?, RuleEditorWindow?>? EditorFactory { get; set; }
 
@@ -177,7 +179,7 @@ public partial class MainWindow : Window
         };
         card.PreviewMouseLeftButtonDown += (_, _) =>
         {
-            card.Focus();
+            card.RequestFocus();
             MotionPreferences.AnimateTranslate(card, 0, MotionPreferences.Timings.Press);
             card.Effect = new DropShadowEffect
             {
@@ -340,24 +342,12 @@ public partial class MainWindow : Window
         {
             int index = _ruleCards.IndexOf(card);
             int columns = Math.Max(1, RuleColumnCount);
-            int destination = args.Key switch
-            {
-                System.Windows.Input.Key.Left => index - 1,
-                System.Windows.Input.Key.Right => index + 1,
-                System.Windows.Input.Key.Up => index - columns,
-                System.Windows.Input.Key.Down => index + columns,
-                System.Windows.Input.Key.Home => 0,
-                System.Windows.Input.Key.End => _ruleCards.Count - 1,
-                _ => index
-            };
             if (args.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)
             {
                 args.Handled = TryOpenRuleCardFromKeyboard(card, args.Key);
             }
-            else if (destination != index && destination >= 0 &&
-                     destination < _ruleCards.Count)
+            else if (NavigateRuleCards(index, args.Key))
             {
-                FocusRuleCard(destination);
                 args.Handled = true;
             }
         };
@@ -365,15 +355,45 @@ public partial class MainWindow : Window
         return card;
     }
 
-    private void FocusRuleCard(int index)
+    private bool FocusRuleCard(int index)
     {
         if (index < 0 || index >= _ruleCards.Count)
         {
-            return;
+            return false;
         }
         ScrollableCard card = _ruleCards[index];
+        _lastRuleCardNavigationIndex = index;
         card.BringIntoView();
-        card.Focus();
+        card.RequestFocus();
+        return true;
+    }
+
+    internal bool NavigateRuleCards(int currentIndex, System.Windows.Input.Key key)
+    {
+        int destination = GetRuleCardNavigationDestination(currentIndex, key,
+            _ruleCards.Count, Math.Max(1, RuleColumnCount));
+        return destination != currentIndex && FocusRuleCard(destination);
+    }
+
+    internal static int GetRuleCardNavigationDestination(int currentIndex,
+        System.Windows.Input.Key key, int count, int columns)
+    {
+        if (count <= 0)
+        {
+            return -1;
+        }
+        columns = Math.Max(1, columns);
+        int destination = key switch
+        {
+            System.Windows.Input.Key.Left => currentIndex - 1,
+            System.Windows.Input.Key.Right => currentIndex + 1,
+            System.Windows.Input.Key.Up => currentIndex - columns,
+            System.Windows.Input.Key.Down => currentIndex + columns,
+            System.Windows.Input.Key.Home => 0,
+            System.Windows.Input.Key.End => count - 1,
+            _ => currentIndex
+        };
+        return destination >= 0 && destination < count ? destination : currentIndex;
     }
 
     private void RulesItems_PreviewKeyDown(object sender,
