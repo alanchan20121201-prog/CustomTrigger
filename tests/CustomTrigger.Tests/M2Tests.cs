@@ -9,6 +9,9 @@ using CustomTrigger.Infrastructure;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
 using CustomTrigger.Triggers;
+using CustomTrigger.UI;
+using WpfButton = System.Windows.Controls.Button;
+using WpfMenuItem = System.Windows.Controls.MenuItem;
 
 namespace CustomTrigger.Tests;
 
@@ -379,6 +382,63 @@ internal static partial class Program
         Equal(1, area.LogStore.ReadRecent(100).Count(record => record.RuleId == weekly.Id));
     }
 
+    private static async Task TestM2PairedTriggerTransitionsAsync()
+    {
+        using TestArea area = new("m2-paired-transitions");
+        RuleExecutionService execution = NewPathExecution(area, ImmediateRunner());
+        TriggerStateStore state = new(area.Paths);
+        Rule idleStart = RuleWithTrigger("r_idle_start", RuleTypes.Idle,
+            new JsonObject { ["mode"] = "start", ["thresholdMinutes"] = 10 }, 0);
+        Rule idleEnd = RuleWithTrigger("r_idle_end", RuleTypes.Idle,
+            new JsonObject { ["mode"] = "end", ["thresholdMinutes"] = 10 }, 0);
+        Rule lockRule = RuleWithTrigger("r_lock_rule", RuleTypes.SessionLock,
+            new JsonObject { ["mode"] = "lock" }, 0);
+        Rule unlockRule = RuleWithTrigger("r_unlock_rule", RuleTypes.SessionLock,
+            new JsonObject { ["mode"] = "unlock" }, 0);
+        Rule acRule = RuleWithTrigger("r_power_ac", RuleTypes.PowerSource,
+            new JsonObject { ["mode"] = "ac" }, 0);
+        Rule batteryRule = RuleWithTrigger("r_power_battery", RuleTypes.PowerSource,
+            new JsonObject { ["mode"] = "battery" }, 0);
+        Rule[] rules = [idleStart, idleEnd, lockRule, unlockRule, acRule, batteryRule];
+        TriggerRouter router = new(() => rules, execution, stateStore: state);
+        FakeEnvironmentStateProbe probe = new()
+        {
+            Idle = TimeSpan.Zero,
+            Power = "ac",
+            Lock = "locked"
+        };
+        using EnvironmentTriggerWatcher watcher =
+            new(() => rules, router, state, probe);
+        watcher.Start();
+
+        Equal("locked", state.SessionLockState);
+        Equal("locked", state.Get(lockRule.Id).LastLockState);
+        Equal("locked", state.Get(unlockRule.Id).LastLockState);
+        Equal(0, area.LogStore.ReadRecent(100).Count);
+
+        await watcher.ObserveSessionStateAsync("unlocked");
+        await watcher.ObserveSessionStateAsync("locked");
+        await watcher.ObserveSessionStateAsync("locked");
+        await watcher.ObserveIdlePhaseAsync(10, "idle");
+        await watcher.ObserveIdlePhaseAsync(10, "active");
+        await watcher.ObserveIdlePhaseAsync(10, "idle");
+        await watcher.ObservePowerSourceAsync("battery");
+        await watcher.ObservePowerSourceAsync("ac");
+
+        IReadOnlyList<RunRecord> records = area.LogStore.ReadRecent(100);
+        Equal(1, records.Count(record => record.RuleId == unlockRule.Id));
+        Equal(1, records.Count(record => record.RuleId == lockRule.Id));
+        Equal(2, records.Count(record => record.RuleId == idleStart.Id));
+        Equal(1, records.Count(record => record.RuleId == idleEnd.Id));
+        Equal(1, records.Count(record => record.RuleId == batteryRule.Id));
+        Equal(1, records.Count(record => record.RuleId == acRule.Id));
+        True(records.All(record => record.Result == RunResults.Ok),
+            "Every paired transition should execute its matching rule.");
+        Equal("idle", state.IdlePhase(10));
+        Equal("ac", state.PowerSource);
+        Equal("locked", state.SessionLockState);
+    }
+
     private static async Task TestM2LimitsCancellationAndExpiryAsync()
     {
         using TestArea area = new("m2-limits");
@@ -390,12 +450,63 @@ internal static partial class Program
         Equal(RunResults.Stopped, blocked.Result);
         Equal("block_limit", blocked.SkippedReason);
 
+        using TestArea loopArea = new("m2-loop-limit");
+        loopArea.Settings.BlockLimit = 50;
+        int loopActions = 0;
+        ScriptedActionRunner loopRunner = new((_, _) =>
+        {
+            Interlocked.Increment(ref loopActions);
+            return Task.FromResult(ActionExecutionResult.Ok());
+        });
+        RuleExecutionService loopLimited = NewPathExecution(loopArea, loopRunner);
+        Rule loopRule = MinimalRule("r_loop_limit");
+        loopRule.Steps =
+        [
+            new StepDefinition
+            {
+                Id = "repeat_100",
+                Type = RuleTypes.Repeat,
+                Params = new JsonObject { ["count"] = 100 },
+                Body = [NotifyStep("loop_body")]
+            }
+        ];
+        RunRecord loopStopped = await loopLimited.ExecuteAsync(loopRule,
+            TestEvent(RuleTypes.Usb));
+        Equal(RunResults.Stopped, loopStopped.Result);
+        Equal("block_limit", loopStopped.SkippedReason);
+        Equal(50, loopStopped.ExecutedBlocks);
+        Equal(49, loopActions);
+
+        Rule resumedLoopRule = MinimalRule("r_resumed_loop_limit");
+        resumedLoopRule.Steps = [NotifyStep("after_resume")];
+        RunCheckpoint resumedCheckpoint = RecoveryCheckpoint(
+            resumedLoopRule, "run_resumed_loop_limit", "waiting");
+        resumedCheckpoint.ExecutedBlocks = 50;
+        resumedCheckpoint.DueAtUtc = DateTimeOffset.UtcNow.AddSeconds(-1);
+        resumedCheckpoint.Stack =
+        [
+            new CheckpointFrame
+            {
+                SequenceKind = "root",
+                Index = -1,
+                Remaining = 1
+            }
+        ];
+        RunCheckpointStore resumedStore = new(loopArea.Paths);
+        resumedStore.Save(resumedCheckpoint);
+        RunRecord resumedLoop = await loopLimited.ResumeFromCheckpointAsync(
+            resumedLoopRule, resumedCheckpoint);
+        Equal(RunResults.Stopped, resumedLoop.Result);
+        Equal("block_limit", resumedLoop.SkippedReason);
+        Equal(50, resumedLoop.ExecutedBlocks);
+        Equal(49, loopActions);
+
         using TestArea runArea = new("m2-run-limit");
-        runArea.Settings.RunLimitMinutes = 1;
+        runArea.Settings.RunLimitMinutes = 0;
         DateTimeOffset start = DateTimeOffset.Now;
         int nowCalls = 0;
         RuleExecutionService runLimited = NewPathExecution(runArea, ImmediateRunner(),
-            () => Interlocked.Increment(ref nowCalls) <= 2 ? start : start.AddMinutes(2));
+            () => start.AddMilliseconds(Interlocked.Increment(ref nowCalls)));
         RunRecord timeLimited = await runLimited.ExecuteAsync(MinimalRule("r_run_limit"),
             TestEvent(RuleTypes.Usb));
         Equal(RunResults.Stopped, timeLimited.Result);
@@ -486,6 +597,177 @@ internal static partial class Program
         }
         await Task.CompletedTask;
     }
+
+    private static async Task TestM2ReleaseIsolationAsync()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "CustomTrigger.Tests",
+            "m2-release-isolation-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string clockFile = Path.Combine(root, "clock.txt");
+            string configFile = Path.Combine(root, "test-config.json");
+            await File.WriteAllTextAsync(clockFile, "2031-01-01T10:00:00+08:00");
+            await File.WriteAllTextAsync(configFile, """{"blockLimit":1}""");
+            AppPaths paths = AppPaths.FromArgs(
+            [
+                "--test-clock-file", clockFile,
+                "--test-config", configFile,
+                "--test-hooks",
+                "--test-unknown-control", "ignored",
+                "--expand-blocks", "b1,b2",
+                "--smoke-test",
+                "--tray-exit-smoke-test",
+                "--old-rule-smoke-test",
+                "--drag-acceptance-test",
+                "--empty-state-smoke-test"
+            ], root);
+#if DEBUG
+            Equal(Path.GetFullPath(clockFile), paths.TestClockFile);
+            True(paths.TestHooksEnabled, "Debug builds must retain local test hooks.");
+            True(paths.IsSmokeTest, "Debug builds must retain smoke modes.");
+#else
+            Equal<string?>(null, paths.TestClockFile);
+            Equal<string?>(null, paths.TestConfigFile);
+            True(!paths.TestHooksEnabled, "Release must ignore --test-hooks.");
+            True(!paths.IsSmokeTest && !paths.IsTrayExitSmokeTest &&
+                 !paths.IsOldRuleSmokeTest && !paths.IsDragAcceptanceTest &&
+                 !paths.IsEmptyStateSmokeTest,
+                "Release must ignore every smoke-test control.");
+            Equal(0, paths.EditorExpandedBlockIds.Count);
+            ClockProvider clock = new(paths.TestClockFile);
+            True(clock.Now.Year != 2031,
+                "A 2031 test clock must not affect Release scheduling.");
+            SettingsModel isolatedSettings = new();
+            TestHookRuntime.ApplyConfig(paths, isolatedSettings);
+            Equal(5000, isolatedSettings.BlockLimit);
+            True(typeof(TestHookRuntime).GetNestedType("TestEventPoller",
+                    BindingFlags.NonPublic) is null,
+                "Release must not contain the event-injection poller.");
+            Rule weekly = MinimalRule("r_release_2031");
+            weekly.Trigger = Trigger(RuleTypes.Time, new JsonObject
+            {
+                ["mode"] = "weekly",
+                ["time"] = "10:00",
+                ["weekdays"] = new JsonArray((int)DayOfWeek.Wednesday)
+            }, 0);
+            using TestArea area = new("m2-release-clock");
+            RuleExecutionService execution = NewPathExecution(area, ImmediateRunner());
+            TriggerStateStore state = new(area.Paths);
+            TriggerRouter router = new(() => [weekly], execution, stateStore: state);
+            using TimeWatcher watcher = new(() => [weekly], router, execution,
+                area.LogStore, state, clock);
+            watcher.Start();
+            await Task.Delay(500);
+            Equal(0, area.LogStore.ReadRecent(10).Count(record =>
+                record.RuleId == weekly.Id));
+#endif
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static Task TestM2RunStartCancellationRoutingAsync()
+    {
+        using TestArea area = new("m2-run-start-cancel");
+        Rule ruleA = MinimalRule("r_cancel_card_tray");
+        Rule ruleB = MinimalRule("r_cancel_history");
+        Rule ruleC = MinimalRule("r_cancel_all");
+        RulesDocument document = RuleRepository.CreateDefaultDocument();
+        document.Rules.AddRange([ruleA.Clone(), ruleB.Clone(), ruleC.Clone()]);
+        SemaphoreSlim entered = new(0);
+        ScriptedActionRunner runner = new(async (_, token) =>
+        {
+            entered.Release();
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return ActionExecutionResult.Ok();
+        });
+        RuleExecutionService execution = NewPathExecution(area, runner);
+        TrayIconService tray = new();
+        TriggerRouter router = new(() => document.Rules, execution);
+        TriggerCoordinator triggers = new(() => document.Rules, router, execution,
+            area.LogStore);
+        AppController controller = new(area.Paths, document, area.Settings,
+            new RuleRepository(area.Paths), new SettingsRepository(area.Paths),
+            execution, triggers, tray);
+        controller.ReplaceLogStore(area.LogStore);
+        try
+        {
+            EnsureTestApplication();
+            RunOnSta(() =>
+            {
+                using AppController ownedController = controller;
+                using TrayIconService ownedTray = tray;
+                MainWindow main = new(controller);
+                HistoryWindow history = new(controller);
+                Task<RunRecord> cardRun = StartCancellationRun(
+                    execution, ruleA, "card-tray");
+                True(entered.Wait(TimeSpan.FromSeconds(2)),
+                    "The first cancellable action did not start.");
+                main.Refresh();
+                history.RefreshForTests();
+                ScrollableCard card = main.RuleCardsSnapshot.Single(item =>
+                    item.Tag as string == ruleA.Id);
+                WpfMenuItem? cancelMenu = card.ContextMenu.Items.OfType<WpfMenuItem>()
+                    .FirstOrDefault(item => item.Header?.ToString() == "取消本輪");
+                True(cancelMenu is not null,
+                    "A run-start refresh must add the card cancel-this-run command.");
+                controller.SelectRun(execution.ActiveRunId(ruleA.Id) ??
+                    throw new InvalidOperationException("Active card run id is missing."));
+                True(tray.CancelCurrentLabel == "取消本輪" &&
+                     tray.CancelAllLabel != tray.CancelCurrentLabel &&
+                     tray.CancelCurrentEnabled && tray.CancelAllEnabled,
+                    "The tray must expose distinct current-run and cancel-all commands.");
+                tray.ActivateCancelCurrentForSmokeTest();
+                RunRecord cancelledCard = cardRun.GetAwaiter().GetResult();
+                Equal(RunResults.Cancelled, cancelledCard.Result);
+
+                Task<RunRecord> historyRun = StartCancellationRun(
+                    execution, ruleB, "history");
+                True(entered.Wait(TimeSpan.FromSeconds(2)),
+                    "The history-cancellable action did not start.");
+                main.Refresh();
+                history.RefreshForTests();
+                Equal(1, history.CancellableActiveRunCount);
+                WpfButton historyCancel = history.ActiveCancelButtons.Single();
+                historyCancel.RaiseEvent(new System.Windows.RoutedEventArgs(WpfButton.ClickEvent));
+                RunRecord cancelledHistory = historyRun.GetAwaiter().GetResult();
+                Equal(RunResults.Cancelled, cancelledHistory.Result);
+
+                Task<RunRecord> allRun = StartCancellationRun(
+                    execution, ruleC, "all");
+                True(entered.Wait(TimeSpan.FromSeconds(2)),
+                    "The cancel-all action did not start.");
+                main.Refresh();
+                history.RefreshForTests();
+                controller.SelectRun(execution.ActiveRunId(ruleC.Id) ??
+                    throw new InvalidOperationException("Active cancel-all run id is missing."));
+                tray.ActivateCancelAllForSmokeTest();
+                RunRecord cancelledAll = allRun.GetAwaiter().GetResult();
+                Equal(RunResults.Cancelled, cancelledAll.Result);
+            });
+        }
+        finally
+        {
+            controller.ExecutionService.CancelAllRuns();
+            controller.Dispose();
+            tray.Dispose();
+            entered.Dispose();
+        }
+        return Task.CompletedTask;
+    }
+
+    private static Task<RunRecord> StartCancellationRun(RuleExecutionService execution,
+        Rule rule, string key) =>
+        Task.Run(async () => await execution.ExecuteAsync(rule,
+            new TriggerEvent
+            {
+                TriggerType = RuleTypes.Usb,
+                Source = "headless-command-routing",
+                DeduplicationKey = key
+            }));
 
     private static async Task TestM2FolderDebounceAsync()
     {
@@ -609,6 +891,19 @@ internal static partial class Program
         TriggerType = RuleTypes.Usb,
         Source = RuleTypes.Usb
     };
+
+    private sealed class FakeEnvironmentStateProbe : IEnvironmentStateProbe
+    {
+        public DateTimeOffset Now { get; init; } =
+            new(2026, 12, 6, 12, 0, 0, TimeSpan.FromHours(8));
+        public TimeSpan Idle { get; init; } = TimeSpan.Zero;
+        public string Power { get; init; } = "ac";
+        public string Lock { get; init; } = "unlocked";
+        public string BootId { get; init; } = "2026-12-06T03:00Z";
+        public TimeSpan IdleTime => Idle;
+        public string PowerSource => Power;
+        public string SessionLockState => Lock;
+    }
 
     private static string TriggerConstantName(string type) => type switch
     {

@@ -28,6 +28,7 @@ public sealed class RunCheckpoint
     public string? WaitingBlockId { get; set; }
     public DateTimeOffset? DueAtUtc { get; set; }
     public int CompletedBlocks { get; set; }
+    public int ExecutedBlocks { get; set; }
     public int ResumeCount { get; set; }
     public DateTimeOffset StartedAt { get; set; }
     public string TriggerType { get; set; } = "";

@@ -13,6 +13,12 @@ namespace CustomTrigger.Execution;
 
 public sealed record RuleExecutedEventArgs(string RuleId, DateTimeOffset At, string Result, RunRecord Record);
 
+public sealed record RuleStartedEventArgs(string RunId, string RuleId, string RuleName,
+    string TriggerType, string Source, DateTimeOffset StartedAt);
+
+public sealed record ActiveRunInfo(string RunId, string RuleId, string RuleName,
+    string TriggerType, string Source, DateTimeOffset StartedAt);
+
 public sealed class RuleExecutionService
 {
     private readonly IStepActionRunner _actionRunner;
@@ -25,6 +31,8 @@ public sealed class RuleExecutionService
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _runCancellations =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _activeRunByRule =
+        new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, ActiveRunInfo> _activeRuns =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _runGate;
     private readonly RunCheckpointStore? _checkpointStore;
@@ -58,6 +66,7 @@ public sealed class RuleExecutionService
     public TimeSpan MenuTimeout { get; init; } = TimeSpan.FromMinutes(5);
 
     public event EventHandler<RuleExecutedEventArgs>? RuleExecuted;
+    public event EventHandler<RuleStartedEventArgs>? RuleStarted;
 
     public bool IsRuleBusy(string ruleId) => _inFlight.ContainsKey(ruleId);
 
@@ -73,6 +82,9 @@ public sealed class RuleExecutionService
 
     public string? ActiveRunId(string ruleId) =>
         _activeRunByRule.TryGetValue(ruleId, out string? runId) ? runId : null;
+
+    public IReadOnlyList<ActiveRunInfo> ActiveRunsSnapshot() =>
+        _activeRuns.Values.OrderByDescending(run => run.StartedAt).ToList();
 
     public int WaitingRunCount => Volatile.Read(ref _waitingRuns);
 
@@ -121,19 +133,22 @@ public sealed class RuleExecutionService
         bool dequeued = false;
         bool legacyGateAcquired = false;
         RunLease? runLease = null;
-        string runId = "";
+        string runId = NewRunId(_now());
+        ActiveRunInfo activeRun = new(runId, rule.Id, rule.Name, triggerEvent.TriggerType,
+            triggerEvent.Source, _now());
         using CancellationTokenSource runCancellation =
             CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
+            _activeRunByRule[rule.Id] = runId;
+            _runCancellations[runId] = runCancellation;
+            _activeRuns[runId] = activeRun;
+            PublishStarted(activeRun);
             await _runGate.WaitAsync(runCancellation.Token).ConfigureAwait(false);
             gateAcquired = true;
             runLease = new RunLease(_runGate);
             Interlocked.Decrement(ref _queuedRuns);
             dequeued = true;
-            runId = NewRunId(_now());
-            _activeRunByRule[rule.Id] = runId;
-            _runCancellations[runId] = runCancellation;
             if (_legacySerialization)
             {
                 await _globalActionGate.WaitAsync(runCancellation.Token).ConfigureAwait(false);
@@ -144,7 +159,7 @@ public sealed class RuleExecutionService
         }
         catch (OperationCanceledException) when (runCancellation.IsCancellationRequested)
         {
-            RunRecord cancelled = CreateCancelledRecord(rule, triggerEvent, "cancelled");
+            RunRecord cancelled = CreateCancelledRecord(rule, triggerEvent, "cancelled", runId);
             TryAppend(cancelled);
             Publish(rule, cancelled);
             return cancelled;
@@ -154,15 +169,16 @@ public sealed class RuleExecutionService
             if (gateAcquired)
             {
                 runLease?.Release();
-                if (!dequeued && _queuedRuns > 0)
-                {
-                    Interlocked.Decrement(ref _queuedRuns);
-                }
+            }
+            if (!dequeued && _queuedRuns > 0)
+            {
+                Interlocked.Decrement(ref _queuedRuns);
             }
             if (runId.Length > 0)
             {
                 _activeRunByRule.TryRemove(rule.Id, out _);
                 _runCancellations.TryRemove(runId, out _);
+                _activeRuns.TryRemove(runId, out _);
                 _checkpointStore?.Delete(runId);
             }
             if (legacyGateAcquired)
@@ -196,6 +212,10 @@ public sealed class RuleExecutionService
             CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _runCancellations[checkpoint.RunId] = runCancellation;
         _activeRunByRule[rule.Id] = checkpoint.RunId;
+        ActiveRunInfo activeRun = new(checkpoint.RunId, rule.Id, rule.Name,
+            checkpoint.TriggerType, checkpoint.Source, checkpoint.StartedAt);
+        _activeRuns[checkpoint.RunId] = activeRun;
+        PublishStarted(activeRun);
         RunLease? runLease = null;
         bool countedWaiting = false;
         try
@@ -265,12 +285,14 @@ public sealed class RuleExecutionService
             ExecutionContext context = new()
             {
                 Lease = runLease,
-                CheckpointFrames = checkpoint.Stack.Select(CloneFrame).ToList()
+                CheckpointFrames = checkpoint.Stack.Select(CloneFrame).ToList(),
+                Counters = new ExecutionContextCounters(checkpoint.ExecutedBlocks)
             };
             checkpoint.State = "running";
             _checkpointStore.Save(checkpoint);
             SequenceOutcome outcome = await ResumeContinuationAsync(rule, record, context,
                 runCancellation.Token).ConfigureAwait(false);
+            record.ExecutedBlocks = context.ExecutedBlocks;
             FinalizeRecord(record, outcome);
             record.FinishedAt = _now();
             TryAppend(record);
@@ -302,6 +324,7 @@ public sealed class RuleExecutionService
             runLease?.Release();
             _runCancellations.TryRemove(checkpoint.RunId, out _);
             _activeRunByRule.TryRemove(rule.Id, out _);
+            _activeRuns.TryRemove(checkpoint.RunId, out _);
             if (countedWaiting)
             {
                 Interlocked.Decrement(ref _waitingRuns);
@@ -425,6 +448,7 @@ public sealed class RuleExecutionService
         ExecutionContext context = new()
         {
             Lease = runLease,
+            Counters = new ExecutionContextCounters(),
             CheckpointFrames =
             [
                 new CheckpointFrame
@@ -436,6 +460,7 @@ public sealed class RuleExecutionService
         };
         SequenceOutcome outcome = await ExecuteSequenceAsync(rule, rule.Blocks, record, context,
             cancellationToken, startIndex: 0, frame: context.CheckpointFrames[0]).ConfigureAwait(false);
+        record.ExecutedBlocks = context.ExecutedBlocks;
         record.CompletedSteps = record.Steps.Count(step => step.Result == StepResults.Ok);
         record.Result = outcome.Kind switch
         {
@@ -482,11 +507,13 @@ public sealed class RuleExecutionService
                 record.SkippedReason = "run_limit";
                 return SequenceOutcome.Stopped;
             }
-            if (++context.ExecutedBlocks > _settings.BlockLimit)
+            if (context.ExecutedBlocks >= _settings.BlockLimit)
             {
                 record.SkippedReason = "block_limit";
+                record.ExecutedBlocks = context.ExecutedBlocks;
                 return SequenceOutcome.Stopped;
             }
+            context.IncrementExecutedBlock();
             StepDefinition block = blocks[index];
             if (!RuleTypes.StepTypes.Contains(block.Type))
             {
@@ -1307,13 +1334,14 @@ public sealed class RuleExecutionService
         };
     }
 
-    private RunRecord CreateCancelledRecord(Rule rule, TriggerEvent triggerEvent, string reason)
+    private RunRecord CreateCancelledRecord(Rule rule, TriggerEvent triggerEvent, string reason,
+        string? runId = null)
     {
         DateTimeOffset now = _now();
         return new RunRecord
         {
             Ts = _settings.LogTimestamp ? now : null,
-            RunId = NewRunId(now),
+            RunId = runId ?? NewRunId(now),
             RuleId = rule.Id,
             RuleName = rule.Name,
             Trigger = triggerEvent.TriggerType,
@@ -1369,6 +1397,7 @@ public sealed class RuleExecutionService
                 WaitingBlockId = waitingBlockId,
                 DueAtUtc = dueAtUtc,
                 CompletedBlocks = record.CompletedSteps,
+                ExecutedBlocks = context.ExecutedBlocks,
                 ResumeCount = record.ResumeCount,
                 StartedAt = record.Ts ?? _now(),
                 TriggerType = record.Trigger,
@@ -1404,8 +1433,16 @@ public sealed class RuleExecutionService
 
     private void Publish(Rule rule, RunRecord record)
     {
+        _activeRuns.TryRemove(record.RunId, out _);
+        _activeRunByRule.TryRemove(rule.Id, out _);
         RuleExecuted?.Invoke(this,
             new RuleExecutedEventArgs(rule.Id, DateTimeOffset.Now, record.Result, record));
+    }
+
+    private void PublishStarted(ActiveRunInfo run)
+    {
+        RuleStarted?.Invoke(this, new RuleStartedEventArgs(run.RunId, run.RuleId, run.RuleName,
+            run.TriggerType, run.Source, run.StartedAt));
     }
 
     private enum OutcomeKind
@@ -1435,9 +1472,11 @@ public sealed class RuleExecutionService
         public string? CurrentItem { get; init; }
         public int? CurrentIndex { get; init; }
         public string? MenuChoice { get; set; }
-        public int ExecutedBlocks { get; set; }
+        public ExecutionContextCounters Counters { get; init; } = new();
+        public int ExecutedBlocks => Counters.Executed;
         public List<CheckpointFrame> CheckpointFrames { get; set; } = [];
         public RunLease? Lease { get; init; }
+        public int IncrementExecutedBlock() => Counters.Increment();
         public ExecutionContext CreateLoop(int iteration, string? item, int? index) => new()
         {
             HasFailure = HasFailure,
@@ -1447,8 +1486,18 @@ public sealed class RuleExecutionService
             CurrentItem = item,
             CurrentIndex = index,
             MenuChoice = MenuChoice,
+            Counters = Counters,
             Lease = Lease
         };
+    }
+
+    private sealed class ExecutionContextCounters(int executed = 0)
+    {
+        private int _executed = executed;
+
+        public int Executed => Volatile.Read(ref _executed);
+
+        public int Increment() => Interlocked.Increment(ref _executed);
     }
 
     private sealed class RunLease

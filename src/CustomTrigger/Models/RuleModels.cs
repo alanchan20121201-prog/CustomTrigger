@@ -183,6 +183,7 @@ public sealed class RunRecord
     public List<StepRunRecord> Steps { get; set; } = [];
     public string Result { get; set; } = RunResults.Ok;
     public int CompletedSteps { get; set; }
+    public int ExecutedBlocks { get; set; }
     public int TotalSteps { get; set; }
     public bool Late { get; set; }
     public int ResumeCount { get; set; }

@@ -96,8 +96,9 @@ dotnet run --project tests/CustomTrigger.Tests/CustomTrigger.Tests.csproj -c Rel
 dotnet publish src/CustomTrigger/CustomTrigger.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=false -o dist/CustomTrigger-m1
 ```
 
-Debug/Test 建置可用 `--test-hooks`、`--test-clock-file <path>` 與
-`--test-config <path>`。Release 建置不編譯事件注入輪詢器，並忽略這些參數。
+Debug/Test 建置可用 `--test-hooks`、`--test-clock-file <path>`、
+`--test-config <path>`、`--expand-blocks` 與 smoke test 參數。Release
+建置不編譯事件注入輪詢器，並忽略所有測試專用參數與路徑。
 
 V-001–V-033 與 V-056–V-057 的逐項證據見 `M1-VERIFICATION.md`。
 

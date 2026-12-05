@@ -27,9 +27,13 @@ internal static partial class Program
 
         AppPaths paths = AppPaths.FromArgs(
             ["--config", first, "--expand-blocks", "depth_0, depth_1,depth_2"], root);
+#if DEBUG
         True(paths.EditorExpandedBlockIds.SequenceEqual(
                 ["depth_0", "depth_1", "depth_2"]),
             "Verifier expansion IDs must be parsed in deterministic order.");
+#else
+        Equal(0, paths.EditorExpandedBlockIds.Count);
+#endif
 
         string source = File.ReadAllText(Path.Combine(FindProjectRoot(), "src", "CustomTrigger",
             "App.xaml.cs"));

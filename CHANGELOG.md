@@ -14,6 +14,12 @@
 
 - `schemaVersion` remains 3; `expiredAt` and the documented trigger type/param values are additive.
 - Foreground `app` and background process triggers remain separate.
+- rc-m2b tracks lock, idle-threshold, and power transitions independently from
+  rule mode matching; initializes the actual lock state at startup; preserves
+  the executed-block counter across loops, checkpoints, and continuations; and
+  exposes per-run cancellation from cards, history, and the tray.
+- Release builds ignore all test-only arguments, paths, smoke modes, and event
+  injection rather than only ignoring the event-hook switch.
 
 ### Limitations
 

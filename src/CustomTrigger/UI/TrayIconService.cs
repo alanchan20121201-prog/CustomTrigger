@@ -16,6 +16,8 @@ public sealed class TrayIconService : ITrayNotifier, IDisposable
 {
     private readonly NotifyIcon _notifyIcon;
     private readonly ToolStripMenuItem _pauseItem;
+    private readonly ToolStripMenuItem _cancelCurrentItem;
+    private readonly ToolStripMenuItem _cancelAllItem;
     private readonly ToolStripMenuItem _exitItem;
     private readonly Icon _runningIcon;
     private readonly Icon _pausedIcon;
@@ -36,12 +38,14 @@ public sealed class TrayIconService : ITrayNotifier, IDisposable
         _pauseItem.Click += (_, _) => PauseToggleRequested?.Invoke(this, EventArgs.Empty);
         ToolStripMenuItem unmuteItem = new("取消靜音");
         unmuteItem.Click += (_, _) => UnmuteRequested?.Invoke(this, EventArgs.Empty);
-        ToolStripMenuItem cancelItem = new("取消本輪");
-        cancelItem.Click += (_, _) => CancelAllRequested?.Invoke(this, EventArgs.Empty);
+        _cancelCurrentItem = new ToolStripMenuItem("取消本輪") { Enabled = false };
+        _cancelCurrentItem.Click += (_, _) => CancelCurrentRequested?.Invoke(this, EventArgs.Empty);
+        _cancelAllItem = new ToolStripMenuItem("取消全部本輪") { Enabled = false };
+        _cancelAllItem.Click += (_, _) => CancelAllRequested?.Invoke(this, EventArgs.Empty);
         _exitItem = new ToolStripMenuItem("結束");
         _exitItem.Click += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
-        menu.Items.AddRange([openItem, _pauseItem, unmuteItem, cancelItem, new ToolStripSeparator(),
-            _exitItem]);
+        menu.Items.AddRange([openItem, _pauseItem, unmuteItem, _cancelCurrentItem, _cancelAllItem,
+            new ToolStripSeparator(), _exitItem]);
 
         _notifyIcon = new NotifyIcon
         {
@@ -56,10 +60,49 @@ public sealed class TrayIconService : ITrayNotifier, IDisposable
     public event EventHandler? OpenRequested;
     public event EventHandler? PauseToggleRequested;
     public event EventHandler? UnmuteRequested;
+    public event EventHandler? CancelCurrentRequested;
     public event EventHandler? CancelAllRequested;
     public event EventHandler? ExitRequested;
 
     internal void ActivateExitForSmokeTest() => _exitItem.PerformClick();
+
+    internal void ActivateCancelCurrentForSmokeTest()
+    {
+        if (_cancelCurrentItem.Enabled)
+        {
+            _cancelCurrentItem.PerformClick();
+        }
+    }
+
+    internal void ActivateCancelAllForSmokeTest()
+    {
+        if (_cancelAllItem.Enabled)
+        {
+            _cancelAllItem.PerformClick();
+        }
+    }
+
+    internal string CancelCurrentLabel => _cancelCurrentItem.Text ?? "";
+    internal string CancelAllLabel => _cancelAllItem.Text ?? "";
+    internal bool CancelCurrentEnabled => _cancelCurrentItem.Enabled;
+    internal bool CancelAllEnabled => _cancelAllItem.Enabled;
+
+    internal void UpdateActiveRuns(IReadOnlyList<Execution.ActiveRunInfo> runs,
+        string? selectedRunId)
+    {
+        Execution.ActiveRunInfo? selected = selectedRunId is null
+            ? runs.FirstOrDefault()
+            : runs.FirstOrDefault(run => run.RunId == selectedRunId) ?? runs.FirstOrDefault();
+        _cancelCurrentItem.Enabled = selected is not null;
+        _cancelCurrentItem.Tag = selected?.RunId;
+        _cancelCurrentItem.ToolTipText = selected is null
+            ? "目前沒有正在執行的本輪"
+            : $"取消本輪：{selected.RuleName}";
+        _cancelAllItem.Enabled = runs.Count > 0;
+        _cancelAllItem.ToolTipText = runs.Count == 0
+            ? "目前沒有正在執行的本輪"
+            : $"取消全部 {runs.Count} 輪";
+    }
 
     public void SetPaused(bool paused)
     {

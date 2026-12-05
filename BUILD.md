@@ -80,3 +80,5 @@ CustomTrigger.exe --old-rule-smoke-test --config <temporary-data-directory-with-
 ```
 
 `--smoke-test` is a verification switch. It exits automatically after the main WPF window is visible.
+The smoke switches and `--expand-blocks` are Debug/Test-only. Release ignores
+them along with every `--test-*` option.

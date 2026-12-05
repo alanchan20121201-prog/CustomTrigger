@@ -19,6 +19,8 @@ public sealed class AppController : IDisposable
     private readonly TriggerCoordinator _triggers;
     private readonly List<Rule> _rules;
     private readonly ConcurrentDictionary<string, string> _hotkeyConflicts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _runSelectionLock = new();
+    private string? _selectedRunId;
     private bool _disposed;
 
     public AppController(AppPaths paths, RulesDocument document, SettingsModel settings,
@@ -35,13 +37,16 @@ public sealed class AppController : IDisposable
         Tray = tray;
 
         _executionService.RuleExecuted += ExecutionService_RuleExecuted;
+        _executionService.RuleStarted += ExecutionService_RuleStarted;
         _triggers.HotkeyConflictDetected += Triggers_HotkeyConflictDetected;
         _triggers.WifiStateChanged += Triggers_WifiStateChanged;
         _triggers.UsbStatusChanged += Triggers_UsbStatusChanged;
         Tray.PauseToggleRequested += Tray_PauseToggleRequested;
         Tray.UnmuteRequested += Tray_UnmuteRequested;
         Tray.CancelAllRequested += Tray_CancelAllRequested;
+        Tray.CancelCurrentRequested += Tray_CancelCurrentRequested;
         Tray.ExitRequested += Tray_ExitRequested;
+        SyncRunTargets();
     }
 
     public AppPaths Paths { get; }
@@ -73,6 +78,7 @@ public sealed class AppController : IDisposable
     public bool IsExiting { get; private set; }
     public string StatusMessage { get; private set; } = "正在監聽觸發器";
     public event EventHandler? RulesChanged;
+    public event EventHandler? RunsChanged;
     public event EventHandler? PauseChanged;
     public event EventHandler? ExitRequested;
 
@@ -175,7 +181,39 @@ public sealed class AppController : IDisposable
         return record;
     }
 
+    public IReadOnlyList<ActiveRunInfo> ActiveRunsSnapshot() =>
+        _executionService.ActiveRunsSnapshot();
+
+    public string? SelectedRunId
+    {
+        get
+        {
+            lock (_runSelectionLock)
+            {
+                return _selectedRunId;
+            }
+        }
+    }
+
+    public void SelectRun(string runId)
+    {
+        if (ActiveRunsSnapshot().Any(run => run.RunId == runId))
+        {
+            lock (_runSelectionLock)
+            {
+                _selectedRunId = runId;
+            }
+            SyncRunTargets();
+        }
+    }
+
     public bool CancelRun(string runId) => _executionService.CancelRun(runId);
+
+    public bool CancelSelectedRun()
+    {
+        string? runId = SelectedRunId ?? ActiveRunsSnapshot().FirstOrDefault()?.RunId;
+        return runId is not null && CancelRun(runId);
+    }
 
     public bool CanUseHotkey(string combination, string? excludingRuleId)
     {
@@ -289,9 +327,11 @@ public sealed class AppController : IDisposable
         }
         _disposed = true;
         _executionService.RuleExecuted -= ExecutionService_RuleExecuted;
+        _executionService.RuleStarted -= ExecutionService_RuleStarted;
         Tray.PauseToggleRequested -= Tray_PauseToggleRequested;
         Tray.UnmuteRequested -= Tray_UnmuteRequested;
         Tray.CancelAllRequested -= Tray_CancelAllRequested;
+        Tray.CancelCurrentRequested -= Tray_CancelCurrentRequested;
         Tray.ExitRequested -= Tray_ExitRequested;
         _triggers.Dispose();
     }
@@ -331,9 +371,18 @@ public sealed class AppController : IDisposable
             SaveRulesLocked();
         }
 
+        lock (_runSelectionLock)
+        {
+            if (_selectedRunId == e.Record.RunId)
+            {
+                _selectedRunId = null;
+            }
+        }
         Application.Current?.Dispatcher.InvokeAsync(() =>
         {
+            SyncRunTargets();
             RulesChanged?.Invoke(this, EventArgs.Empty);
+            RunsChanged?.Invoke(this, EventArgs.Empty);
             Tray.SetState(IsPaused ? TrayState.Paused :
                 Rules.Any(item => item.Enabled) ? TrayState.Running : TrayState.Stopped);
         });
@@ -387,6 +436,42 @@ public sealed class AppController : IDisposable
     {
         int cancelled = _executionService.CancelAllRuns();
         SetStatus(cancelled == 0 ? "目前沒有可取消的執行。" : $"已取消 {cancelled} 輪執行。");
+    }
+
+    private void Tray_CancelCurrentRequested(object? sender, EventArgs e)
+    {
+        bool cancelled = CancelSelectedRun();
+        SetStatus(cancelled ? "取消本轮已开始" : "目前没有可取消的本轮");
+    }
+
+    private void ExecutionService_RuleStarted(object? sender, RuleStartedEventArgs e)
+    {
+        lock (_runSelectionLock)
+        {
+            _selectedRunId = e.RunId;
+        }
+        Application.Current?.Dispatcher.InvokeAsync(() =>
+        {
+            SyncRunTargets();
+            RulesChanged?.Invoke(this, EventArgs.Empty);
+            RunsChanged?.Invoke(this, EventArgs.Empty);
+        });
+    }
+
+    private void SyncRunTargets()
+    {
+        IReadOnlyList<ActiveRunInfo> runs = ActiveRunsSnapshot();
+        string? selected;
+        lock (_runSelectionLock)
+        {
+            if (_selectedRunId is null ||
+                !runs.Any(run => run.RunId == _selectedRunId))
+            {
+                _selectedRunId = runs.FirstOrDefault()?.RunId;
+            }
+            selected = _selectedRunId;
+        }
+        Tray.UpdateActiveRuns(runs, selected);
     }
 
     private void SaveRulesLocked()

@@ -15,11 +15,28 @@ public sealed class TriggerRuntimeState
     public TriggerRuntimeState Clone() => (TriggerRuntimeState)MemberwiseClone();
 }
 
+public sealed class EnvironmentTransitionState
+{
+    public string SessionLockState { get; set; } = "unlocked";
+    public string PowerSource { get; set; } = "ac";
+    public Dictionary<string, string> IdlePhasesByThreshold { get; set; } =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    public EnvironmentTransitionState Clone() => new()
+    {
+        SessionLockState = SessionLockState,
+        PowerSource = PowerSource,
+        IdlePhasesByThreshold = new Dictionary<string, string>(
+            IdlePhasesByThreshold, StringComparer.OrdinalIgnoreCase)
+    };
+}
+
 public sealed class TriggerStateDocument
 {
     public int Version { get; set; } = 1;
     public Dictionary<string, TriggerRuntimeState> Rules { get; set; } =
         new(StringComparer.OrdinalIgnoreCase);
+    public EnvironmentTransitionState Transitions { get; set; } = new();
 }
 
 public sealed class TriggerStateStore
@@ -56,6 +73,113 @@ public sealed class TriggerStateStore
         {
             return _document.Rules.ToDictionary(pair => pair.Key, pair => pair.Value.Clone(),
                 StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    public string SessionLockState
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _document.Transitions.SessionLockState;
+            }
+        }
+    }
+
+    public string PowerSource
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _document.Transitions.PowerSource;
+            }
+        }
+    }
+
+    public string IdlePhase(int thresholdMinutes)
+    {
+        lock (_gate)
+        {
+            return _document.Transitions.IdlePhasesByThreshold.TryGetValue(
+                IdleKey(thresholdMinutes), out string? phase)
+                ? phase
+                : "active";
+        }
+    }
+
+    public void InitializeIdlePhase(int thresholdMinutes, string phase)
+    {
+        lock (_gate)
+        {
+            _document.Transitions.IdlePhasesByThreshold[IdleKey(thresholdMinutes)] = phase;
+            SaveLocked();
+        }
+    }
+
+    public void InitializeSessionLockState(string state)
+    {
+        lock (_gate)
+        {
+            _document.Transitions.SessionLockState = state;
+            SaveLocked();
+        }
+    }
+
+    public void InitializePowerSource(string source)
+    {
+        lock (_gate)
+        {
+            _document.Transitions.PowerSource = source;
+            SaveLocked();
+        }
+    }
+
+    public bool AdvanceIdlePhase(int thresholdMinutes, string phase)
+    {
+        lock (_gate)
+        {
+            string key = IdleKey(thresholdMinutes);
+            string current = _document.Transitions.IdlePhasesByThreshold.TryGetValue(
+                key, out string? found) ? found : "active";
+            if (string.Equals(current, phase, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            _document.Transitions.IdlePhasesByThreshold[key] = phase;
+            SaveLocked();
+            return true;
+        }
+    }
+
+    public bool AdvanceSessionLockState(string state)
+    {
+        lock (_gate)
+        {
+            if (string.Equals(_document.Transitions.SessionLockState, state,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            _document.Transitions.SessionLockState = state;
+            SaveLocked();
+            return true;
+        }
+    }
+
+    public bool AdvancePowerSource(string source)
+    {
+        lock (_gate)
+        {
+            if (string.Equals(_document.Transitions.PowerSource, source,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            _document.Transitions.PowerSource = source;
+            SaveLocked();
+            return true;
         }
     }
 
@@ -114,6 +238,8 @@ public sealed class TriggerStateStore
             TriggerStateDocument loaded = _store.LoadOrCreate(path,
                 () => new TriggerStateDocument(), out _);
             loaded.Rules ??= new(StringComparer.OrdinalIgnoreCase);
+            loaded.Transitions ??= new EnvironmentTransitionState();
+            loaded.Transitions.IdlePhasesByThreshold ??= new(StringComparer.OrdinalIgnoreCase);
             return loaded;
         }
         catch
@@ -127,4 +253,7 @@ public sealed class TriggerStateStore
         _document.Version = 1;
         _store.Save(_paths.TriggersStateFile, _document);
     }
+
+    private static string IdleKey(int thresholdMinutes) =>
+        thresholdMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }

@@ -56,6 +56,7 @@ public sealed class AppPaths
             {
                 logsOverride = Path.GetFullPath(args[++i]);
             }
+#if DEBUG
             else if (args[i].Equals("--expand-blocks", StringComparison.OrdinalIgnoreCase) &&
                      i + 1 < args.Length)
             {
@@ -96,6 +97,7 @@ public sealed class AppPaths
             {
                 testConfigFile = Path.GetFullPath(args[++i]);
             }
+#endif
         }
 
         Directory.CreateDirectory(dataDirectory);

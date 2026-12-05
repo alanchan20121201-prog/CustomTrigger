@@ -691,3 +691,16 @@ Run `scripts\verify-rc-m2-package.ps1 -BuildCommit <candidate-commit>`.
 Write `PACKAGE-MANIFEST.sha256` and `SHA256SUMS.txt` only after all eight
 PNG/TXT capture pairs exist. Independent reproducibility is checked by
 `scripts\verify-rc-m2-repro.ps1`.
+
+## rc-m2b corrected candidate (v1.1.0 M2)
+
+The corrected candidate is published independently as
+`dist\CustomTrigger-v1.1.0-rc-m2b`; it never overwrites rc-m2. Its scripts are
+`clean-rc-m2b-build.ps1`, `verify-rc-m2b-static.ps1`,
+`verify-rc-m2b-package.ps1`, and `verify-rc-m2b-repro.ps1`.
+
+Release verification must run under the Release configuration so
+`--test-clock-file`, `--test-config`, `--test-hooks`, `--expand-blocks`, event
+injection, and every smoke switch are compiled out or ignored. The package
+verifier writes `capture-metadata.json` from the eight standard offscreen
+capture pairs before generating package checksums.

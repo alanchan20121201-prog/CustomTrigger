@@ -336,6 +336,7 @@ public partial class MainWindow : Window
             MenuItem cancelRun = new() { Header = "取消本輪", Tag = activeRunId };
             cancelRun.Click += CancelRun_Click;
             menu.Items.Add(cancelRun);
+            menu.Opened += (_, _) => _controller.SelectRun(activeRunId);
         }
         MenuItem delete = new() { Header = "刪除", Tag = rule.Id };
         delete.Click += DeleteRule_Click;

@@ -71,14 +71,6 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        bool trayExitSmoke = e.Args.Any(argument =>
-            argument.Equals("--tray-exit-smoke-test", StringComparison.OrdinalIgnoreCase));
-        bool oldRuleSmoke = e.Args.Any(argument =>
-            argument.Equals("--old-rule-smoke-test", StringComparison.OrdinalIgnoreCase));
-        bool dragAcceptance = e.Args.Any(argument =>
-            argument.Equals("--drag-acceptance-test", StringComparison.OrdinalIgnoreCase));
-        bool emptyStateSmoke = e.Args.Any(argument =>
-            argument.Equals("--empty-state-smoke-test", StringComparison.OrdinalIgnoreCase));
         AppPaths paths;
         try
         {
@@ -93,6 +85,10 @@ public partial class App : System.Windows.Application
             Shutdown(1);
             return;
         }
+        bool trayExitSmoke = paths.IsTrayExitSmokeTest;
+        bool oldRuleSmoke = paths.IsOldRuleSmokeTest;
+        bool dragAcceptance = paths.IsDragAcceptanceTest;
+        bool emptyStateSmoke = paths.IsEmptyStateSmokeTest;
 
         string instanceScope = InstanceScope(paths.DataDirectory);
         string mutexName = trayExitSmoke

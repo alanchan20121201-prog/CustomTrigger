@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using CustomTrigger.Editing;
+using CustomTrigger.Execution;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
 using CustomTrigger.UI;
@@ -15,6 +16,7 @@ namespace CustomTrigger;
 public partial class HistoryWindow : Window
 {
     private readonly AppController _controller;
+    private readonly List<Button> _activeCancelButtons = [];
     private IReadOnlyList<RunRecord> _records = [];
     private DateTimeOffset _referenceNow = DateTimeOffset.Now;
     private bool _ready;
@@ -23,6 +25,8 @@ public partial class HistoryWindow : Window
     {
         _controller = controller;
         InitializeComponent();
+        _controller.RunsChanged += Controller_RunsChanged;
+        Closed += HistoryWindow_Closed;
         RangeCombo.Items.Add(new ComboBoxItem { Content = "最近 7 天", Tag = 7 });
         RangeCombo.Items.Add(new ComboBoxItem { Content = "最近 30 天", Tag = 30 });
         RangeCombo.Items.Add(new ComboBoxItem { Content = "全部時間", Tag = null });
@@ -43,6 +47,9 @@ public partial class HistoryWindow : Window
 
     internal bool HasVisibleRecords => HistoryPanel.Children.OfType<Border>()
         .Any(border => border.Visibility == Visibility.Visible);
+    internal int CancellableActiveRunCount => _activeCancelButtons.Count;
+    internal IReadOnlyList<Button> ActiveCancelButtons => _activeCancelButtons;
+    internal void RefreshForTests() => LoadRecords();
 
     private void LoadRecords()
     {
@@ -77,6 +84,23 @@ public partial class HistoryWindow : Window
             _records, filter, days, ruleId, _referenceNow).ToList();
 
         DateTime? lastDate = null;
+        _activeCancelButtons.Clear();
+        IReadOnlyList<ActiveRunInfo> active = _controller.ActiveRunsSnapshot()
+            .Where(run => filter is HistoryFilter.All or HistoryFilter.Waiting)
+            .Where(run => ruleId is null || run.RuleId == ruleId)
+            .Where(run => days is null || run.StartedAt >= _referenceNow.AddDays(-days.Value))
+            .OrderByDescending(run => run.StartedAt)
+            .ToList();
+        foreach (ActiveRunInfo run in active)
+        {
+            DateTime date = run.StartedAt.ToLocalTime().Date;
+            if (date != lastDate)
+            {
+                HistoryPanel.Children.Add(DayLabel(date));
+                lastDate = date;
+            }
+            HistoryPanel.Children.Add(BuildActiveRun(run));
+        }
         foreach (RunRecord record in visible)
         {
             DateTime? date = record.Ts?.ToLocalTime().Date;
@@ -110,6 +134,104 @@ public partial class HistoryWindow : Window
             HistoryViewLogic.TodaySummary(_records, _referenceNow);
         HeaderSummaryText.Text = $"今天 {today} 次 · {success} 成功 · {failure} 失敗";
         SummaryText.Text = $"顯示 {visible.Count} 筆 · 保留 {_controller.Settings.LogRetentionDays} 天";
+    }
+
+    private FrameworkElement BuildActiveRun(ActiveRunInfo run)
+    {
+        Border card = new()
+        {
+            Background = (Brush)FindResource("SurfaceBrush"),
+            BorderBrush = (Brush)FindResource("BorderBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = (CornerRadius)FindResource("RadiusCard"),
+            Margin = new Thickness(0, 0, 0, 8),
+            Padding = new Thickness(16, 0, 16, 0)
+        };
+        Grid row = new() { Height = M15DesignSystem.HistoryRowHeight };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        Border pill = new()
+        {
+            Style = (Style)FindResource("PillBorder"),
+            Background = (Brush)FindResource("WarningTintBrush"),
+            Child = new TextBlock
+            {
+                Text = "執行中",
+                Foreground = (Brush)FindResource("WarningBrush"),
+                FontSize = 12,
+                FontWeight = FontWeights.Medium
+            }
+        };
+        row.Children.Add(pill);
+
+        StackPanel text = new()
+        {
+            Margin = new Thickness(12, 0, 12, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        text.Children.Add(new TextBlock
+        {
+            Text = run.RuleName,
+            Style = (Style)FindResource("TextRuleStyle"),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        text.Children.Add(new TextBlock
+        {
+            Text = $"{TriggerText(run.TriggerType)} · {SourceText(run.Source)} · " +
+                   $"{run.StartedAt.ToLocalTime():HH:mm:ss} · {run.RunId}",
+            FontSize = 12,
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        Grid.SetColumn(text, 1);
+        row.Children.Add(text);
+
+        Button cancel = new()
+        {
+            Content = "取消本輪",
+            Tag = run.RunId,
+            MinWidth = 88,
+            Height = 32,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        cancel.Click += CancelActiveRun_Click;
+        AutomationProperties.SetName(cancel, $"取消本輪：{run.RuleName}");
+        AutomationProperties.SetAutomationId(cancel, $"History.Cancel.{run.RunId}");
+        Grid.SetColumn(cancel, 2);
+        row.Children.Add(cancel);
+        _activeCancelButtons.Add(cancel);
+        card.Child = row;
+        return card;
+    }
+
+    private void CancelActiveRun_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string runId })
+        {
+            _controller.SelectRun(runId);
+            _controller.CancelRun(runId);
+            _controller.SetStatus("已取消本輪");
+        }
+    }
+
+    private void Controller_RunsChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.CheckAccess())
+        {
+            LoadRecords();
+        }
+        else
+        {
+            Dispatcher.BeginInvoke(new Action(LoadRecords));
+        }
+    }
+
+    private void HistoryWindow_Closed(object? sender, EventArgs e)
+    {
+        _controller.RunsChanged -= Controller_RunsChanged;
+        Closed -= HistoryWindow_Closed;
     }
 
     private FrameworkElement DayLabel(DateTime? date)

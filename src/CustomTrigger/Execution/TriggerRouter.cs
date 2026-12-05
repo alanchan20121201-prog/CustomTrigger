@@ -31,6 +31,10 @@ public sealed class TriggerRouter
         {
             return [];
         }
+        if (!AcceptEnvironmentTransition(triggerEvent))
+        {
+            return [];
+        }
 
         List<Rule> matches = _rulesProvider()
             .Where(rule => rule.Enabled &&
@@ -146,12 +150,20 @@ public sealed class TriggerRouter
             case RuleTypes.Boot:
                 return true;
             case RuleTypes.Idle:
+            {
+                int configuredThreshold = ReadInt(parameters, "thresholdMinutes", 10);
+                int actualThreshold = ReadInt(data, "thresholdMinutes", configuredThreshold);
+                if (actualThreshold != configuredThreshold)
+                {
+                    return false;
+                }
                 return ReadString(parameters, "mode") switch
                 {
                     "start" => ReadString(data, "phase") == "idle",
                     "end" => ReadString(data, "phase") == "active",
                     _ => false
                 };
+            }
             case RuleTypes.SessionLock:
                 return ReadString(parameters, "mode") switch
                 {
@@ -207,25 +219,9 @@ public sealed class TriggerRouter
                 _stateStore.Update(rule.Id, current => current.LastBootId = value);
                 return true;
             case RuleTypes.Idle:
-            {
-                string phase = triggerEvent.Data["phase"]?.ToString() ?? "";
-                if (string.Equals(state.IdlePhase, phase, StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
-                _stateStore.Update(rule.Id, current => current.IdlePhase = phase);
-                return true;
-            }
             case RuleTypes.SessionLock:
-            {
-                string lockState = triggerEvent.Data["state"]?.ToString() ?? "";
-                if (string.Equals(state.LastLockState, lockState, StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
-                _stateStore.Update(rule.Id, current => current.LastLockState = lockState);
+            case RuleTypes.PowerSource:
                 return true;
-            }
             case RuleTypes.AudioDevice:
             {
                 string deviceId = triggerEvent.Data["deviceId"]?.ToString() ?? "";
@@ -240,19 +236,80 @@ public sealed class TriggerRouter
                         : deviceId);
                 return true;
             }
+            default:
+                return true;
+        }
+    }
+
+    private bool AcceptEnvironmentTransition(TriggerEvent triggerEvent)
+    {
+        if (_stateStore is null)
+        {
+            return true;
+        }
+        bool accepted;
+        switch (triggerEvent.TriggerType)
+        {
+            case RuleTypes.Idle:
+            {
+                int threshold = IdleThreshold(triggerEvent);
+                string phase = ReadString(triggerEvent.Data, "phase");
+                accepted = _stateStore.AdvanceIdlePhase(threshold, phase);
+                if (accepted)
+                {
+                    foreach (Rule rule in _rulesProvider().Where(rule =>
+                                 rule.Trigger.Type == RuleTypes.Idle))
+                    {
+                        _stateStore.Update(rule.Id, state => state.IdlePhase = phase);
+                    }
+                }
+                return accepted;
+            }
+            case RuleTypes.SessionLock:
+            {
+                string state = ReadString(triggerEvent.Data, "state");
+                accepted = _stateStore.AdvanceSessionLockState(state);
+                if (accepted)
+                {
+                    foreach (Rule rule in _rulesProvider().Where(rule =>
+                                 rule.Trigger.Type == RuleTypes.SessionLock))
+                    {
+                        _stateStore.Update(rule.Id, current => current.LastLockState = state);
+                    }
+                }
+                return accepted;
+            }
             case RuleTypes.PowerSource:
             {
-                string source = triggerEvent.Data["source"]?.ToString() ?? "";
-                if (string.Equals(state.LastPowerSource, source, StringComparison.OrdinalIgnoreCase))
+                string source = ReadString(triggerEvent.Data, "source");
+                accepted = _stateStore.AdvancePowerSource(source);
+                if (accepted)
                 {
-                    return false;
+                    foreach (Rule rule in _rulesProvider().Where(rule =>
+                                 rule.Trigger.Type == RuleTypes.PowerSource))
+                    {
+                        _stateStore.Update(rule.Id, state => state.LastPowerSource = source);
+                    }
                 }
-                _stateStore.Update(rule.Id, current => current.LastPowerSource = source);
-                return true;
+                return accepted;
             }
             default:
                 return true;
         }
+    }
+
+    private int IdleThreshold(TriggerEvent triggerEvent)
+    {
+        int fromEvent = ReadInt(triggerEvent.Data, "thresholdMinutes", 0);
+        if (fromEvent > 0)
+        {
+            return fromEvent;
+        }
+        Rule? target = triggerEvent.TargetRuleId is null
+            ? _rulesProvider().FirstOrDefault(rule => rule.Trigger.Type == RuleTypes.Idle)
+            : _rulesProvider().FirstOrDefault(rule =>
+                rule.Id.Equals(triggerEvent.TargetRuleId, StringComparison.OrdinalIgnoreCase));
+        return target is null ? 10 : ReadInt(target.Trigger.Params, "thresholdMinutes", 10);
     }
 
     private static int GetCooldown(Rule rule)
@@ -303,6 +360,18 @@ public sealed class TriggerRouter
         catch (Exception exception) when (exception is InvalidOperationException or FormatException)
         {
             return obj[key]?.ToString() ?? "";
+        }
+    }
+
+    private static int ReadInt(JsonObject obj, string key, int fallback)
+    {
+        try
+        {
+            return obj[key]?.GetValue<int>() ?? fallback;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or FormatException)
+        {
+            return int.TryParse(obj[key]?.ToString(), out int parsed) ? parsed : fallback;
         }
     }
 }

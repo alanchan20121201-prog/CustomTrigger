@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using CustomTrigger.Execution;
 using CustomTrigger.Infrastructure;
@@ -12,6 +11,7 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
     private readonly Func<IReadOnlyList<Rule>> _rulesProvider;
     private readonly TriggerRouter _router;
     private readonly TriggerStateStore _stateStore;
+    private readonly IEnvironmentStateProbe _environment;
     private readonly System.Threading.Timer _bootTimer;
     private readonly System.Threading.Timer _idleTimer;
     private readonly System.Threading.Timer _powerTimer;
@@ -21,13 +21,21 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
     private DateTimeOffset _startedAt;
     private bool _started;
     private bool _disposed;
+    private long _transitionSequence;
 
     public EnvironmentTriggerWatcher(Func<IReadOnlyList<Rule>> rulesProvider, TriggerRouter router,
         TriggerStateStore stateStore)
+        : this(rulesProvider, router, stateStore, new WindowsEnvironmentStateProbe())
+    {
+    }
+
+    internal EnvironmentTriggerWatcher(Func<IReadOnlyList<Rule>> rulesProvider, TriggerRouter router,
+        TriggerStateStore stateStore, IEnvironmentStateProbe environment)
     {
         _rulesProvider = rulesProvider;
         _router = router;
         _stateStore = stateStore;
+        _environment = environment;
         _bootTimer = new Timer(_ => _ = TickBootAsync(), null, Timeout.Infinite, Timeout.Infinite);
         _idleTimer = new Timer(_ => _ = TickIdleAsync(), null, Timeout.Infinite, Timeout.Infinite);
         _powerTimer = new Timer(_ => _ = TickPowerAsync(), null, Timeout.Infinite, Timeout.Infinite);
@@ -40,9 +48,8 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
             return;
         }
         _started = true;
-        _startedAt = DateTimeOffset.Now;
-        InitializeIdleState();
-        InitializePowerState();
+        _startedAt = _environment.Now;
+        InitializeState();
         SystemEvents.SessionSwitch += SystemEvents_SessionSwitch;
         SystemEvents.PowerModeChanged += SystemEvents_PowerModeChanged;
         _bootTimer.Change(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
@@ -52,7 +59,7 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
 
     public void Refresh()
     {
-        // Timers read the provider on every tick, so rule edits are adopted without re-subscribing.
+        InitializeState();
     }
 
     public void Dispose()
@@ -80,7 +87,7 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
         }
         try
         {
-            string bootId = CurrentBootId();
+            string bootId = _environment.BootId;
             foreach (Rule rule in _rulesProvider().Where(rule =>
                          rule.Enabled && rule.Trigger.Type == RuleTypes.Boot))
             {
@@ -116,29 +123,20 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
         }
         try
         {
-            TimeSpan idle = GetIdleTime();
-            foreach (Rule rule in _rulesProvider().Where(rule =>
-                         rule.Enabled && rule.Trigger.Type == RuleTypes.Idle))
+            TimeSpan idle = _environment.IdleTime;
+            foreach (IGrouping<int, Rule> group in _rulesProvider()
+                         .Where(rule => rule.Enabled && rule.Trigger.Type == RuleTypes.Idle)
+                         .GroupBy(rule => Math.Clamp(
+                             GetInt(rule.Trigger.Params, "thresholdMinutes", 10), 1, 120)))
             {
-                int threshold = Math.Clamp(GetInt(rule.Trigger.Params, "thresholdMinutes", 10), 1, 120);
+                int threshold = group.Key;
                 string phase = idle >= TimeSpan.FromMinutes(threshold) ? "idle" : "active";
-                TriggerRuntimeState state = _stateStore.Get(rule.Id);
-                if (string.Equals(state.IdlePhase, phase, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(_stateStore.IdlePhase(threshold), phase,
+                        StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
-                await _router.DispatchAsync(new TriggerEvent
-                {
-                    TriggerType = RuleTypes.Idle,
-                    Source = RuleTypes.Idle,
-                    DeduplicationKey = $"{rule.Id}|{phase}|{DateTimeOffset.UtcNow:O}",
-                    TargetRuleId = rule.Id,
-                    Data = new JsonObject
-                    {
-                        ["phase"] = phase,
-                        ["thresholdMinutes"] = threshold
-                    }
-                }).ConfigureAwait(false);
+                await DispatchIdleAsync(threshold, phase).ConfigureAwait(false);
             }
         }
         finally
@@ -155,24 +153,12 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
         }
         try
         {
-            string source = CurrentPowerSource();
-            foreach (Rule rule in _rulesProvider().Where(rule =>
-                         rule.Enabled && rule.Trigger.Type == RuleTypes.PowerSource))
+            string source = _environment.PowerSource;
+            if (string.Equals(_stateStore.PowerSource, source, StringComparison.OrdinalIgnoreCase))
             {
-                if (string.Equals(_stateStore.Get(rule.Id).LastPowerSource, source,
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-                await _router.DispatchAsync(new TriggerEvent
-                {
-                    TriggerType = RuleTypes.PowerSource,
-                    Source = RuleTypes.PowerSource,
-                    DeduplicationKey = $"{rule.Id}|{source}|{DateTimeOffset.UtcNow:O}",
-                    TargetRuleId = rule.Id,
-                    Data = new JsonObject { ["source"] = source }
-                }).ConfigureAwait(false);
+                return;
             }
+            await DispatchPowerAsync(source).ConfigureAwait(false);
         }
         finally
         {
@@ -197,23 +183,14 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
 
     private async Task DispatchSessionAsync(string state)
     {
-        foreach (Rule rule in _rulesProvider().Where(rule =>
-                     rule.Enabled && rule.Trigger.Type == RuleTypes.SessionLock))
+        await _router.DispatchAsync(new TriggerEvent
         {
-            if (string.Equals(_stateStore.Get(rule.Id).LastLockState, state,
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-            await _router.DispatchAsync(new TriggerEvent
-            {
-                TriggerType = RuleTypes.SessionLock,
-                Source = RuleTypes.SessionLock,
-                DeduplicationKey = $"{rule.Id}|{state}|{DateTimeOffset.UtcNow:O}",
-                TargetRuleId = rule.Id,
-                Data = new JsonObject { ["state"] = state }
-            }).ConfigureAwait(false);
-        }
+            TriggerType = RuleTypes.SessionLock,
+            Source = RuleTypes.SessionLock,
+            DeduplicationKey =
+                $"session|{state}|{Interlocked.Increment(ref _transitionSequence)}",
+            Data = new JsonObject { ["state"] = state }
+        }).ConfigureAwait(false);
     }
 
     private void SystemEvents_PowerModeChanged(object sender, PowerModeChangedEventArgs e)
@@ -224,50 +201,71 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
         }
     }
 
-    private void InitializeIdleState()
+    private void InitializeState()
     {
-        TimeSpan idle = GetIdleTime();
-        foreach (Rule rule in _rulesProvider().Where(rule =>
-                     rule.Trigger.Type == RuleTypes.Idle))
+        TimeSpan idle = _environment.IdleTime;
+        foreach (int threshold in _rulesProvider()
+                     .Where(rule => rule.Trigger.Type == RuleTypes.Idle)
+                     .Select(rule => Math.Clamp(
+                         GetInt(rule.Trigger.Params, "thresholdMinutes", 10), 1, 120))
+                     .Distinct())
         {
-            int threshold = Math.Clamp(GetInt(rule.Trigger.Params, "thresholdMinutes", 10), 1, 120);
             string phase = idle >= TimeSpan.FromMinutes(threshold) ? "idle" : "active";
-            _stateStore.Update(rule.Id, state => state.IdlePhase = phase);
+            _stateStore.InitializeIdlePhase(threshold, phase);
+            foreach (Rule rule in _rulesProvider().Where(rule =>
+                         rule.Trigger.Type == RuleTypes.Idle &&
+                         Math.Clamp(GetInt(rule.Trigger.Params, "thresholdMinutes", 10), 1, 120) ==
+                         threshold))
+            {
+                _stateStore.Update(rule.Id, state => state.IdlePhase = phase);
+            }
         }
-    }
-
-    private void InitializePowerState()
-    {
-        string source = CurrentPowerSource();
+        string lockState = _environment.SessionLockState;
+        _stateStore.InitializeSessionLockState(lockState);
+        foreach (Rule rule in _rulesProvider().Where(rule =>
+                     rule.Trigger.Type == RuleTypes.SessionLock))
+        {
+            _stateStore.Update(rule.Id, state => state.LastLockState = lockState);
+        }
+        string powerSource = _environment.PowerSource;
+        _stateStore.InitializePowerSource(powerSource);
         foreach (Rule rule in _rulesProvider().Where(rule =>
                      rule.Trigger.Type == RuleTypes.PowerSource))
         {
-            _stateStore.Update(rule.Id, state => state.LastPowerSource = source);
+            _stateStore.Update(rule.Id, state => state.LastPowerSource = powerSource);
         }
     }
 
-    private static string CurrentPowerSource() =>
-        System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus ==
-        System.Windows.Forms.PowerLineStatus.Online ? "ac" : "battery";
+    internal Task ObserveSessionStateAsync(string state) => DispatchSessionAsync(state);
 
-    private static TimeSpan GetIdleTime()
-    {
-        LastInputInfo info = new() { Size = (uint)Marshal.SizeOf<LastInputInfo>() };
-        if (!GetLastInputInfo(ref info))
+    internal Task ObservePowerSourceAsync(string source) => DispatchPowerAsync(source);
+
+    internal Task ObserveIdlePhaseAsync(int threshold, string phase) =>
+        DispatchIdleAsync(threshold, phase);
+
+    private Task DispatchIdleAsync(int threshold, string phase) =>
+        _router.DispatchAsync(new TriggerEvent
         {
-            return TimeSpan.Zero;
-        }
-        ulong tickCount = GetTickCount64();
-        uint idleMilliseconds = unchecked((uint)tickCount - info.Time);
-        return TimeSpan.FromMilliseconds(idleMilliseconds);
-    }
+            TriggerType = RuleTypes.Idle,
+            Source = RuleTypes.Idle,
+            DeduplicationKey =
+                $"idle|{threshold}|{phase}|{Interlocked.Increment(ref _transitionSequence)}",
+            Data = new JsonObject
+            {
+                ["phase"] = phase,
+                ["thresholdMinutes"] = threshold
+            }
+        });
 
-    private static string CurrentBootId()
-    {
-        DateTimeOffset boot = DateTimeOffset.UtcNow.AddMilliseconds(-(double)GetTickCount64());
-        return new DateTimeOffset(boot.Year, boot.Month, boot.Day, boot.Hour, boot.Minute, 0,
-            TimeSpan.Zero).ToString("yyyy-MM-ddTHH:mmZ");
-    }
+    private Task DispatchPowerAsync(string source) =>
+        _router.DispatchAsync(new TriggerEvent
+        {
+            TriggerType = RuleTypes.PowerSource,
+            Source = RuleTypes.PowerSource,
+            DeduplicationKey =
+                $"power|{source}|{Interlocked.Increment(ref _transitionSequence)}",
+            Data = new JsonObject { ["source"] = source }
+        });
 
     private static int GetInt(JsonObject parameters, string key, int fallback)
     {
@@ -280,18 +278,4 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
             return int.TryParse(parameters[key]?.ToString(), out int parsed) ? parsed : fallback;
         }
     }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct LastInputInfo
-    {
-        public uint Size;
-        public uint Time;
-    }
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetLastInputInfo(ref LastInputInfo info);
-
-    [DllImport("kernel32.dll")]
-    private static extern ulong GetTickCount64();
 }

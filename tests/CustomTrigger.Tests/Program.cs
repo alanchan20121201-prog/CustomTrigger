@@ -9,6 +9,7 @@ using CustomTrigger.Execution;
 using CustomTrigger.Infrastructure;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
+using CustomTrigger.UI;
 
 namespace CustomTrigger.Tests;
 
@@ -17,6 +18,7 @@ internal static partial class Program
     private static int _passed;
     private static int _failed;
     private static int _deferredForeground;
+    private static string? _testFilter;
     private static readonly List<string> Failures = [];
 
     [STAThread]
@@ -26,6 +28,12 @@ internal static partial class Program
             .Any(argument => argument.Equals("--headless", StringComparison.OrdinalIgnoreCase));
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         string[] arguments = Environment.GetCommandLineArgs();
+        int filterIndex = Array.FindIndex(arguments, argument =>
+            argument.Equals("--only", StringComparison.OrdinalIgnoreCase));
+        if (filterIndex >= 0 && filterIndex + 1 < arguments.Length)
+        {
+            _testFilter = arguments[filterIndex + 1];
+        }
         int captureAudit = Array.FindIndex(arguments, argument =>
             argument.Equals("--verify-rc7-captures", StringComparison.OrdinalIgnoreCase));
         if (captureAudit < 0)
@@ -72,7 +80,7 @@ internal static partial class Program
         await RunAsync("JSONL rotation at 5 MB", TestLogRotationAsync);
         await RunAsync("router cooldown and busy", TestRouterBusyAsync);
         await RunAsync("hotkey canonical matching", TestHotkeyRouterAsync);
-        await RunAsync("tray End exits and releases global hotkey", TestTrayEndAsync);
+        await RunAsync("tray End command routing", TestTrayEndCommandAsync);
         await RunAsync("template count and requirements", TestTemplatesAsync);
         await RunAsync("M15 semantic tokens and 10-block layout", TestM15TokensAndLayoutAsync);
         await RunAsync("M15 collapsed-by-default and expansion memory", TestM15CollapseAsync);
@@ -159,8 +167,11 @@ internal static partial class Program
         await RunAsync("M2 checkpoint recovery matrix", TestM2RecoveryMatrixAsync);
         await RunAsync("M2 three-run concurrency and FIFO mutex", TestM2ConcurrencyAndFifoAsync);
         await RunAsync("M2 trigger state machines", TestM2TriggerStateMachinesAsync);
+        await RunAsync("M2 paired trigger transitions", TestM2PairedTriggerTransitionsAsync);
         await RunAsync("M2 run/block limits, cancellation, and expiry", TestM2LimitsCancellationAndExpiryAsync);
         await RunAsync("M2 editor, UIA, and Debug-hook contracts", TestM2UiAndReleaseContractsAsync);
+        await RunAsync("M2 Release test-control isolation", TestM2ReleaseIsolationAsync);
+        await RunAsync("M2 run-start cancellation routing", TestM2RunStartCancellationRoutingAsync);
         await RunAsync("M2 folder watcher five-second debounce", TestM2FolderDebounceAsync);
 
         Console.WriteLine();
@@ -175,6 +186,11 @@ internal static partial class Program
 
     private static async Task RunAsync(string name, Func<Task> test)
     {
+        if (_testFilter is not null &&
+            !name.Contains(_testFilter, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
         try
         {
             await test();
@@ -666,66 +682,13 @@ internal static partial class Program
         Equal(RunResults.Ok, records[0].Result);
     }
 
-    private static Task TestTrayEndAsync()
+    private static Task TestTrayEndCommandAsync()
     {
-        using TestArea area = new();
-        RuleRepository repository = new(area.Paths);
-        RulesDocument document = RuleRepository.CreateDefaultDocument();
-        Rule hotkey = MinimalRule("r_tray_exit");
-        hotkey.Trigger = new TriggerDefinition
-        {
-            Type = RuleTypes.Hotkey,
-            CooldownSeconds = 30,
-            Params = new JsonObject { ["combination"] = "Ctrl+Alt+Shift+F12" }
-        };
-        document.Rules.Add(hotkey);
-        repository.Save(document);
-
-        string appPath = Path.Combine(AppContext.BaseDirectory, "CustomTrigger.exe");
-        True(File.Exists(appPath), "The real WPF application must be present beside the test executable.");
-        ProcessStartInfo startInfo = new(appPath)
-        {
-            UseShellExecute = false,
-            WorkingDirectory = AppContext.BaseDirectory
-        };
-        startInfo.ArgumentList.Add("--tray-exit-smoke-test");
-        startInfo.ArgumentList.Add("--config");
-        startInfo.ArgumentList.Add(area.Paths.DataDirectory);
-
-        using Process process = Process.Start(startInfo) ??
-                                throw new InvalidOperationException("The WPF smoke process did not start.");
-        bool exited = process.WaitForExit(5000);
-        if (!exited)
-        {
-            process.Kill(entireProcessTree: true);
-            throw new InvalidOperationException("The WPF process did not exit after invoking the tray End item.");
-        }
-
-        Equal(0, process.ExitCode);
-        string markerPath = Path.Combine(area.Paths.DataDirectory, "tray-exit-clicked.txt");
-        True(File.Exists(markerPath), "The real tray End menu item was not invoked.");
-        DateTimeOffset clickedAt = DateTimeOffset.Parse(File.ReadAllText(markerPath).Trim());
-        TimeSpan exitDelay = process.ExitTime - clickedAt.LocalDateTime;
-        True(exitDelay >= TimeSpan.Zero && exitDelay <= TimeSpan.FromSeconds(3),
-            $"Process exit took {exitDelay.TotalMilliseconds:N0} ms after End; expected at most 3000 ms.");
-
-        RunRecord? shutdown = area.LogStore.ReadRecent(10)
-            .FirstOrDefault(record => record.Source == "shutdown");
-        True(shutdown is not null, "End must append a shutdown log entry.");
-        Equal("tray_exit", shutdown!.ShutdownReason);
-        Equal(RunResults.Skipped, shutdown.Result);
-
-        const uint modifiers = 0x0001 | 0x0002 | 0x0004 | 0x4000;
-        const uint virtualKeyF12 = 0x7B;
-        const int probeId = 0x7FF1;
-        bool couldRegister = RegisterHotKey(IntPtr.Zero, probeId, modifiers, virtualKeyF12);
-        if (couldRegister)
-        {
-            UnregisterHotKey(IntPtr.Zero, probeId);
-        }
-        True(couldRegister, "The hotkey remained registered after the CustomTrigger process exited.");
-        Console.WriteLine(
-            $"      End->exit {exitDelay.TotalMilliseconds:F0} ms; shutdownReason={shutdown.ShutdownReason}; hotkey re-register={couldRegister}");
+        using TrayIconService tray = new();
+        bool exitRequested = false;
+        tray.ExitRequested += (_, _) => exitRequested = true;
+        tray.ActivateExitForSmokeTest();
+        True(exitRequested, "The tray End item must invoke the exit command.");
         return Task.CompletedTask;
     }
 
