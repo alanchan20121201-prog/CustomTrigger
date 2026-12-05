@@ -1,0 +1,23 @@
+CustomTrigger M1.5 rc7 reproducible clean-build proof
+commit=e22fd35b51c76a686837180da411951cba42911a
+sdk=10.0.401
+run1=C:\Users\alanc\AppData\Local\Temp\CustomTrigger-rc7-repro-20261206-030924-7132\run1
+run2=C:\Users\alanc\AppData\Local\Temp\CustomTrigger-rc7-repro-20261206-030924-7132\run2
+Removed rc7 src/test bin and obj directories from C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev
+  正在判斷要還原的專案...
+  已還原 C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\CustomTrigger.csproj (150 毫秒 內)。
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\bin\Release\net10.0-windows\win-x64\CustomTrigger.dll
+  CustomTrigger -> C:\Users\alanc\AppData\Local\Temp\CustomTrigger-rc7-repro-20261206-030924-7132\run1\
+Removed rc7 src/test bin and obj directories from C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev
+  正在判斷要還原的專案...
+  已還原 C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\CustomTrigger.csproj (149 毫秒 內)。
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\bin\Release\net10.0-windows\win-x64\CustomTrigger.dll
+  CustomTrigger -> C:\Users\alanc\AppData\Local\Temp\CustomTrigger-rc7-repro-20261206-030924-7132\run2\
+run1_aggregate=b0174ee8dcc5ad9b90515b47f3b037325ebccf28b25aa8f870ac610c03411ec1
+run2_aggregate=b0174ee8dcc5ad9b90515b47f3b037325ebccf28b25aa8f870ac610c03411ec1
+run1_exe=64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346
+run2_exe=64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346
+run1_dll=f803a23c2546a38ad0ae5cd38fdd319faeb1883b7d0d17b9263c057de27bdd93
+run2_dll=f803a23c2546a38ad0ae5cd38fdd319faeb1883b7d0d17b9263c057de27bdd93
+manifest_differences=0
+REPRODUCIBILITY: PASS

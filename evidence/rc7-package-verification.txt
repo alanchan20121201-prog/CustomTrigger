@@ -1,0 +1,7 @@
+CustomTrigger M1.5 rc7 package verification
+commit=e22fd35b51c76a686837180da411951cba42911a
+CustomTrigger.exe 64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346
+CustomTrigger.dll f803a23c2546a38ad0ae5cd38fdd319faeb1883b7d0d17b9263c057de27bdd93
+PACKAGE-MANIFEST.sha256 349520569f95974710cb4eb64a9747dea3bae445892cd4d82ad45aba7756979e
+SHA256SUMS.txt da529e917b732ca71cc0e9918f1d2f5a2d771f16c4c55bf387076ddf9bdb07db
+PASS: rc7 files, eight PNG/TXT captures, protected packages, branch metadata, and checksums

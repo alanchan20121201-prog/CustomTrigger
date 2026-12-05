@@ -1,0 +1,9 @@
+CustomTrigger rc7 packaged offscreen capture verification
+commit=e22fd35b51c76a686837180da411951cba42911a
+package=dist\CustomTrigger-m15-rc7
+captures=8 PNG/TXT pairs
+detector=floating 2-4 row blue band over unchanged background; split bands allowed under modal scrim
+legitimate borders=focused/selected/unselected/button/add-row patterns retained
+PASS  RC7 packaged captures: 8 images, zero stray insertion lines
+
+PACKAGED_CAPTURE_EXIT_CODE=0

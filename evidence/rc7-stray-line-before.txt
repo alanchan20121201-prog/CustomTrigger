@@ -1,0 +1,6 @@
+CustomTrigger rc6 offscreen capture regression (expected detection)
+commit=e22fd35b51c76a686837180da411951cba42911a
+detector=floating 2-4 row blue band over unchanged background; split bands allowed under modal scrim
+FAIL  RC7 packaged captures: Stray drag-only insertion lines remain: 03-editor-collapsed.png y=315 h=2 x=132..1047, 04-editor-expanded.png y=456 h=2 x=132..1047, 05-plus-panel.png y=464 h=2 x=131..1048, 08-toast.png y=464 h=2 x=132..1047
+
+LEGACY_EXIT_CODE=1 (expected 1)

@@ -1,0 +1,6 @@
+CustomTrigger M1.5 rc7 static verification
+sdk: 10.0.401
+stray-line: remembered insertion target cannot control marker visibility
+drag-selectors: stable AutomationIds; collapsed ancestors expanded explicitly
+checks-failed: 0
+PASS: rc7 marker lifecycle, capture regression, stable IDs, AST, fixtures, and XML
