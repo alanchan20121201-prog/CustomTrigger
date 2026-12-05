@@ -1,0 +1,4 @@
+RC12-SR focus before='Block.t1|ControlType.ListItem'
+RC12-SR move1 notifications=1 last='AutomationElementIdentifiers.NotificationEvent' focus='Block.t1|ControlType.ListItem'
+RC12-SR move2 notifications=2 last='AutomationElementIdentifiers.NotificationEvent' focus='Block.t1|ControlType.ListItem'
+RC12-SR RESULT: eventFired=True total=2
