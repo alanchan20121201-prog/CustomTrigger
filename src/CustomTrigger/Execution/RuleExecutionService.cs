@@ -517,7 +517,8 @@ public sealed class RuleExecutionService
             Type = block.Type,
             Result = answer.Cancelled ? StepResults.Skipped : StepResults.Ok,
             Output = answer.Confirmed ? "true" : "false",
-            ErrorCode = answer.Cancelled ? "dialog_timeout" : null,
+            ErrorCode = answer.TimedOut ? "dialog_timeout" :
+                answer.Cancelled ? "dialog_cancelled" : null,
             Error = answer.Cancelled ? "使用者未完成對話框，已取消。" : null,
             Summary = "顯示對話框（內容不進日誌）"
         };

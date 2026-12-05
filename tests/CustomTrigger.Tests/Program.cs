@@ -186,7 +186,7 @@ internal static partial class Program
 
     private static Task TestSettingsMigrationAsync()
     {
-        using TestArea area = new();
+        using TestArea area = new("settings-migration");
         string legacy = """
         {
           "version": 1,
@@ -806,11 +806,13 @@ internal static partial class Program
 
     private sealed class TestArea : IDisposable
     {
-        private readonly string _root = Path.Combine(Path.GetTempPath(),
-            "CustomTrigger.Tests", Guid.NewGuid().ToString("N"));
+        private static readonly string SuiteRoot = Path.Combine(Path.GetTempPath(),
+            "CustomTrigger.Tests", $"{Environment.ProcessId}-{Guid.NewGuid():N}");
+        private readonly string _root;
 
-        public TestArea()
+        public TestArea(string name = "test")
         {
+            _root = Path.Combine(SuiteRoot, $"{name}-{Guid.NewGuid():N}");
             Directory.CreateDirectory(_root);
             Paths = AppPaths.FromArgs([], _root);
             Paths.EnsureDirectories();
@@ -824,12 +826,26 @@ internal static partial class Program
 
         public void Dispose()
         {
-            try
+            if (!Directory.Exists(_root))
             {
-                Directory.Delete(_root, recursive: true);
+                return;
             }
-            catch (IOException)
+
+            for (int attempt = 0; ; attempt++)
             {
+                try
+                {
+                    Directory.Delete(_root, recursive: true);
+                    return;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    if (attempt >= 19)
+                    {
+                        throw;
+                    }
+                    Thread.Sleep(50);
+                }
             }
         }
     }

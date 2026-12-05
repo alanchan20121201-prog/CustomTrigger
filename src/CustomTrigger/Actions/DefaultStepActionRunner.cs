@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Media;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using CustomTrigger.Models;
@@ -497,8 +498,41 @@ public sealed class DefaultStepActionRunner : IStepActionRunner
 
 public sealed class WindowsClipboardController : IClipboardController
 {
-    public string GetText() => System.Windows.Clipboard.GetText();
-    public void SetText(string text) => System.Windows.Clipboard.SetText(text ?? "");
+    public string GetText() => RunOnSta(System.Windows.Clipboard.GetText);
+
+    public void SetText(string text) => RunOnSta(() => System.Windows.Clipboard.SetText(text ?? ""));
+
+    private static T RunOnSta<T>(Func<T> operation)
+    {
+        T result = default!;
+        ExceptionDispatchInfo? failure = null;
+        Thread thread = new(() =>
+        {
+            try
+            {
+                result = operation();
+            }
+            catch (Exception exception)
+            {
+                failure = ExceptionDispatchInfo.Capture(exception);
+            }
+        })
+        {
+            IsBackground = true
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        failure?.Throw();
+        return result;
+    }
+
+    private static void RunOnSta(Action operation) =>
+        RunOnSta(() =>
+        {
+            operation();
+            return true;
+        });
 }
 
 public sealed class WindowsProcessLauncher : IProcessLauncher

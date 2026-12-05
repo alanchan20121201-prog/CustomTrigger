@@ -114,10 +114,40 @@ public sealed class AtomicJsonStore
     private void SaveCore<T>(string path, T value)
         where T : class
     {
-        string temporaryPath = path + ".tmp";
+        string temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
         string json = JsonSerializer.Serialize(value, JsonDefaults.Options);
-        WriteUtf8NoBom(temporaryPath, json + Environment.NewLine);
-        File.Move(temporaryPath, path, overwrite: true);
+        try
+        {
+            WriteUtf8NoBom(temporaryPath, json + Environment.NewLine);
+            MoveWithRetry(temporaryPath, path);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+        }
+    }
+
+    private static void MoveWithRetry(string source, string destination)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(source, destination, overwrite: true);
+                return;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                if (attempt >= 19)
+                {
+                    throw;
+                }
+                Thread.Sleep(25);
+            }
+        }
     }
 
     private static T DeserializeFile<T>(string path)

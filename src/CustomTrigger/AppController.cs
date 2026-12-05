@@ -278,6 +278,11 @@ public sealed class AppController : IDisposable
 
     private void ExecutionService_RuleExecuted(object? sender, RuleExecutedEventArgs e)
     {
+        if (e.Record.Steps.Any(step => step.ErrorCode == "invalid_rule"))
+        {
+            return;
+        }
+
         lock (_ruleLock)
         {
             Rule? rule = _rules.FirstOrDefault(item => item.Id == e.RuleId);

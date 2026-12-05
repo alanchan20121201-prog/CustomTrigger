@@ -1,5 +1,8 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -9,6 +12,11 @@ using CustomTrigger.Execution;
 using CustomTrigger.Infrastructure;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
+using CustomTrigger.Triggers;
+using CustomTrigger.UI;
+using Clipboard = System.Windows.Clipboard;
+using DataObject = System.Windows.DataObject;
+using IDataObject = System.Windows.IDataObject;
 
 namespace CustomTrigger.Tests;
 
@@ -505,30 +513,29 @@ internal static partial class Program
 
     private static async Task TestV021Async()
     {
-        RecordingClipboard clipboard = new();
-        DefaultStepActionRunner runner = new(new RecordingTrayNotifier(), new RecordingMute(),
-            clipboard: clipboard);
-        ActionExecutionResult write = await runner.ExecuteAsync(new StepDefinition
+        const string written = "V-021-MTA-to-STA-system-clipboard";
+        ClipboardSnapshot original = CaptureClipboardSnapshot();
+        try
         {
-            Type = RuleTypes.Clipboard,
-            Params = new JsonObject { ["mode"] = "write", ["content"] = "secret-clipboard" }
-        }, CancellationToken.None);
-        Equal(StepResults.Ok, write.Result);
-        Equal("secret-clipboard", clipboard.Text);
-        True(write.Summary?.Contains("secret-clipboard", StringComparison.Ordinal) != true,
-            "Clipboard content must not enter logs.");
-        ActionExecutionResult read = await runner.ExecuteAsync(new StepDefinition
+            DefaultStepActionRunner runner = new(new RecordingTrayNotifier(), new RecordingMute());
+            Rule rule = RuleWith(Block("clip", RuleTypes.Clipboard));
+            rule.Blocks[0].Params = new JsonObject { ["mode"] = "write", ["content"] = written };
+            using TestArea area = new("v021-clipboard");
+            RunRecord record = await Task.Run(() => NewExecution(area, runner)
+                .ExecuteAsync(rule, TestEvent(RuleTypes.Usb))).ConfigureAwait(false);
+            Equal(RunResults.Ok, record.Result);
+            Equal(StepResults.Ok, record.Steps.Single().Result);
+            string readBack = RunOnSta(Clipboard.GetText);
+            Equal(written, readBack);
+            string log = File.ReadAllText(Directory.GetFiles(area.Paths.LogsDirectory, "*.jsonl").Single());
+            True(!log.Contains(written, StringComparison.Ordinal),
+                "Clipboard contents must not be written to JSONL.");
+            Console.WriteLine($"      V-021 system clipboard written/read-back: {readBack}");
+        }
+        finally
         {
-            Type = RuleTypes.Clipboard,
-            Params = new JsonObject { ["mode"] = "read" }
-        }, CancellationToken.None);
-        Equal("secret-clipboard", read.Output);
-        using TestArea area = new();
-        RunRecord record = await NewExecution(area, runner)
-            .ExecuteAsync(RuleWith(Block("clip", RuleTypes.Clipboard)), TestEvent(RuleTypes.Usb));
-        string log = File.ReadAllText(Directory.GetFiles(area.Paths.LogsDirectory, "*.jsonl").Single());
-        True(!log.Contains("secret-clipboard", StringComparison.Ordinal),
-            "Clipboard contents must not be written to JSONL.");
+            RestoreClipboardSnapshot(original);
+        }
     }
 
     private static async Task TestV022Async()
@@ -537,20 +544,23 @@ internal static partial class Program
         rule.Blocks[0].Params["buttons"] = "okCancel";
         QueuePrompt prompt = new(
             new DialogPromptResult(true, false, false),
-            new DialogPromptResult(false, false, false));
+            new DialogPromptResult(false, false, true));
         using TestArea area = new();
         RuleExecutionService service = new(ImmediateRunner(), new AllowConfirmationService(),
             area.LogStore, area.Settings, prompt) { StepInterval = TimeSpan.Zero };
         RunRecord confirmed = await service.ExecuteAsync(rule, TestEvent(RuleTypes.Usb));
         Equal("true", confirmed.Steps.Single().Output);
         RunRecord cancelled = await service.ExecuteAsync(rule, TestEvent(RuleTypes.Usb));
+        Equal(RunResults.Cancelled, cancelled.Result);
         Equal("false", cancelled.Steps.Single().Output);
+        Equal("dialog_cancelled", cancelled.Steps.Single().ErrorCode);
 
         QueuePrompt timeoutPrompt = new(new DialogPromptResult(false, true, true));
         RuleExecutionService timeoutService = new(ImmediateRunner(), new AllowConfirmationService(),
             area.LogStore, area.Settings, timeoutPrompt) { StepInterval = TimeSpan.Zero };
         RunRecord timedOut = await timeoutService.ExecuteAsync(rule, TestEvent(RuleTypes.Usb));
         Equal(RunResults.Cancelled, timedOut.Result);
+        Equal("false", timedOut.Steps.Single().Output);
         Equal("dialog_timeout", timedOut.Steps.Single().ErrorCode);
     }
 
@@ -771,7 +781,7 @@ internal static partial class Program
 
     private static Task TestV032Async()
     {
-        using TestArea area = new();
+        using TestArea area = new("v032-migration-rollback");
         string v2 = """
         {"schemaVersion":2,"version":2,"rules":[{"id":"r","name":"R","enabled":true,
         "trigger":{"type":"usb","params":{},"cooldownSeconds":30},
@@ -790,32 +800,65 @@ internal static partial class Program
         return Task.CompletedTask;
     }
 
-    private static async Task TestV033Async()
+    private static Task TestV033Async()
     {
-        using TestArea area = new();
+        using TestArea area = new("v033-unknown-block");
         string unknown = """
         {"schemaVersion":3,"version":3,"rules":[{"id":"r_unknown","name":"Unknown","enabled":true,
         "trigger":{"type":"usb","params":{},"cooldownSeconds":30},
         "blocks":[{"id":"future","type":"newVersionBlock","params":{},"onError":"stop"}]}]}
         """;
         AtomicJsonStore.WriteUtf8NoBom(area.Paths.RulesFile, unknown);
+        RuleRepository repository = new(area.Paths);
+        SettingsRepository settingsRepository = new(area.Paths);
+        RuleLoadResult loaded = repository.Load();
+        Rule rule = loaded.Document.Rules.Single();
         byte[] before = File.ReadAllBytes(area.Paths.RulesFile);
-        Rule rule = new RuleRepository(area.Paths).Load().Document.Rules.Single();
-        True(before.SequenceEqual(File.ReadAllBytes(area.Paths.RulesFile)),
-            "Unknown schema-v3 type must not rewrite the file.");
-        True(!RuleValidator.Validate(rule).IsValid, "Unknown block must invalidate the rule.");
-        int calls = 0;
-        ScriptedActionRunner runner = new((_, _) =>
+        string beforeHash = Convert.ToHexString(SHA256.HashData(before));
+        DateTime beforeTimestamp = File.GetLastWriteTimeUtc(area.Paths.RulesFile);
+
+        RunRecord result = RunOnSta(() =>
         {
-            calls++;
-            return Task.FromResult(ActionExecutionResult.Ok());
+            int calls = 0;
+            ScriptedActionRunner runner = new((_, _) =>
+            {
+                calls++;
+                return Task.FromResult(ActionExecutionResult.Ok());
+            });
+            RuleExecutionService execution = new(runner, new AllowConfirmationService(),
+                area.LogStore, area.Settings) { StepInterval = TimeSpan.Zero };
+            TriggerRouter router = new(() => loaded.Document.Rules, execution);
+            TrayIconService tray = new();
+            TriggerCoordinator triggers = new(() => loaded.Document.Rules, router, execution,
+                area.LogStore);
+            using AppController controller = new(area.Paths, loaded.Document, area.Settings,
+                repository, settingsRepository, execution, triggers, tray);
+            try
+            {
+                RunRecord run = controller.ExecuteManualAsync(rule).GetAwaiter().GetResult();
+                Equal(0, calls);
+                return run;
+            }
+            finally
+            {
+                controller.Dispose();
+                tray.Dispose();
+            }
         });
-        RunRecord result = await NewExecution(area, runner)
-            .ExecuteAsync(rule, TestEvent(RuleTypes.Usb));
+
+        byte[] after = File.ReadAllBytes(area.Paths.RulesFile);
+        string afterHash = Convert.ToHexString(SHA256.HashData(after));
+        DateTime afterTimestamp = File.GetLastWriteTimeUtc(area.Paths.RulesFile);
         Equal(RunResults.Failed, result.Result);
-        Equal(0, calls);
+        Equal("invalid_rule", result.Steps.Single().ErrorCode);
         True(result.SkippedReason?.Contains("newVersionBlock", StringComparison.Ordinal) == true,
             "Unknown type should be shown.");
+        True(before.SequenceEqual(after), "Unknown block rejection must not change rules.json bytes.");
+        Equal(beforeHash, afterHash);
+        Equal(beforeTimestamp, afterTimestamp);
+        Console.WriteLine(
+            $"      V-033 rules.json unchanged: bytes={after.Length}; sha256={afterHash}; mtime={afterTimestamp:O}");
+        return Task.CompletedTask;
     }
 
     private static async Task TestV056Async()
@@ -936,6 +979,90 @@ internal static partial class Program
         block.Id = id;
         return block;
     }
+
+    private sealed record ClipboardSnapshot(
+        bool WasEmpty,
+        IReadOnlyList<KeyValuePair<string, object?>> Values);
+
+    private static ClipboardSnapshot CaptureClipboardSnapshot() => RunOnSta(() =>
+    {
+        IDataObject? data = Clipboard.GetDataObject();
+        if (data is null)
+        {
+            return new ClipboardSnapshot(true, []);
+        }
+
+        List<KeyValuePair<string, object?>> values = [];
+        foreach (string format in data.GetFormats(false))
+        {
+            object? value = data.GetData(format, false);
+            if (value is MemoryStream stream)
+            {
+                long position = stream.Position;
+                stream.Position = 0;
+                MemoryStream copy = new();
+                stream.CopyTo(copy);
+                copy.Position = 0;
+                stream.Position = position;
+                value = copy;
+            }
+            else if (value is byte[] bytes)
+            {
+                value = bytes.ToArray();
+            }
+            values.Add(new KeyValuePair<string, object?>(format, value));
+        }
+        return new ClipboardSnapshot(values.Count == 0, values);
+    });
+
+    private static void RestoreClipboardSnapshot(ClipboardSnapshot snapshot) => RunOnSta(() =>
+    {
+        if (snapshot.WasEmpty)
+        {
+            Clipboard.Clear();
+            return;
+        }
+
+        DataObject data = new();
+        IDataObject target = data;
+        foreach ((string format, object? value) in snapshot.Values)
+        {
+            target.SetData(format, value, false);
+        }
+        Clipboard.SetDataObject(data, true);
+    });
+
+    private static T RunOnSta<T>(Func<T> operation)
+    {
+        T result = default!;
+        ExceptionDispatchInfo? failure = null;
+        Thread thread = new(() =>
+        {
+            try
+            {
+                result = operation();
+            }
+            catch (Exception exception)
+            {
+                failure = ExceptionDispatchInfo.Capture(exception);
+            }
+        })
+        {
+            IsBackground = true
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        failure?.Throw();
+        return result;
+    }
+
+    private static void RunOnSta(Action operation) =>
+        RunOnSta(() =>
+        {
+            operation();
+            return true;
+        });
 
     private sealed class RecordingProcessLauncher : IProcessLauncher
     {
