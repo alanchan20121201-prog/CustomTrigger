@@ -1,44 +1,12 @@
-﻿<Application x:Class="CustomTrigger.App"
+<Application x:Class="CustomTrigger.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:CustomTrigger"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
-        <Color x:Key="InkColor">#172033</Color>
-        <Color x:Key="MutedColor">#697386</Color>
-        <Color x:Key="CanvasColor">#F3F6FB</Color>
-        <Color x:Key="AccentColor">#3468F5</Color>
-        <Color x:Key="AccentSoftColor">#E9EFFF</Color>
-        <Color x:Key="LineColor">#E1E6EF</Color>
-        <SolidColorBrush x:Key="InkBrush" Color="{StaticResource InkColor}" />
-        <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
-        <SolidColorBrush x:Key="CanvasBrush" Color="{StaticResource CanvasColor}" />
-        <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
-        <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}" />
-        <SolidColorBrush x:Key="LineBrush" Color="{StaticResource LineColor}" />
-        <Style TargetType="Window">
-            <Setter Property="FontFamily" Value="Microsoft JhengHei UI" />
-            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
-            <Setter Property="Background" Value="{StaticResource CanvasBrush}" />
-        </Style>
-        <Style TargetType="Button">
-            <Setter Property="Padding" Value="14,8" />
-            <Setter Property="Margin" Value="4" />
-            <Setter Property="Background" Value="White" />
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
-            <Setter Property="Cursor" Value="Hand" />
-        </Style>
-        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-        </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Padding" Value="9,7" />
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
-        </Style>
-        <Style TargetType="ComboBox">
-            <Setter Property="Padding" Value="8,6" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/SemanticTokens.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

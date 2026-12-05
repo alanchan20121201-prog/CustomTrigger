@@ -34,6 +34,8 @@ public sealed record BlockDropDecision(
     string? ContainerId = null,
     double InsertionLineThickness = 3);
 
+public sealed record BlockLocation(BlockSequenceAddress Address, int Index);
+
 public sealed class BlockEditorModel
 {
     public const int MaximumBlocks = 100;
@@ -70,11 +72,18 @@ public sealed class BlockEditorModel
     public int BlockCount => CountBlocks(Rule.Blocks);
 
     public bool IsExpanded(string blockId) =>
-        !_expanded.Contains(blockId);
+        _expanded.Contains(blockId);
 
     public void SetExpanded(string blockId, bool expanded)
     {
-        if (!expanded)
+        bool changed = expanded
+            ? !_expanded.Contains(blockId)
+            : _expanded.Contains(blockId);
+        if (!changed)
+        {
+            return;
+        }
+        if (expanded)
         {
             _expanded.Add(blockId);
         }
@@ -87,11 +96,25 @@ public sealed class BlockEditorModel
 
     public void ToggleExpanded(string blockId)
     {
-        SetExpanded(blockId, _expanded.Contains(blockId));
+        SetExpanded(blockId, !_expanded.Contains(blockId));
+    }
+
+    public void CollapseAll()
+    {
+        if (_expanded.Count == 0)
+        {
+            return;
+        }
+        _expanded.Clear();
+        NotifyChanged();
     }
 
     public void Select(string? blockId)
     {
+        if (SelectedBlockId == blockId)
+        {
+            return;
+        }
         SelectedBlockId = blockId;
         NotifyChanged();
     }
@@ -101,6 +124,10 @@ public sealed class BlockEditorModel
 
     public void SetInsertionTarget(BlockDropTarget? target)
     {
+        if (InsertionTarget == target)
+        {
+            return;
+        }
         InsertionTarget = target;
         NotifyChanged();
     }
@@ -286,13 +313,23 @@ public sealed class BlockEditorModel
         StepDefinition block = NewBlock(type);
         sequence!.Insert(Math.Clamp(destination.Index, 0, sequence.Count), block);
         SelectedBlockId = block.Id;
-        if (RuleTypes.ContainerTypes.Contains(type))
-        {
-            _expanded.Remove(block.Id);
-        }
+        _expanded.Add(block.Id);
         LastError = null;
         Commit();
         return true;
+    }
+
+    public void ReplaceContent(TriggerDefinition trigger, IReadOnlyList<StepDefinition> blocks)
+    {
+        Rule.Trigger = trigger.Clone();
+        Rule.Blocks = blocks.Select(block => block.Clone()).ToList();
+        _expanded.Clear();
+        _undo.Clear();
+        _redo.Clear();
+        SelectedBlockId = null;
+        InsertionTarget = BlockDropTarget.EndOfRoot(Rule.Blocks.Count);
+        LastError = null;
+        NotifyChanged();
     }
 
     public bool MoveSelection(int delta)
@@ -642,6 +679,21 @@ public sealed class BlockEditorModel
             }
         }
         return null;
+    }
+
+    public static BlockLocation? LocateBlock(IEnumerable<StepDefinition> blocks, string blockId)
+    {
+        List<StepDefinition> root = blocks as List<StepDefinition> ?? blocks.ToList();
+        StepDefinition? block = FindBlock(root, blockId);
+        if (block is null)
+        {
+            return null;
+        }
+        SequenceLocation? location = FindLocation(root, block,
+            new BlockSequenceAddress(null, BlockSequenceKind.Root));
+        return location is null
+            ? null
+            : new BlockLocation(location.Address, location.Sequence.IndexOf(block));
     }
 
     public static int DepthOfSequence(BlockSequenceAddress address, IEnumerable<StepDefinition>? root = null)

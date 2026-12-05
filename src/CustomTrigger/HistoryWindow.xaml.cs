@@ -1,9 +1,12 @@
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using CustomTrigger.Editing;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
+using MediaColor = System.Windows.Media.Color;
 
 namespace CustomTrigger;
 
@@ -11,21 +14,32 @@ public partial class HistoryWindow : Window
 {
     private readonly AppController _controller;
     private IReadOnlyList<RunRecord> _records = [];
+    private bool _ready;
 
     public HistoryWindow(AppController controller)
     {
         _controller = controller;
         InitializeComponent();
-        FilterCombo.Items.Add(new ComboBoxItem { Content = "全部紀錄", Tag = "all" });
-        FilterCombo.Items.Add(new ComboBoxItem { Content = "只看失敗／部分完成", Tag = "failed" });
-        FilterCombo.Items.Add(new ComboBoxItem { Content = "只看錯過（missed）", Tag = "missed" });
-        foreach (Rule rule in controller.Rules)
+        RangeCombo.Items.Add(new ComboBoxItem { Content = "最近 7 天", Tag = 7 });
+        RangeCombo.Items.Add(new ComboBoxItem { Content = "最近 30 天", Tag = 30 });
+        RangeCombo.Items.Add(new ComboBoxItem { Content = "全部時間", Tag = null });
+        RangeCombo.SelectedIndex = 0;
+        RuleFilterCombo.Items.Add(new ComboBoxItem { Content = "全部捷徑", Tag = null });
+        foreach (Rule rule in controller.Rules.OrderBy(rule => rule.Name))
         {
-            FilterCombo.Items.Add(new ComboBoxItem { Content = $"只看：{rule.Name}", Tag = $"rule:{rule.Id}" });
+            RuleFilterCombo.Items.Add(new ComboBoxItem
+            {
+                Content = rule.Name,
+                Tag = rule.Id
+            });
         }
-        FilterCombo.SelectedIndex = 0;
+        RuleFilterCombo.SelectedIndex = 0;
         LoadRecords();
+        _ready = true;
     }
+
+    internal bool HasVisibleRecords => HistoryPanel.Children.OfType<Border>()
+        .Any(border => border.Visibility == Visibility.Visible);
 
     private void LoadRecords()
     {
@@ -39,150 +53,361 @@ public partial class HistoryWindow : Window
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             _records = [];
         }
+        LogPathText.Text = _controller.LogStore.CurrentLogLocation;
         Render();
     }
 
     private void Render()
     {
         HistoryPanel.Children.Clear();
-        string filter = (FilterCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all";
-        IEnumerable<RunRecord> filtered = _records;
-        if (filter == "failed")
+        HistoryFilter filter = (AllFilter.IsChecked, SuccessFilter.IsChecked,
+            FailureFilter.IsChecked, WaitingFilter.IsChecked) switch
         {
-            filtered = filtered.Where(record =>
-                record.Result is RunResults.Failed or RunResults.Partial);
-        }
-        else if (filter == "missed")
-        {
-            filtered = filtered.Where(record => record.Result == RunResults.Missed);
-        }
-        else if (filter.StartsWith("rule:", StringComparison.Ordinal))
-        {
-            string id = filter[5..];
-            filtered = filtered.Where(record => record.RuleId == id);
-        }
+            (_, true, _, _) => HistoryFilter.Success,
+            (_, _, true, _) => HistoryFilter.Failure,
+            (_, _, _, true) => HistoryFilter.Waiting,
+            _ => HistoryFilter.All
+        };
+        int? days = (RangeCombo.SelectedItem as ComboBoxItem)?.Tag as int?;
+        string? ruleId = (RuleFilterCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+        List<RunRecord> visible = HistoryViewLogic.Filter(
+            _records, filter, days, ruleId, DateTimeOffset.Now).ToList();
 
-        List<RunRecord> visible = filtered.ToList();
+        DateTime? lastDate = null;
         foreach (RunRecord record in visible)
         {
+            DateTime? date = record.Ts?.ToLocalTime().Date;
+            if (date != lastDate)
+            {
+                HistoryPanel.Children.Add(DayLabel(date));
+                lastDate = date;
+            }
             HistoryPanel.Children.Add(BuildRecord(record));
         }
         if (visible.Count == 0)
         {
-            HistoryPanel.Children.Add(new TextBlock
+            HistoryPanel.Children.Add(new Border
             {
-                Text = "目前沒有符合條件的紀錄。",
-                Foreground = (Brush)FindResource("MutedBrush"),
-                Margin = new Thickness(0, 24, 0, 0)
+                Background = (Brush)FindResource("SurfaceBrush"),
+                BorderBrush = (Brush)FindResource("BorderBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = (CornerRadius)FindResource("RadiusCard"),
+                Padding = new Thickness(24),
+                Margin = new Thickness(0, 4, 0, 0),
+                Child = new TextBlock
+                {
+                    Text = "目前沒有符合條件的紀錄。",
+                    Foreground = (Brush)FindResource("TextSecondaryBrush"),
+                    HorizontalAlignment = HorizontalAlignment.Center
+                }
             });
         }
-        SummaryText.Text = $"顯示 {visible.Count} 筆；顯示上限 {_controller.Settings.HistoryLimit} 筆。" +
-                           (_controller.Settings.LogTimestamp == false
-                               ? " 時間戳目前關閉，只能依同日誌順序辨識。"
-                               : "");
+
+        (int today, int success, int failure) =
+            HistoryViewLogic.TodaySummary(_records, DateTimeOffset.Now);
+        HeaderSummaryText.Text = $"今天 {today} 次 · {success} 成功 · {failure} 失敗";
+        SummaryText.Text = $"顯示 {visible.Count} 筆 · 保留 {_controller.Settings.LogRetentionDays} 天";
+    }
+
+    private static FrameworkElement DayLabel(DateTime? date)
+    {
+        string text = date switch
+        {
+            null => "時間戳關閉",
+            DateTime value when value.Date == DateTime.Today => "今天",
+            DateTime value when value.Date == DateTime.Today.AddDays(-1) => "昨天",
+            DateTime value => value.ToString("yyyy-MM-dd")
+        };
+        return new TextBlock
+        {
+            Text = text,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(MediaColor.FromRgb(138, 147, 163)),
+            Margin = new Thickness(2, 12, 0, 8)
+        };
     }
 
     private FrameworkElement BuildRecord(RunRecord record)
     {
-        string resultText = record.Result switch
+        (string statusText, string brushKey, string tintKey) =
+            HistoryViewLogic.Status(record);
+        Brush statusBrush = (Brush)FindResource(brushKey);
+        Brush statusTint = (Brush)FindResource(tintKey);
+        Border card = new()
         {
-            RunResults.Ok => "成功",
-            RunResults.Partial => $"部分完成（已完成 {record.CompletedSteps}/{record.TotalSteps} 步）",
-            RunResults.Failed => $"失敗（已完成 {record.CompletedSteps}/{record.TotalSteps} 步）",
-            RunResults.Skipped => $"已略過（{ReasonText(record.SkippedReason)}）",
-            RunResults.Missed => "錯過（未補跑）",
-            _ => record.Result
-        };
-        System.Windows.Media.Color accent = record.Result switch
-        {
-            RunResults.Ok => System.Windows.Media.Color.FromRgb(30, 160, 90),
-            RunResults.Partial => System.Windows.Media.Color.FromRgb(213, 126, 34),
-            _ => System.Windows.Media.Color.FromRgb(205, 70, 70)
-        };
-        Expander expander = new()
-        {
-            IsExpanded = false,
+            Background = (Brush)FindResource("SurfaceBrush"),
+            BorderBrush = (Brush)FindResource("BorderBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = (CornerRadius)FindResource("RadiusCard"),
             Margin = new Thickness(0, 0, 0, 8),
-            Background = Brushes.White,
-            BorderBrush = (Brush)FindResource("LineBrush"),
-            BorderThickness = new Thickness(1)
+            ClipToBounds = true
         };
-        Grid header = new() { Margin = new Thickness(12, 10, 12, 10) };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
-        header.ColumnDefinitions.Add(new ColumnDefinition());
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
-        header.Children.Add(new TextBlock
+        StackPanel stack = new();
+
+        Button header = new()
         {
-            Text = record.Ts?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "時間戳關閉",
-            Foreground = (Brush)FindResource("MutedBrush")
-        });
-        TextBlock title = new()
+            Height = M15DesignSystem.HistoryRowHeight,
+            MinWidth = 0,
+            Padding = new Thickness(16, 0, 16, 0),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+        Grid row = new();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+        Border tile = new()
         {
-            Text = $"{record.RuleName}｜來源 {record.Source}",
+            Width = 34,
+            Height = 34,
+            CornerRadius = new CornerRadius(9),
+            Background = statusTint,
+            Child = new TextBlock
+            {
+                Text = statusText == "成功" ? "✓" : statusText == "失敗" ? "×" : "◷",
+                FontSize = 15,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = statusBrush,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+        row.Children.Add(tile);
+
+        StackPanel main = new()
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 8, 0)
+        };
+        main.Children.Add(new TextBlock
+        {
+            Text = record.RuleName,
+            FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             TextTrimming = TextTrimming.CharacterEllipsis
-        };
-        Grid.SetColumn(title, 1);
-        header.Children.Add(title);
-        TextBlock result = new()
-        {
-            Text = resultText,
-            Foreground = new SolidColorBrush(accent),
-            FontWeight = FontWeights.SemiBold,
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-        Grid.SetColumn(result, 2);
-        header.Children.Add(result);
-        expander.Header = header;
-
-        StackPanel details = new() { Margin = new Thickness(12, 4, 12, 12) };
-        details.Children.Add(new TextBlock
-        {
-            Text = $"Run ID：{record.RunId}　觸發器：{record.Trigger}" +
-                   (record.Late ? "　（晚於預定時間，未補跑）" : ""),
-            Foreground = (Brush)FindResource("MutedBrush"),
-            Margin = new Thickness(0, 0, 0, 8)
         });
+        main.Children.Add(new TextBlock
+        {
+            Text = $"{record.Trigger} · {SourceText(record.Source)} · {record.TotalSteps} 步",
+            FontSize = 13,
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        Grid.SetColumn(main, 1);
+        row.Children.Add(main);
+
+        TextBlock duration = new()
+        {
+            Text = DurationText(HistoryViewLogic.TotalDurationMs(record)),
+            FontSize = 12,
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0)
+        };
+        Grid.SetColumn(duration, 2);
+        row.Children.Add(duration);
+        TextBlock time = new()
+        {
+            Text = record.Ts?.ToLocalTime().ToString("HH:mm") ?? "—",
+            FontSize = 12,
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0)
+        };
+        Grid.SetColumn(time, 3);
+        row.Children.Add(time);
+        Border pill = new()
+        {
+            Style = (Style)FindResource("PillBorder"),
+            Background = statusTint,
+            Child = new TextBlock
+            {
+                Text = statusText,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = statusBrush
+            }
+        };
+        Grid.SetColumn(pill, 4);
+        row.Children.Add(pill);
+        TextBlock chevron = new()
+        {
+            Text = "›",
+            FontSize = 22,
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(chevron, 5);
+        row.Children.Add(chevron);
+        header.Content = row;
+        AutomationProperties.SetName(header,
+            $"{record.RuleName}，{statusText}，{DurationText(HistoryViewLogic.TotalDurationMs(record))}");
+        AutomationProperties.SetAutomationId(header, $"History.{record.RunId}");
+        stack.Children.Add(header);
+
+        Border details = new()
+        {
+            Background = (Brush)FindResource("SurfaceAltBrush"),
+            Padding = new Thickness(63, 10, 16, 14),
+            Visibility = Visibility.Collapsed
+        };
+        StackPanel detailStack = new();
         foreach (StepRunRecord step in record.Steps)
         {
-            Border row = new()
-            {
-                BorderBrush = (Brush)FindResource("LineBrush"),
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(0, 7, 0, 7)
-            };
-            DockPanel stepPanel = new();
-            stepPanel.Children.Add(new TextBlock
-            {
-                Text = $"{step.Id}　{StepTypeName(step.Type)}　{ResultStep(step)}　{step.DurationMs} ms\n{step.Summary}" +
-                       (string.IsNullOrWhiteSpace(step.Error) ? "" : $"\n{step.Error}"),
-                TextWrapping = TextWrapping.Wrap
-            });
-            row.Child = stepPanel;
-            details.Children.Add(row);
+            detailStack.Children.Add(BuildStep(step));
         }
         if (record.Steps.Count == 0)
         {
-            details.Children.Add(new TextBlock { Text = "此次執行沒有啟動任何步驟。" });
+            detailStack.Children.Add(new Border
+            {
+                Height = M15DesignSystem.HistoryStepHeight,
+                Child = new TextBlock
+                {
+                    Text = record.SkippedReason is null
+                        ? "此次執行沒有啟動任何步驟。"
+                        : $"未啟動：{ReasonText(record.SkippedReason)}",
+                    FontSize = 13,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            });
         }
-        expander.Content = details;
-        return expander;
+        Border footer = new()
+        {
+            BorderBrush = (Brush)FindResource("BorderSoftBrush"),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(0, 10, 0, 0),
+            Margin = new Thickness(0, 6, 0, 0),
+            Child = new TextBlock
+            {
+                Text = $"總耗時 {DurationText(HistoryViewLogic.TotalDurationMs(record))}" +
+                       $"　{record.CompletedSteps}/{record.TotalSteps} 成功" +
+                       $"　來源 {SourceText(record.Source)}",
+                FontSize = 12,
+                Foreground = (Brush)FindResource("TextSecondaryBrush")
+            }
+        };
+        detailStack.Children.Add(footer);
+        details.Child = detailStack;
+        header.Click += (_, _) =>
+        {
+            details.Visibility = details.Visibility == Visibility.Visible
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+            chevron.Text = details.Visibility == Visibility.Visible ? "⌄" : "›";
+        };
+        stack.Children.Add(details);
+        card.Child = stack;
+        return card;
     }
 
-    private void FilterCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private FrameworkElement BuildStep(StepRunRecord step)
     {
-        if (HistoryPanel is not null)
+        bool failed = step.Result is StepResults.Failed or StepResults.Timeout;
+        bool skipped = step.Result == StepResults.Skipped;
+        Brush accent = failed
+            ? (Brush)FindResource("DangerBrush")
+            : skipped ? (Brush)FindResource("TextSecondaryBrush") : (Brush)FindResource("SuccessBrush");
+        Brush tint = failed
+            ? (Brush)FindResource("DangerTintBrush")
+            : skipped ? (Brush)FindResource("SurfaceSunkenBrush") : (Brush)FindResource("SuccessTintBrush");
+        Grid row = new() { Height = M15DesignSystem.HistoryStepHeight };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Border dot = new()
+        {
+            Width = 20,
+            Height = 20,
+            CornerRadius = new CornerRadius(999),
+            Background = tint,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = failed ? "×" : skipped ? "–" : "✓",
+                FontSize = 10,
+                Foreground = accent,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+        row.Children.Add(dot);
+        StackPanel text = new()
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 0, 0),
+            ClipToBounds = true
+        };
+        text.Children.Add(new TextBlock
+        {
+            Text = StepTypeName(step.Type),
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold
+        });
+        text.Children.Add(new TextBlock
+        {
+            Text = step.Error ?? step.Summary ?? "",
+            FontSize = 12,
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            Margin = new Thickness(8, 0, 0, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = 420
+        });
+        Grid.SetColumn(text, 1);
+        row.Children.Add(text);
+        TextBlock duration = new()
+        {
+            Text = DurationText(step.DurationMs),
+            FontSize = 12,
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        Grid.SetColumn(duration, 2);
+        row.Children.Add(duration);
+        return row;
+    }
+
+    private void Filter_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_ready)
         {
             Render();
         }
     }
 
+    private void RangeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_ready)
+        {
+            Render();
+        }
+    }
+
+    private void RuleFilterCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_ready)
+        {
+            Render();
+        }
+    }
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
     private void OpenLogFolder_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            string explorerPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-                "explorer.exe");
+            string explorerPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
             ProcessStartInfo startInfo = new()
             {
                 FileName = explorerPath,
@@ -199,11 +424,16 @@ public partial class HistoryWindow : Window
         }
     }
 
-    private static string ResultStep(StepRunRecord step) => step.Result switch
+    private static string DurationText(long milliseconds) =>
+        milliseconds >= 1000
+            ? $"{milliseconds / 1000d:0.0} 秒"
+            : $"{milliseconds} ms";
+
+    private static string SourceText(string source) => source switch
     {
-        StepResults.Ok => "成功",
-        StepResults.Skipped => "略過",
-        _ => $"失敗（{step.ErrorCode}）"
+        "manual" => "手動執行",
+        "shutdown" => "程式關閉",
+        _ => "自動觸發"
     };
 
     private static string ReasonText(string? reason) => reason switch
@@ -217,11 +447,25 @@ public partial class HistoryWindow : Window
 
     private static string StepTypeName(string type) => type switch
     {
-        RuleTypes.OpenFolder => "開資料夾",
+        RuleTypes.OpenFolder => "打開資料夾",
+        RuleTypes.OpenFile => "打開檔案",
         RuleTypes.RunProgram => "執行程式",
         RuleTypes.LockScreen => "鎖屏",
         RuleTypes.Mute => "靜音",
         RuleTypes.Notify => "通知",
+        RuleTypes.Power => "電源",
+        RuleTypes.FileOp => "檔案操作",
+        RuleTypes.WriteFile => "寫入檔案",
+        RuleTypes.Clipboard => "剪貼板",
+        RuleTypes.PlaySound => "音效",
+        RuleTypes.Dialog => "對話框",
+        RuleTypes.Wait => "等待",
+        RuleTypes.Repeat => "重複",
+        RuleTypes.ForEach => "對每個",
+        RuleTypes.If => "條件",
+        RuleTypes.Menu => "選單",
+        RuleTypes.Stop => "停止",
+        RuleTypes.Skip => "略過本輪",
         _ => type
     };
 }

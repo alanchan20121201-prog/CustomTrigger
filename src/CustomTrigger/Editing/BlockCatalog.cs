@@ -26,7 +26,7 @@ public static class BlockCatalog
         Item(RuleTypes.OpenFolder, ActionCategory, "打開資料夾", "Open folder", "用檔案總管打開資料夾"),
         Item(RuleTypes.OpenFile, ActionCategory, "打開檔案", "Open file", "用預設程式打開非執行檔"),
         Item(RuleTypes.RunProgram, ActionCategory, "執行程式", "Run program", "不經 shell 執行程式"),
-        Item(RuleTypes.Notify, ActionCategory, "系統匣通知", "Notification", "顯示標題與內容"),
+        Item(RuleTypes.Notify, ActionCategory, "通知", "Notification", "顯示標題與內容"),
         Item(RuleTypes.LockScreen, ActionCategory, "鎖屏", "Lock screen", "確認後鎖定工作階段"),
         Item(RuleTypes.Mute, ActionCategory, "靜音／取消靜音", "Mute", "定時或手動取消靜音"),
         Item(RuleTypes.Power, ActionCategory, "電源", "Power", "確認後關機、重啟或登出"),
@@ -51,6 +51,9 @@ public static class BlockCatalog
     public static IReadOnlyList<string> Categories { get; } =
         [TriggerCategory, ActionCategory, ControlCategory, DataCategory, ScriptCategory];
 
+    public static IReadOnlyList<string> PlusPanelCategories { get; } =
+        [ControlCategory, ActionCategory];
+
     public static IReadOnlyList<BlockCatalogItem> Search(string query, string? category = null)
     {
         string normalized = query.Trim();
@@ -59,7 +62,8 @@ public static class BlockCatalog
                 (normalized.Length == 0 ||
                  item.Name.Contains(normalized, StringComparison.OrdinalIgnoreCase) ||
                  item.EnglishName.Contains(normalized, StringComparison.OrdinalIgnoreCase) ||
-                 item.Description.Contains(normalized, StringComparison.OrdinalIgnoreCase)))
+                 item.Description.Contains(normalized, StringComparison.OrdinalIgnoreCase) ||
+                 SearchAliases(item.Type).Contains(normalized, StringComparison.OrdinalIgnoreCase)))
             .ToList();
     }
 
@@ -68,4 +72,30 @@ public static class BlockCatalog
 
     private static BlockCatalogItem Item(string type, string category, string name, string englishName,
         string description) => new(type, category, name, englishName, description);
+
+    private static string SearchAliases(string type) => type switch
+    {
+        RuleTypes.OpenFolder => "folder-open folder open",
+        RuleTypes.OpenFile => "file-open open file",
+        RuleTypes.RunProgram => "run program execute",
+        RuleTypes.Notify => "notify notification bell 通知",
+        RuleTypes.LockScreen => "lock",
+        RuleTypes.Mute => "mute volume",
+        RuleTypes.Power => "power shutdown restart logoff",
+        RuleTypes.FileOp => "copy move file",
+        RuleTypes.WriteFile => "write file",
+        RuleTypes.Clipboard => "clipboard",
+        RuleTypes.PlaySound => "sound play",
+        RuleTypes.Dialog => "dialog prompt",
+        RuleTypes.Wait => "wait timer 等待",
+        RuleTypes.Repeat => "repeat loop 重複",
+        RuleTypes.ForEach => "for-each for each loop",
+        RuleTypes.If => "if branch condition",
+        RuleTypes.Menu => "menu choose",
+        RuleTypes.Stop => "stop",
+        RuleTypes.Skip => "skip iteration",
+        "setVar" => "data variable 資料",
+        "script" => "script powershell cmd 腳本",
+        _ => ""
+    };
 }

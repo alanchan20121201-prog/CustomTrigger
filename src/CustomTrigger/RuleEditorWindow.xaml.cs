@@ -4,7 +4,9 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using CustomTrigger.Actions;
 using CustomTrigger.Editing;
 using CustomTrigger.Models;
@@ -12,6 +14,7 @@ using CustomTrigger.Services;
 using MediaColor = System.Windows.Media.Color;
 using WpfCursors = System.Windows.Input.Cursors;
 using WpfRectangle = System.Windows.Shapes.Rectangle;
+using MediaFontFamily = System.Windows.Media.FontFamily;
 
 namespace CustomTrigger;
 
@@ -39,12 +42,17 @@ public partial class RuleEditorWindow : Window
     private readonly BlockEditorModel _model;
     private readonly List<MarkerInfo> _markers = [];
     private readonly Dictionary<string, Border> _blockCards = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<Button> _panelItemButtons = [];
+    private readonly List<Button> _triggerChipButtons = [];
     private bool _suppressModelChanged;
     private bool _dragCommitted;
     private bool _dragCandidate;
     private bool _dragActive;
     private bool _endingDrag;
     private bool _recordingHotkey;
+    private bool _showTriggerParameters;
+    private bool _isDirty;
+    private bool _suppressDirty;
     private string? _dragBlockId;
     private Button? _dragHandle;
     private BlockDropTarget? _dragTarget;
@@ -52,37 +60,34 @@ public partial class RuleEditorWindow : Window
     private string? _lastTraceDetail;
     private Point _dragStart;
     private ValidationResult? _lastValidation;
+    private BlockDropTarget _pendingInsertionTarget;
+    private FrameworkElement? _panelFocusSource;
+    private Button? _addBlockButton;
+    private int _panelSelectedIndex = -1;
+    private int _activeTriggerChipIndex;
 
-    public RuleEditorWindow(AppController controller, Rule rule)
+    public RuleEditorWindow(AppController controller, Rule rule,
+        PlusPanelTab? initialPanelTab = null)
     {
         _controller = controller;
         _model = new BlockEditorModel(rule.Clone());
+        _pendingInsertionTarget = BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count);
         InitializeComponent();
+        _suppressDirty = true;
         NameTextBox.Text = _model.Rule.Name;
-        TriggerTypeCombo.Items.Add(new ComboBoxItem
-        {
-            Content = "先選擇觸發器",
-            Tag = RuleTypes.None
-        });
-        foreach (string type in RuleTypes.TriggerTypes)
-        {
-            TriggerTypeCombo.Items.Add(new ComboBoxItem
-            {
-                Content = TriggerNames[type],
-                Tag = type
-            });
-        }
-        _suppressModelChanged = true;
-        int triggerIndex = Array.IndexOf(RuleTypes.TriggerTypes, _model.Rule.Trigger.Type);
-        TriggerTypeCombo.SelectedIndex = triggerIndex < 0 ? 0 : triggerIndex + 1;
-        _suppressModelChanged = false;
+        _suppressDirty = false;
         _model.Changed += Model_Changed;
         PreviewMouseMove += Window_PreviewMouseMove;
         PreviewMouseLeftButtonUp += Window_PreviewMouseLeftButtonUp;
         LostMouseCapture += Window_LostMouseCapture;
         BuildTriggerEditor();
-        BuildPalette();
         RebuildCanvas();
+        if (initialPanelTab is PlusPanelTab tab)
+        {
+            Loaded += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
+                OpenPlusPanel(tab, BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count),
+                    TriggerRow, panelOpenedByControlF: false)));
+        }
     }
 
     public Rule DraftRule => _model.Rule.Clone();
@@ -90,9 +95,11 @@ public partial class RuleEditorWindow : Window
     public bool IsBlankCanvas => !HasSelectedTrigger && _model.Rule.Blocks.Count == 0;
     public bool CanSaveOrRun => CanSaveOrRunRule(_model.Rule);
     public bool IsBlankCanvasHintVisible => BlankCanvasHintText.Visibility == Visibility.Visible;
-    public bool IsBottomAddRowEnabled => AddBlockButton.IsEnabled;
+    public bool IsBottomAddRowEnabled => _addBlockButton?.IsEnabled == true;
     public bool IsSaveEnabled => SaveButton.IsEnabled;
     public bool IsTestEnabled => TestButton.IsEnabled;
+    public bool IsPlusPanelOpen => ModalLayer.Visibility == Visibility.Visible;
+    public PlusPanelTab CurrentPlusPanelTab => SelectedPanelTab;
     public event EventHandler<BlockDragTrace>? DragTrace;
 
     public static bool CanSaveOrRunRule(Rule rule) =>
@@ -100,10 +107,7 @@ public partial class RuleEditorWindow : Window
 
     internal void SelectTriggerForSmoke(string type)
     {
-        ComboBoxItem selected = TriggerTypeCombo.Items.OfType<ComboBoxItem>()
-            .Single(item => item.Tag is string candidate &&
-                            candidate.Equals(type, StringComparison.OrdinalIgnoreCase));
-        TriggerTypeCombo.SelectedItem = selected;
+        ApplyTriggerType(type, preserveParametersForSameType: true);
     }
 
     public bool SmokeInsertAndMove()
@@ -122,6 +126,7 @@ public partial class RuleEditorWindow : Window
         {
             return;
         }
+        MarkDirty();
         RebuildCanvas();
     }
 
@@ -129,30 +134,35 @@ public partial class RuleEditorWindow : Window
     {
         if (_model is not null)
         {
-            _model.Rule.Name = NameTextBox.Text;
+            if (_model.Rule.Name != NameTextBox.Text)
+            {
+                _model.Rule.Name = NameTextBox.Text;
+                if (!_suppressDirty)
+                {
+                    MarkDirty();
+                }
+            }
         }
     }
 
-    private void TriggerTypeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void ApplyTriggerType(string type, bool preserveParametersForSameType = true)
     {
-        if (_suppressModelChanged ||
-            TriggerTypeCombo.SelectedItem is not ComboBoxItem selected ||
-            selected.Tag is not string type)
-        {
-            return;
-        }
         if (type == RuleTypes.None)
         {
             _model.Rule.Trigger.Type = RuleTypes.None;
             _model.Rule.Trigger.Params = new JsonObject();
             _model.Rule.Trigger.CooldownSeconds = 30;
             BuildTriggerEditor();
-            BuildPalette();
+            MarkDirty();
+            RebuildCanvas();
             UpdateEditorState();
             return;
         }
-        if (_model.Rule.Trigger.Type == type && TriggerParamsPanel.Children.Count > 0)
+        if (preserveParametersForSameType &&
+            _model.Rule.Trigger.Type.Equals(type, StringComparison.OrdinalIgnoreCase))
         {
+            _showTriggerParameters = true;
+            RebuildCanvas();
             return;
         }
         _model.Rule.Trigger.Type = type;
@@ -164,14 +174,16 @@ public partial class RuleEditorWindow : Window
             RuleTypes.Hotkey => 1,
             _ => 60
         };
+        _showTriggerParameters = true;
         BuildTriggerEditor();
-        BuildPalette();
+        MarkDirty();
+        RebuildCanvas();
         UpdateEditorState();
     }
 
     private void BuildTriggerEditor()
     {
-        TriggerParamsPanel.Children.Clear();
+        TriggerParamsContentPanel.Children.Clear();
         if (!HasSelectedTrigger)
         {
             return;
@@ -180,27 +192,27 @@ public partial class RuleEditorWindow : Window
         switch (_model.Rule.Trigger.Type)
         {
             case RuleTypes.Usb:
-                TriggerParamsPanel.Children.Add(TriggerField("磁碟標籤（選填）", "volumeLabel", parameters));
-                TriggerParamsPanel.Children.Add(TriggerField("磁碟代號（選填）", "driveLetter", parameters));
+                TriggerParamsContentPanel.Children.Add(TriggerField("磁碟標籤（選填）", "volumeLabel", parameters));
+                TriggerParamsContentPanel.Children.Add(TriggerField("磁碟代號（選填）", "driveLetter", parameters));
                 break;
             case RuleTypes.Wifi:
-                TriggerParamsPanel.Children.Add(TriggerField("SSID 清單（逗號或換行）", "ssids",
+                TriggerParamsContentPanel.Children.Add(TriggerField("SSID 清單（逗號或換行）", "ssids",
                     parameters, multiline: true));
                 break;
             case RuleTypes.Time:
-                TriggerParamsPanel.Children.Add(TriggerField("時間 HH:MM", "time", parameters));
-                TriggerParamsPanel.Children.Add(TriggerField("星期（逗號分隔，0=週日）", "weekdaysText",
+                TriggerParamsContentPanel.Children.Add(TriggerField("時間 HH:MM", "time", parameters));
+                TriggerParamsContentPanel.Children.Add(TriggerField("星期（逗號分隔，0=週日）", "weekdaysText",
                     parameters, getOverride: () => WeekdaysText(parameters),
                     setOverride: value => parameters["weekdays"] = ParseWeekdays(value)));
                 break;
             case RuleTypes.App:
-                TriggerParamsPanel.Children.Add(TriggerField("執行檔名", "exeName", parameters));
+                TriggerParamsContentPanel.Children.Add(TriggerField("執行檔名", "exeName", parameters));
                 break;
             case RuleTypes.Hotkey:
-                TriggerParamsPanel.Children.Add(HotkeyEditor(parameters));
+                TriggerParamsContentPanel.Children.Add(HotkeyEditor(parameters));
                 break;
         }
-        TriggerParamsPanel.Children.Add(TriggerField("冷卻秒數", "cooldown", parameters,
+        TriggerParamsContentPanel.Children.Add(TriggerField("冷卻秒數", "cooldown", parameters,
             getOverride: () => _model.Rule.Trigger.CooldownSeconds.ToString(),
             setOverride: value => _model.Rule.Trigger.CooldownSeconds =
                 int.TryParse(value, out int parsed) ? Math.Max(1, parsed) : 1));
@@ -228,8 +240,9 @@ public partial class RuleEditorWindow : Window
             {
                 parameters[key] = textBox.Text;
             }
+            MarkDirty();
         };
-        StackPanel wrapper = new() { Margin = new Thickness(0, 0, 14, 8) };
+        StackPanel wrapper = new() { Margin = new Thickness(0, 0, 14, 4) };
         wrapper.Children.Add(new TextBlock
         {
             Text = label,
@@ -248,7 +261,11 @@ public partial class RuleEditorWindow : Window
             Width = 260,
             Text = PrivacyMasker.GetString(parameters, "combination")
         };
-        textBox.TextChanged += (_, _) => parameters["combination"] = textBox.Text;
+        textBox.TextChanged += (_, _) =>
+        {
+            parameters["combination"] = textBox.Text;
+            MarkDirty();
+        };
         Button record = new() { Content = "錄製按鍵", Margin = new Thickness(8, 0, 0, 0) };
         record.Click += (_, _) =>
         {
@@ -258,7 +275,7 @@ public partial class RuleEditorWindow : Window
         };
         panel.Children.Add(textBox);
         panel.Children.Add(record);
-        StackPanel wrapper = new() { Margin = new Thickness(0, 0, 0, 8) };
+        StackPanel wrapper = new() { Margin = new Thickness(0, 0, 0, 4) };
         wrapper.Children.Add(new TextBlock
         {
             Text = "快捷鍵",
@@ -269,89 +286,524 @@ public partial class RuleEditorWindow : Window
         return wrapper;
     }
 
-    private void BuildPalette()
+    private PlusPanelTab SelectedPanelTab =>
+        PanelTabs.SelectedItem is TabItem { Tag: string value } &&
+        Enum.TryParse(value, true, out PlusPanelTab parsed)
+            ? parsed
+            : PlusPanelTab.Blocks;
+
+    private void OpenPlusPanel(PlusPanelTab tab, BlockDropTarget target,
+        FrameworkElement focusSource, bool panelOpenedByControlF)
     {
-        PalettePanel.Children.Clear();
-        string query = PaletteSearchTextBox.Text;
-        foreach (string category in BlockCatalog.Categories)
+        if (tab != PlusPanelTab.Templates && !HasSelectedTrigger)
+        {
+            ShowValidationMessage("先選擇觸發器，再加入積木。", isError: true);
+            focusSource.Focus();
+            return;
+        }
+
+        _pendingInsertionTarget = target;
+        _panelFocusSource = focusSource;
+        _panelSelectedIndex = -1;
+        PanelTargetText.Text = tab == PlusPanelTab.Trigger
+            ? "選擇或更換觸發器"
+            : InsertionDescription.For(_model.Rule, target);
+        PanelSearchTextBox.Text = "";
+        PanelSearchTextBox.ToolTip = tab switch
+        {
+            PlusPanelTab.Trigger => "搜尋觸發器（中文或英文）",
+            PlusPanelTab.Templates => "搜尋範本",
+            _ => "搜尋積木（中文或英文）"
+        };
+        TemplatesTab.IsEnabled = IsBlankCanvas;
+        TemplatesTab.ToolTip = IsBlankCanvas
+            ? "套用內建範本"
+            : "範本只能套用在空白捷徑";
+        SelectPanelTab(tab);
+        BuildPanelContent();
+        ModalLayer.Visibility = Visibility.Visible;
+        ContentRoot.IsHitTestVisible = false;
+        KeyboardNavigation.SetTabNavigation(PlusPanel, KeyboardNavigationMode.Cycle);
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        {
+            PanelSearchTextBox.Focus();
+            PanelSearchTextBox.SelectAll();
+            if (_panelItemButtons.Count > 0)
+            {
+                SelectPanelItem(0);
+            }
+        }));
+        _ = panelOpenedByControlF;
+    }
+
+    private void SelectPanelTab(PlusPanelTab tab)
+    {
+        _suppressPanelRefresh = true;
+        PanelTabs.SelectedItem = tab switch
+        {
+            PlusPanelTab.Trigger => TriggerTab,
+            PlusPanelTab.Templates => TemplatesTab,
+            _ => BlocksTab
+        };
+        _suppressPanelRefresh = false;
+    }
+
+    private bool _suppressPanelRefresh;
+
+    private void PanelTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressPanelRefresh || PanelItemsPanel is null || ModalLayer.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+        PanelSearchTextBox.Text = "";
+        BuildPanelContent();
+        PanelSearchTextBox.Focus();
+    }
+
+    private void PanelSearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (ModalLayer is not null && ModalLayer.Visibility == Visibility.Visible)
+        {
+            BuildPanelContent();
+        }
+    }
+
+    private void BuildPanelContent()
+    {
+        PanelItemsPanel.Children.Clear();
+        _panelItemButtons.Clear();
+        _panelSelectedIndex = -1;
+        string query = PanelSearchTextBox.Text.Trim();
+        switch (SelectedPanelTab)
+        {
+            case PlusPanelTab.Trigger:
+                BuildTriggerPanel(query);
+                break;
+            case PlusPanelTab.Templates:
+                BuildTemplatePanel(query);
+                break;
+            default:
+                BuildBlockPanel(query);
+                break;
+        }
+
+        bool empty = _panelItemButtons.Count == 0;
+        PanelEmptyPanel.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        PanelListScroller.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        if (empty)
+        {
+            bool milestone = SelectedPanelTab == PlusPanelTab.Blocks &&
+                             M15DesignSystem.IsUnavailableMilestoneQuery(query);
+            PanelEmptyTitle.Text = milestone
+                ? "資料積木（M3）與腳本積木（M4）尚未推出"
+                : $"找不到「{query}」";
+            PanelEmptySuggestion.Text = milestone
+                ? "目前可插入的只有 M1 動作與控制流積木。"
+                : "可試：通知、資料夾、等待、重複";
+            ClearSearchButton.Visibility = milestone ? Visibility.Collapsed : Visibility.Visible;
+        }
+        if (_panelItemButtons.Count > 0)
+        {
+            SelectPanelItem(0);
+        }
+    }
+
+    private void BuildBlockPanel(string query)
+    {
+        foreach (string category in BlockCatalog.PlusPanelCategories)
         {
             IReadOnlyList<BlockCatalogItem> items = BlockCatalog.Search(query, category);
             if (items.Count == 0)
             {
                 continue;
             }
-            Expander expander = new()
+            AddPanelCategory(category, items.Count);
+            foreach (BlockCatalogItem item in items.Where(item => item.IsAvailable))
             {
-                Header = category,
-                IsExpanded = query.Length > 0 || category is BlockCatalog.ActionCategory or
-                    BlockCatalog.ControlCategory,
-                Margin = new Thickness(0, 0, 0, 5)
-            };
-            StackPanel list = new();
-            foreach (BlockCatalogItem item in items)
-            {
-                Button button = new()
-                {
-                    Content = $"{item.Name}  ·  {item.EnglishName}",
-                    ToolTip = !HasSelectedTrigger ? "先選擇觸發器" :
-                        item.IsAvailable ? item.Description : item.DisabledReason,
-                    Tag = item,
-                    IsEnabled = HasSelectedTrigger && item.IsAvailable,
-                    HorizontalContentAlignment = HorizontalAlignment.Left,
-                    Margin = new Thickness(0, 2, 0, 2)
-                };
-                AutomationProperties.SetName(button, !HasSelectedTrigger
-                    ? $"{item.Name}（先選擇觸發器）"
-                    : item.IsAvailable ? item.Name : $"{item.Name}（已停用：{item.DisabledReason}）");
-                if (!item.IsAvailable)
-                {
-                    button.Foreground = Brushes.Gray;
-                    button.BorderBrush = Brushes.LightGray;
-                }
-                button.Click += PaletteItem_Click;
-                list.Children.Add(button);
+                AddPanelItem(item, item.Name,
+                    M15DesignSystem.NormalizeEnglishSearchKey(item),
+                    CategoryBrush(item.Category), CategoryTintBrush(item.Category),
+                    item.Description);
             }
-            expander.Content = list;
-            PalettePanel.Children.Add(expander);
         }
-
-        BlockCatalogItem? script = BlockCatalog.Find("script");
-        PaletteSummaryText.Text = !HasSelectedTrigger
-            ? "先選擇觸發器，再加入積木。"
-            : script is { IsAvailable: false }
-            ? $"{_model.BlockCount}/100 塊。腳本分類灰色停用：{script.DisabledReason}"
-            : $"{_model.BlockCount}/100 塊。";
     }
 
-    private void PaletteSearchTextBox_TextChanged(object sender, TextChangedEventArgs e) =>
-        BuildPalette();
-
-    private void PaletteItem_Click(object sender, RoutedEventArgs e)
+    private void BuildTriggerPanel(string query)
     {
-        if (sender is Button { Tag: BlockCatalogItem item })
+        AddPanelCategory("觸發器", RuleTypes.TriggerTypes.Length);
+        foreach (string type in RuleTypes.TriggerTypes)
         {
-            if (!HasSelectedTrigger)
+            string name = TriggerNames[type];
+            string english = type switch
             {
-                ShowValidationMessage("先選擇觸發器，再加入積木。", isError: true);
-                return;
-            }
-            if (!item.IsAvailable)
+                RuleTypes.Usb => "usb",
+                RuleTypes.Wifi => "wifi",
+                RuleTypes.Time => "time",
+                RuleTypes.App => "app",
+                RuleTypes.Hotkey => "hotkey",
+                _ => type
+            };
+            if (query.Length > 0 &&
+                !name.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                !english.Contains(query, StringComparison.OrdinalIgnoreCase))
             {
-                ShowValidationMessage(item.DisabledReason ?? "此積木已停用。", isError: true);
-                return;
+                continue;
             }
-            BlockDropTarget target = _model.InsertionTarget ??
-                                     BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count);
-            if (_model.InsertFromPalette(item.Type, target))
-            {
-                _model.SetInsertionTarget(BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count));
-                ShowValidationMessage($"已加入「{item.Name}」。", isError: false);
-            }
-            else
-            {
-                ShowValidationMessage(_model.LastError ?? "無法加入積木。", isError: true);
-            }
+            AddPanelItem(type, name, english,
+                (Brush)FindResource("TriggerCategoryBrush"),
+                (Brush)FindResource("TriggerCategoryTintBrush"),
+                TriggerPanelDescription(type));
         }
+    }
+
+    private void BuildTemplatePanel(string query)
+    {
+        if (!IsBlankCanvas)
+        {
+            return;
+        }
+        AddPanelCategory("空白捷徑範本", TemplateFactory.All.Count);
+        foreach (BuiltInTemplate template in TemplateFactory.All.Where(template =>
+                     query.Length == 0 ||
+                     template.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                     template.Description.Contains(query, StringComparison.OrdinalIgnoreCase)))
+        {
+            Grid content = new();
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
+            content.ColumnDefinitions.Add(new ColumnDefinition());
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            content.Children.Add(new Border
+            {
+                Width = 34,
+                Height = 34,
+                CornerRadius = new CornerRadius(9),
+                Background = (Brush)FindResource("TriggerCategoryTintBrush"),
+                Child = new TextBlock
+                {
+                    Text = template.Icon,
+                    FontSize = 10,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = (Brush)FindResource("TriggerCategoryBrush"),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            });
+            StackPanel copy = new()
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(10, 0, 8, 0)
+            };
+            copy.Children.Add(new TextBlock
+            {
+                Text = template.Title,
+                FontSize = 14,
+                FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            copy.Children.Add(new TextBlock
+            {
+                Text = template.Description,
+                FontSize = 12,
+                Foreground = (Brush)FindResource("TextMutedBrush"),
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            Grid.SetColumn(copy, 1);
+            content.Children.Add(copy);
+            TextBlock apply = new()
+            {
+                Text = "套用",
+                FontSize = 12,
+                Foreground = (Brush)FindResource("PrimaryBrush"),
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(apply, 2);
+            content.Children.Add(apply);
+            Button button = new()
+            {
+                Height = 72,
+                MinWidth = 0,
+                Padding = new Thickness(10, 0, 10, 0),
+                Margin = new Thickness(0, 1, 0, 1),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Content = content,
+                Tag = template,
+                ToolTip = template.Description
+            };
+            AutomationProperties.SetName(button, $"{template.Title}，範本");
+            button.Click += TemplatePanelItem_Click;
+            SetPanelItemIndex(button);
+        }
+    }
+
+    private void AddPanelCategory(string category, int count)
+    {
+        Border header = new()
+        {
+            Height = 28,
+            Background = (Brush)FindResource("SurfaceBrush"),
+            Padding = new Thickness(8, 7, 8, 0)
+        };
+        DockPanel dock = new();
+        TextBlock countText = new()
+        {
+            Text = count.ToString(),
+            FontSize = 12,
+            Foreground = (Brush)FindResource("TextMutedBrush"),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        dock.Children.Add(countText);
+        dock.Children.Add(new TextBlock
+        {
+            Text = category,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        header.Child = dock;
+        PanelItemsPanel.Children.Add(header);
+    }
+
+    private void AddPanelItem(object tag, string name, string english, Brush accent, Brush tint,
+        string description)
+    {
+        Button button = PanelItemButton(name, english, accent, tint, description, tag, 40);
+        button.Click += (_, _) =>
+        {
+            if (button.Tag is string triggerType)
+            {
+                ActivateTriggerItem(triggerType);
+            }
+            else if (button.Tag is BlockCatalogItem item)
+            {
+                ActivateBlockItem(item);
+            }
+        };
+        SetPanelItemIndex(button);
+    }
+
+    private Button PanelItemButton(string name, string english, Brush accent, Brush tint,
+        string description, object tag, double height)
+    {
+        Grid content = new();
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+        content.ColumnDefinitions.Add(new ColumnDefinition());
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Border tile = new()
+        {
+            Width = 26,
+            Height = 26,
+            CornerRadius = new CornerRadius(7),
+            Background = tint,
+            Child = new TextBlock
+            {
+                Text = name[..1],
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = accent,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+        content.Children.Add(tile);
+        TextBlock nameText = new()
+        {
+            Text = name,
+            FontSize = 14,
+            FontWeight = FontWeights.Medium,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        Grid.SetColumn(nameText, 1);
+        content.Children.Add(nameText);
+        TextBlock englishText = new()
+        {
+            Text = english,
+            FontFamily = new MediaFontFamily("Segoe UI"),
+            FontSize = 12,
+            Foreground = (Brush)FindResource("TextMutedBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 0, 0)
+        };
+        Grid.SetColumn(englishText, 2);
+        content.Children.Add(englishText);
+        Button button = new()
+        {
+            Height = height,
+            MinWidth = 0,
+            Padding = new Thickness(10, 0, 10, 0),
+            Margin = new Thickness(0, 1, 0, 1),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Content = content,
+            Tag = tag,
+            ToolTip = description
+        };
+        AutomationProperties.SetName(button,
+            tag is BlockCatalogItem item
+                ? M15DesignSystem.PlusItemAutomationName(item)
+                : $"{name}，範本");
+        PanelItemsPanel.Children.Add(button);
+        return button;
+    }
+
+    private void SetPanelItemIndex(Button button)
+    {
+        int index = _panelItemButtons.Count;
+        _panelItemButtons.Add(button);
+        button.GotKeyboardFocus += (_, _) => SelectPanelItem(index);
+    }
+
+    private void SelectPanelItem(int index)
+    {
+        if (_panelItemButtons.Count == 0)
+        {
+            _panelSelectedIndex = -1;
+            return;
+        }
+        _panelSelectedIndex = Math.Clamp(index, 0, _panelItemButtons.Count - 1);
+        for (int itemIndex = 0; itemIndex < _panelItemButtons.Count; itemIndex++)
+        {
+            Button button = _panelItemButtons[itemIndex];
+            button.Background = itemIndex == _panelSelectedIndex
+                ? (Brush)FindResource("PrimaryTintBrush")
+                : Brushes.Transparent;
+        }
+    }
+
+    private void MovePanelSelection(int delta)
+    {
+        if (_panelItemButtons.Count == 0)
+        {
+            return;
+        }
+        int next = _panelSelectedIndex < 0
+            ? 0
+            : (_panelSelectedIndex + delta + _panelItemButtons.Count) % _panelItemButtons.Count;
+        SelectPanelItem(next);
+        _panelItemButtons[next].Focus();
+        _panelItemButtons[next].BringIntoView();
+    }
+
+    private void ActivatePanelSelection()
+    {
+        if (_panelSelectedIndex < 0 || _panelSelectedIndex >= _panelItemButtons.Count)
+        {
+            return;
+        }
+        Button button = _panelItemButtons[_panelSelectedIndex];
+        switch (button.Tag)
+        {
+            case BlockCatalogItem item:
+                ActivateBlockItem(item);
+                break;
+            case string triggerType:
+                ActivateTriggerItem(triggerType);
+                break;
+            case BuiltInTemplate template:
+                ActivateTemplate(template);
+                break;
+        }
+    }
+
+    private void ActivateBlockItem(BlockCatalogItem item)
+    {
+        if (!HasSelectedTrigger)
+        {
+            ShowValidationMessage("先選擇觸發器，再加入積木。", isError: true);
+            return;
+        }
+        if (!item.IsAvailable)
+        {
+            ShowValidationMessage(item.DisabledReason ?? "此積木已停用。", isError: true);
+            return;
+        }
+        if (!_model.InsertFromPalette(item.Type, _pendingInsertionTarget))
+        {
+            ShowValidationMessage(_model.LastError ?? "無法加入積木。", isError: true);
+            return;
+        }
+        ClosePlusPanel();
+        StatusMessageText.Text = $"已插入：{item.Name}（Ctrl+Z 可復原）";
+        _model.SetInsertionTarget(BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count));
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(FocusSelected));
+    }
+
+    private void ActivateTriggerItem(string type)
+    {
+        ApplyTriggerType(type);
+        ClosePlusPanel(TriggerRow);
+        StatusMessageText.Text =
+            $"觸發器已設定：{TriggerNames[type]}。請確認參數後儲存。";
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => TriggerRow.Focus()));
+    }
+
+    private void TemplatePanelItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: BuiltInTemplate template })
+        {
+            ActivateTemplate(template);
+        }
+    }
+
+    private void ActivateTemplate(BuiltInTemplate template)
+    {
+        if (!IsBlankCanvas)
+        {
+            ShowValidationMessage("範本只能套用在空白捷徑。", isError: true);
+            return;
+        }
+        Rule applied = TemplateFactory.CloneTemplate(template.Key);
+        if (_model.Rule.Name == "未命名捷徑")
+        {
+            _model.Rule.Name = template.Title;
+            NameTextBox.Text = template.Title;
+        }
+        _showTriggerParameters = false;
+        _model.ReplaceContent(applied.Trigger, applied.Blocks);
+        BuildTriggerEditor();
+        ClosePlusPanel(TriggerRow);
+        StatusMessageText.Text = $"已套用範本：{template.Title}";
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => TriggerRow.Focus()));
+    }
+
+    private void ClearSearch_Click(object sender, RoutedEventArgs e)
+    {
+        PanelSearchTextBox.Text = "";
+        PanelSearchTextBox.Focus();
+    }
+
+    private void ClosePanel_Click(object sender, RoutedEventArgs e) => ClosePlusPanel();
+
+    private void Scrim_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        ClosePlusPanel();
+    }
+
+    private void ClosePlusPanel(FrameworkElement? focusOverride = null)
+    {
+        if (ModalLayer.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+        FrameworkElement? focus = focusOverride ?? _panelFocusSource;
+        ModalLayer.Visibility = Visibility.Collapsed;
+        ContentRoot.IsHitTestVisible = true;
+        _pendingInsertionTarget = BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count);
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        {
+            if (focus is { IsVisible: true })
+            {
+                focus.Focus();
+            }
+        }));
     }
 
     private void RebuildCanvas()
@@ -359,10 +811,29 @@ public partial class RuleEditorWindow : Window
         _markers.Clear();
         _blockCards.Clear();
         BlocksPanel.Children.Clear();
+        BuildTriggerRow();
         BuildSequence(BlocksPanel, _model.Rule.Blocks,
             new BlockSequenceAddress(null, BlockSequenceKind.Root), 0);
-        BlockCountText.Text = $"{_model.BlockCount}/{BlockEditorModel.MaximumBlocks} 塊；" +
-                              $"最多 {BlockEditorModel.MaximumNestedDepth} 層巢狀";
+        _addBlockButton = new Button
+        {
+            Content = "＋ 加入積木",
+            Height = 36,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Background = Brushes.Transparent,
+            BorderBrush = (Brush)FindResource("BorderStrongBrush"),
+            BorderThickness = new Thickness(1),
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            Margin = new Thickness(0, 0, 0, 0),
+            ToolTip = HasSelectedTrigger ? "新增到最外層最後" : "先選擇觸發器",
+            IsEnabled = HasSelectedTrigger
+        };
+        AutomationProperties.SetName(_addBlockButton, "加入積木");
+        AutomationProperties.SetAutomationId(_addBlockButton, "Editor.AddBlock");
+        _addBlockButton.Click += AddBlockButton_Click;
+        BlocksPanel.Children.Add(_addBlockButton);
+        BlockCountText.Text =
+            $"{(_isDirty ? "未儲存" : "已儲存")} · {_model.BlockCount} 塊 · " +
+            $"{MaximumDepth(_model.Rule.Blocks)} 層";
         if (_model.InsertionTarget is null)
         {
             _suppressModelChanged = true;
@@ -374,15 +845,20 @@ public partial class RuleEditorWindow : Window
             ShowValidation(_lastValidation);
         }
         UpdateEditorState();
-        BuildPalette();
     }
 
     private void UpdateEditorState()
     {
         bool hasTrigger = HasSelectedTrigger;
         BlankCanvasHintText.Visibility = hasTrigger ? Visibility.Collapsed : Visibility.Visible;
-        ValidationSummaryPanel.Visibility = hasTrigger ? Visibility.Visible : Visibility.Collapsed;
-        AddBlockButton.IsEnabled = hasTrigger;
+        TriggerParamsPanel.Visibility = hasTrigger && _showTriggerParameters
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        if (_addBlockButton is not null)
+        {
+            _addBlockButton.IsEnabled = hasTrigger &&
+                                        _model.BlockCount < BlockEditorModel.MaximumBlocks;
+        }
         SaveButton.IsEnabled = CanSaveOrRun;
         TestButton.IsEnabled = CanSaveOrRun;
     }
@@ -394,10 +870,180 @@ public partial class RuleEditorWindow : Window
             ShowValidationMessage("先選擇觸發器，再加入積木。", isError: true);
             return;
         }
-        _model.SetInsertionTarget(BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count));
-        PaletteSearchTextBox.Focus();
-        PaletteSearchTextBox.SelectAll();
-        ShowValidationMessage("已設定插入到最後；從積木庫按一下即可加入。", isError: false);
+        BlockDropTarget target = BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count);
+        _model.SetInsertionTarget(target);
+        OpenPlusPanel(PlusPanelTab.Blocks, target,
+            _addBlockButton as FrameworkElement ?? CanvasScroller,
+            panelOpenedByControlF: false);
+    }
+
+    private void BuildTriggerRow()
+    {
+        TriggerRowContent.Children.Clear();
+        _triggerChipButtons.Clear();
+        TriggerRow.Height = HasSelectedTrigger ? 40 : 44;
+        Grid grid = new();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Border tile = new()
+        {
+            Width = 26,
+            Height = 26,
+            CornerRadius = new CornerRadius(7),
+            Background = (Brush)FindResource("TriggerCategoryTintBrush"),
+            Child = new TextBlock
+            {
+                Text = HasSelectedTrigger ? TriggerLetter(_model.Rule.Trigger.Type) : "＋",
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = (Brush)FindResource("TriggerCategoryBrush"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+        grid.Children.Add(tile);
+
+        StackPanel content = new()
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 8, 0),
+            ClipToBounds = true
+        };
+        if (HasSelectedTrigger)
+        {
+            content.Children.Add(new TextBlock
+            {
+                Text = TriggerNames[_model.Rule.Trigger.Type],
+                FontSize = 14,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 280
+            });
+            int chipIndex = 0;
+            foreach (string chipText in TriggerChips().Take(2))
+            {
+                int currentChipIndex = chipIndex++;
+                Button chip = new()
+                {
+                    Style = (Style)FindResource("ChipButton"),
+                    Margin = new Thickness(8, 0, 0, 0),
+                    Content = new TextBlock
+                    {
+                        Text = chipText,
+                        FontSize = 12,
+                        Foreground = (Brush)FindResource("TextSecondaryBrush"),
+                        VerticalAlignment = VerticalAlignment.Center
+                    }
+                };
+                AutomationProperties.SetName(chip,
+                    $"觸發器參數：{chipText}，{(_showTriggerParameters ? "展開" : "收合")}");
+                AutomationProperties.SetAutomationId(chip,
+                    $"Editor.Trigger.Parameter.{currentChipIndex}");
+                AutomationProperties.SetHelpText(chip, "按 Enter 或空白鍵開關參數面板");
+                chip.Cursor = WpfCursors.Hand;
+                chip.Click += (_, args) =>
+                {
+                    args.Handled = true;
+                    _showTriggerParameters = !_showTriggerParameters;
+                    _activeTriggerChipIndex = currentChipIndex;
+                    RebuildCanvas();
+                    if (_showTriggerParameters)
+                    {
+                        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                            FindVisualChild<TextBox>(TriggerParamsContentPanel)?.Focus()));
+                    }
+                    else
+                    {
+                        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                            FocusTriggerChip(_activeTriggerChipIndex)));
+                    }
+                };
+                content.Children.Add(chip);
+                _triggerChipButtons.Add(chip);
+            }
+        }
+        else
+        {
+            content.Children.Add(new TextBlock
+            {
+                Text = "選擇觸發器",
+                FontSize = 14,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            content.Children.Add(new TextBlock
+            {
+                Text = "先選觸發器，再依序加入要做的事。",
+                FontSize = 13,
+                Foreground = (Brush)FindResource("TextMutedBrush"),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 0, 0)
+            });
+        }
+        Grid.SetColumn(content, 1);
+        grid.Children.Add(content);
+
+        Button plus = new()
+        {
+            Content = "＋",
+            Style = (Style)FindResource("MiniIconButton"),
+            ToolTip = HasSelectedTrigger ? "插入到最前面" : "先選擇觸發器",
+            Opacity = HasSelectedTrigger ? 1 : 0.45
+        };
+        AutomationProperties.SetName(plus, "在觸發器後插入積木");
+        AutomationProperties.SetAutomationId(plus, "Editor.Trigger.Add");
+        plus.Click += (_, args) =>
+        {
+            args.Handled = true;
+            if (!HasSelectedTrigger)
+            {
+                ShowValidationMessage("先選擇觸發器。", isError: true);
+                return;
+            }
+            BlockDropTarget target =
+                new(new BlockSequenceAddress(null, BlockSequenceKind.Root), 0);
+            _model.SetInsertionTarget(target);
+            OpenPlusPanel(PlusPanelTab.Blocks, target, plus, panelOpenedByControlF: false);
+        };
+        Grid.SetColumn(plus, 2);
+        grid.Children.Add(plus);
+        TriggerRowContent.Children.Add(grid);
+        AutomationProperties.SetName(TriggerRow, HasSelectedTrigger
+            ? $"觸發器：{TriggerNames[_model.Rule.Trigger.Type]}"
+            : "選擇觸發器");
+    }
+
+    private void TriggerRow_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is Button)
+        {
+            return;
+        }
+        OpenPlusPanel(PlusPanelTab.Trigger,
+            BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count), TriggerRow,
+            panelOpenedByControlF: false);
+        e.Handled = true;
+    }
+
+    private void MarkDirty()
+    {
+        if (_suppressDirty)
+        {
+            return;
+        }
+        _isDirty = true;
+        if (BlockCountText is not null)
+        {
+            BlockCountText.Text = $"未儲存 · {_model.BlockCount} 塊 · " +
+                                  $"{MaximumDepth(_model.Rule.Blocks)} 層";
+        }
+        if (StatusMessageText is not null)
+        {
+            StatusMessageText.Text = "尚未儲存";
+        }
     }
 
     private void BuildSequence(StackPanel panel, IReadOnlyList<StepDefinition> blocks,
@@ -415,18 +1061,16 @@ public partial class RuleEditorWindow : Window
     {
         Border marker = new()
         {
-            Height = 15,
+            Height = 0,
             Background = Brushes.Transparent,
-            Cursor = WpfCursors.Hand,
-            ToolTip = "點一下設定插入位置；拖曳時顯示 3px 插入線",
             Tag = target,
-            Margin = new Thickness(0, 1, 0, 1)
+            Margin = new Thickness(0)
         };
         Grid content = new();
         content.Children.Add(new WpfRectangle
         {
-            Height = 1,
-            Fill = new SolidColorBrush(MediaColor.FromRgb(210, 218, 230)),
+            Height = 0,
+            Fill = Brushes.Transparent,
             VerticalAlignment = VerticalAlignment.Center
         });
         Border line = new()
@@ -437,32 +1081,7 @@ public partial class RuleEditorWindow : Window
             Visibility = _model.InsertionTarget == target ? Visibility.Visible : Visibility.Collapsed
         };
         content.Children.Add(line);
-        Button add = new()
-        {
-            Content = "＋",
-            Padding = new Thickness(3, 0, 3, 0),
-            Height = 14,
-            MinWidth = 20,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Background = Brushes.White,
-            BorderThickness = new Thickness(0),
-            ToolTip = "在此插入"
-        };
-        add.Click += (_, _) =>
-        {
-            _model.SetInsertionTarget(target);
-            ShowValidationMessage("已設定插入位置；從左側積木庫按一下即可插入。", isError: false);
-        };
-        content.Children.Add(add);
         marker.Child = content;
-        marker.MouseLeftButtonUp += (_, args) =>
-        {
-            if (!args.Handled)
-            {
-                _model.SetInsertionTarget(target);
-                args.Handled = true;
-            }
-        };
         _markers.Add(new MarkerInfo(target, line));
         return marker;
     }
@@ -471,23 +1090,29 @@ public partial class RuleEditorWindow : Window
     {
         bool selected = block.Id == _model.SelectedBlockId;
         bool hasError = _lastValidation?.Issues.Any(issue => issue.BlockId == block.Id) == true;
+        bool expanded = _model.IsExpanded(block.Id);
+        bool container = RuleTypes.ContainerTypes.Contains(block.Type);
         Border card = new()
         {
-            Background = selected ? new SolidColorBrush(MediaColor.FromRgb(240, 246, 255)) : Brushes.White,
+            Background = (Brush)FindResource("SurfaceBrush"),
             BorderBrush = hasError
-                ? Brushes.Red
-                : selected ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("LineBrush"),
+                ? (Brush)FindResource("DangerBrush")
+                : selected ? (Brush)FindResource("PrimaryBrush") : (Brush)FindResource("BorderBrush"),
             BorderThickness = new Thickness(hasError || selected ? 2 : 1),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(0),
-            Margin = new Thickness(depth * 16, 0, 0, 4),
+            Height = expanded ? double.NaN : M15DesignSystem.BlockRowHeight,
+            Margin = new Thickness(depth * M15DesignSystem.IndentStep, 0, 0,
+                M15DesignSystem.BlockGap),
             Focusable = true,
             Tag = new BlockVisualTag(block, address, index)
         };
-        AutomationProperties.SetName(card, BuildAutomationName(block, index, depth));
+        AutomationProperties.SetName(card,
+            M15DesignSystem.BlockAutomationName(block, index, depth, expanded));
+        AutomationProperties.SetAutomationId(card, $"Block.{block.Id}");
         card.GotKeyboardFocus += (_, _) => _model.Select(block.Id);
 
-        Grid outer = new();
+        Grid outer = new() { ClipToBounds = true };
         outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
         outer.ColumnDefinitions.Add(new ColumnDefinition());
         outer.Children.Add(new Border
@@ -497,58 +1122,154 @@ public partial class RuleEditorWindow : Window
         });
         Grid.SetColumn(outer.Children[0], 0);
 
-        StackPanel body = new() { Margin = new Thickness(10, 8, 10, 8) };
+        StackPanel body = new();
         Grid.SetColumn(body, 1);
-        DockPanel header = new();
+        Grid header = new()
+        {
+            Height = 40,
+            Background = Brushes.Transparent,
+            ToolTip = "在原位展開參數；不會另開視窗"
+        };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+        header.ColumnDefinitions.Add(new ColumnDefinition());
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
         Button handle = new()
         {
-            Content = "≡",
-            Padding = new Thickness(8, 0, 8, 0),
-            ToolTip = "拖曳（4px 門檻）；Esc 取消"
+            Content = "⋮⋮",
+            Style = (Style)FindResource("IconButton"),
+            Width = 18,
+            Height = 28,
+            MinWidth = 18,
+            FontSize = 9,
+            Padding = new Thickness(0),
+            Opacity = 0,
+            ToolTip = "拖曳積木"
         };
         AutomationProperties.SetName(handle, $"拖曳 {BlockCatalog.Find(block.Type)?.Name}");
         handle.PreviewMouseLeftButtonDown += (_, args) => BeginDrag(handle, block.Id, args);
         header.Children.Add(handle);
 
+        Border icon = new()
+        {
+            Width = 26,
+            Height = 26,
+            CornerRadius = new CornerRadius(7),
+            Background = CategoryTintBrush(block.Type),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = BlockLetter(block),
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = CategoryBrush(block.Type),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+        Grid.SetColumn(icon, 1);
+        header.Children.Add(icon);
+
+        StackPanel titleArea = new()
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 4, 0),
+            ClipToBounds = true
+        };
         TextBlock typeName = new()
         {
             Text = BlockCatalog.Find(block.Type)?.Name ?? block.Type,
+            FontSize = 14,
             FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = 210
         };
-        header.Children.Add(typeName);
-
-        StackPanel controls = new()
+        titleArea.Children.Add(typeName);
+        if (!expanded)
         {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-        if (RuleTypes.ContainerTypes.Contains(block.Type))
-        {
-            Button collapse = new()
+            IReadOnlyList<string> chips = ParameterChips(block);
+            foreach (string text in chips.Take(2))
             {
-                Content = _model.IsExpanded(block.Id) ? "▾" : "▸",
-                Padding = new Thickness(7, 1, 7, 1),
-                ToolTip = "Enter 展開／收合"
-            };
-            collapse.Click += (_, _) => _model.ToggleExpanded(block.Id);
-            controls.Children.Add(collapse);
+                Border chip = ParameterChip(text);
+                chip.MouseLeftButtonUp += (_, args) =>
+                {
+                    args.Handled = true;
+                    _model.SetExpanded(block.Id, true);
+                    Dispatcher.BeginInvoke(DispatcherPriority.Input,
+                        new Action(FocusSelected));
+                };
+                titleArea.Children.Add(chip);
+            }
+            if (chips.Count > 2)
+            {
+                titleArea.Children.Add(ParameterChip($"+{chips.Count - 2}"));
+            }
+            if (container)
+            {
+                titleArea.Children.Add(ParameterChip(
+                    $"{M15DesignSystem.ChildCount(block)} 個積木"));
+            }
         }
-        Button up = new()
+        Grid.SetColumn(titleArea, 2);
+        header.Children.Add(titleArea);
+
+        if (hasError)
         {
-            Content = "↑",
-            Padding = new Thickness(7, 1, 7, 1),
-            IsEnabled = index > 0
+            TextBlock warning = new()
+            {
+                Text = "!",
+                Width = 18,
+                FontWeight = FontWeights.Bold,
+                Foreground = (Brush)FindResource("DangerBrush"),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            AutomationProperties.SetName(warning, "積木錯誤");
+            Grid.SetColumn(warning, 3);
+            header.Children.Add(warning);
+        }
+
+        Button plus = new()
+        {
+            Content = "＋",
+            Style = (Style)FindResource("MiniIconButton"),
+            Opacity = 0,
+            ToolTip = "在此積木後插入"
         };
+        AutomationProperties.SetName(plus, $"{typeName.Text}後插入積木");
+        AutomationProperties.SetAutomationId(plus, $"Block.{block.Id}.Add");
+        plus.Click += (_, args) =>
+        {
+            args.Handled = true;
+            BlockDropTarget target = InsertionDescription.After(_model.Rule, block);
+            _model.SetInsertionTarget(target);
+            OpenPlusPanel(PlusPanelTab.Blocks, target, plus, panelOpenedByControlF: false);
+        };
+        Grid.SetColumn(plus, 4);
+        header.Children.Add(plus);
+
+        Button more = new()
+        {
+            Content = "⋯",
+            Style = (Style)FindResource("MiniIconButton"),
+            Opacity = 0,
+            ToolTip = "更多積木操作"
+        };
+        AutomationProperties.SetName(more, $"{typeName.Text}更多操作");
+        ContextMenu menu = new();
+        MenuItem up = new() { Header = "上移", IsEnabled = index > 0 };
         up.Click += (_, _) =>
         {
             _model.Select(block.Id);
             _model.MoveSelection(-1);
         };
-        Button down = new()
+        MenuItem down = new()
         {
-            Content = "↓",
-            Padding = new Thickness(7, 1, 7, 1),
+            Header = "下移",
             IsEnabled = index < SequenceCount(address) - 1
         };
         down.Click += (_, _) =>
@@ -556,52 +1277,98 @@ public partial class RuleEditorWindow : Window
             _model.Select(block.Id);
             _model.MoveSelection(1);
         };
-        Button delete = new()
+        MenuItem duplicate = new() { Header = "複製" };
+        duplicate.Click += (_, _) =>
         {
-            Content = "✕",
-            Padding = new Thickness(7, 1, 7, 1),
-            ToolTip = "Delete"
+            _model.Select(block.Id);
+            _model.DuplicateSelected();
         };
+        MenuItem delete = new() { Header = "刪除" };
         delete.Click += (_, _) =>
         {
             _model.Select(block.Id);
             _model.DeleteSelected();
         };
-        controls.Children.Add(up);
-        controls.Children.Add(down);
-        controls.Children.Add(delete);
-        DockPanel.SetDock(controls, Dock.Right);
-        header.Children.Add(controls);
+        menu.Items.Add(up);
+        menu.Items.Add(down);
+        menu.Items.Add(duplicate);
+        menu.Items.Add(delete);
+        more.ContextMenu = menu;
+        more.Click += (_, _) =>
+        {
+            menu.PlacementTarget = more;
+            menu.IsOpen = true;
+        };
+        Grid.SetColumn(more, 5);
+        header.Children.Add(more);
+
+        header.MouseLeftButtonUp += (_, args) =>
+        {
+            if (args.OriginalSource is Button)
+            {
+                return;
+            }
+            _model.Select(block.Id);
+            _model.ToggleExpanded(block.Id);
+            args.Handled = true;
+        };
         body.Children.Add(header);
 
-        Button summary = new()
+        if (expanded)
         {
-            Content = BuildSummary(block),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 7, 0, 0),
-            Padding = new Thickness(8, 4, 8, 4),
-            ToolTip = "在原位展開參數；不會另開視窗"
-        };
-        AutomationProperties.SetName(summary, $"參數摘要：{BuildSummary(block)}");
-        summary.Click += (_, _) => _model.ToggleExpanded(block.Id);
-        body.Children.Add(summary);
-
-        if (_model.IsExpanded(block.Id))
-        {
-            StackPanel parameters = new() { Margin = new Thickness(0, 8, 0, 0) };
-            BuildParameters(parameters, block, summary);
-            body.Children.Add(parameters);
-            BuildChildren(body, block, depth);
-        }
-        else if (RuleTypes.ContainerTypes.Contains(block.Type))
-        {
-            body.Children.Add(new TextBlock
+            Border parametersBorder = new()
             {
-                Text = $"{BuildSummary(block)}・{ChildCount(block)} 個子積木",
-                Foreground = (Brush)FindResource("MutedBrush"),
-                Margin = new Thickness(0, 6, 0, 0)
-            });
+                BorderBrush = (Brush)FindResource("BorderSoftBrush"),
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                Padding = new Thickness(12),
+                Background = (Brush)FindResource("SurfaceAltBrush")
+            };
+            StackPanel parameters = new();
+            BuildParameters(parameters, block, typeName);
+            if (container)
+            {
+                BuildChildren(parameters, block, depth);
+            }
+            parametersBorder.Child = parameters;
+            body.Children.Add(parametersBorder);
+        }
+
+        void ShowActions()
+        {
+            handle.Opacity = 1;
+            plus.Opacity = 1;
+            more.Opacity = 1;
+        }
+
+        void HideActions()
+        {
+            handle.Opacity = 0;
+            plus.Opacity = 0;
+            more.Opacity = 0;
+        }
+
+        card.MouseEnter += (_, _) => ShowActions();
+        card.MouseLeave += (_, _) =>
+        {
+            if (!card.IsKeyboardFocusWithin)
+            {
+                HideActions();
+            }
+        };
+        card.GotKeyboardFocus += (_, _) => ShowActions();
+        card.LostKeyboardFocus += (_, _) =>
+        {
+            if (!card.IsMouseOver)
+            {
+                HideActions();
+            }
+        };
+        HideActions();
+
+        if (container && !expanded)
+        {
+            header.ToolTip =
+                $"{BuildSummary(block)}・{M15DesignSystem.ChildCount(block)} 個積木";
         }
 
         outer.Children.Add(body);
@@ -610,17 +1377,38 @@ public partial class RuleEditorWindow : Window
         return card;
     }
 
+    private Border ParameterChip(string text) => new()
+    {
+        Height = 20,
+        Padding = new Thickness(6, 0, 6, 0),
+        Margin = new Thickness(4, 0, 0, 0),
+        CornerRadius = new CornerRadius(6),
+        Background = (Brush)FindResource("SurfaceSunkenBrush"),
+        BorderBrush = (Brush)FindResource("BorderSoftBrush"),
+        BorderThickness = new Thickness(1),
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = new TextBlock
+        {
+            Text = text,
+            FontSize = 12,
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = 180
+        }
+    };
+
     private void BuildChildren(StackPanel body, StepDefinition block, int depth)
     {
         switch (block.Type)
         {
             case RuleTypes.Repeat:
             case RuleTypes.ForEach:
-                body.Children.Add(BuildChildArea("子序列（拖入這裡）", block, BlockSequenceKind.Body,
+                body.Children.Add(BuildChildArea("子序列", block, BlockSequenceKind.Body,
                     -1, depth + 1));
                 break;
             case RuleTypes.If:
-                body.Children.Add(BuildChildArea("若：成立時", block, BlockSequenceKind.Then,
+                body.Children.Add(BuildChildArea("若", block, BlockSequenceKind.Then,
                     -1, depth + 1));
                 for (int index = 0; index < block.ElseIf.Count; index++)
                 {
@@ -633,7 +1421,7 @@ public partial class RuleEditorWindow : Window
             case RuleTypes.Menu:
                 for (int index = 0; index < block.Branches.Count; index++)
                 {
-                    body.Children.Add(BuildChildArea($"選項：{block.Branches[index].Text}", block,
+                    body.Children.Add(BuildChildArea($"選項 {index + 1}", block,
                         BlockSequenceKind.MenuBranch, index, depth + 1));
                 }
                 break;
@@ -643,51 +1431,82 @@ public partial class RuleEditorWindow : Window
     private Border BuildChildArea(string label, StepDefinition block, BlockSequenceKind kind,
         int branchIndex, int depth)
     {
-        Border area = new()
-        {
-            BorderBrush = (Brush)FindResource("LineBrush"),
-            BorderThickness = new Thickness(2, 0, 0, 0),
-            Padding = new Thickness(8, 6, 0, 4),
-            Margin = new Thickness(8, 9, 0, 0),
-            Background = Brushes.Transparent,
-            MinHeight = 42,
-            Tag = new BlockSequenceAddress(block.Id, kind, branchIndex)
-        };
-        StackPanel sequencePanel = new();
-        sequencePanel.Children.Add(new TextBlock
-        {
-            Text = label,
-            FontSize = 12,
-            Foreground = (Brush)FindResource("MutedBrush"),
-            Margin = new Thickness(0, 0, 0, 3)
-        });
         BlockSequenceAddress address = new(block.Id, kind, branchIndex);
         IReadOnlyList<StepDefinition>? sequence = SequenceFor(block, kind, branchIndex);
+        Grid outer = new() { Tag = address, MinHeight = 34 };
+        outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2) });
+        outer.ColumnDefinitions.Add(new ColumnDefinition());
+        outer.Children.Add(new Border
+        {
+            Width = 2,
+            Background = CategoryBrush(block.Type),
+            Opacity = 0.4,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 6, 0, 6)
+        });
+        StackPanel content = new() { Margin = new Thickness(14, 6, 0, 0) };
+        content.Children.Add(new Border
+        {
+            Height = 24,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            CornerRadius = new CornerRadius(999),
+            Background = (Brush)FindResource("SurfaceBrush"),
+            Padding = new Thickness(9, 0, 9, 0),
+            Child = new TextBlock
+            {
+                Text = label,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = CategoryBrush(block.Type),
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        });
+        StackPanel childPanel = new() { Margin = new Thickness(0, 4, 0, 0) };
         if (sequence is not null)
         {
-            BuildSequence(sequencePanel, sequence, address, depth);
+            BuildSequence(childPanel, sequence, address, depth);
         }
-        area.Child = sequencePanel;
-        area.MouseLeftButtonDown += (_, args) =>
+        Button add = new()
         {
-            if (args.OriginalSource is Border)
-            {
-                if (sequence is not null)
-                {
-                    _model.SetInsertionTarget(new BlockDropTarget(address, sequence.Count));
-                }
-                area.BorderBrush = (Brush)FindResource("AccentBrush");
-            }
+            Content = "＋ 加入積木",
+            Height = 32,
+            MinWidth = 0,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Background = Brushes.Transparent,
+            BorderBrush = (Brush)FindResource("BorderStrongBrush"),
+            BorderThickness = new Thickness(1),
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            ToolTip = "插入到此分支最後"
         };
-        return area;
+        AutomationProperties.SetName(add, $"{label}分支加入積木");
+        add.Click += (_, _) =>
+        {
+            BlockDropTarget target = new(address, sequence?.Count ?? 0);
+            _model.SetInsertionTarget(target);
+            OpenPlusPanel(PlusPanelTab.Blocks, target, add,
+                panelOpenedByControlF: false);
+        };
+        childPanel.Children.Add(add);
+        content.Children.Add(childPanel);
+        Grid.SetColumn(content, 1);
+        outer.Children.Add(content);
+        return new Border
+        {
+            Child = outer,
+            Tag = address,
+            Background = Brushes.Transparent,
+            Padding = new Thickness(0),
+            Margin = new Thickness(0, 4, 0, 0)
+        };
     }
 
-    private void BuildParameters(StackPanel panel, StepDefinition block, Button summary)
+    private void BuildParameters(StackPanel panel, StepDefinition block, TextBlock summary)
     {
         void Changed()
         {
-            summary.Content = BuildSummary(block);
+            summary.Text = BuildSummary(block);
             AutomationProperties.SetName(summary, $"參數摘要：{BuildSummary(block)}");
+            MarkDirty();
             _lastValidation = null;
             ClearValidationVisuals();
         }
@@ -1363,6 +2182,33 @@ public partial class RuleEditorWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs args)
     {
+        bool control = args.KeyboardDevice.Modifiers.HasFlag(ModifierKeys.Control);
+        bool alt = args.KeyboardDevice.Modifiers.HasFlag(ModifierKeys.Alt);
+        if (ModalLayer.Visibility == Visibility.Visible)
+        {
+            if (args.Key == Key.Escape)
+            {
+                ClosePlusPanel();
+                args.Handled = true;
+            }
+            else if (args.Key == Key.F && control)
+            {
+                PanelSearchTextBox.Focus();
+                PanelSearchTextBox.SelectAll();
+                args.Handled = true;
+            }
+            else if (args.Key is Key.Down or Key.Up)
+            {
+                MovePanelSelection(args.Key == Key.Down ? 1 : -1);
+                args.Handled = true;
+            }
+            else if (args.Key == Key.Enter)
+            {
+                ActivatePanelSelection();
+                args.Handled = true;
+            }
+            return;
+        }
         if (_recordingHotkey)
         {
             RecordHotkey(args);
@@ -1374,10 +2220,16 @@ public partial class RuleEditorWindow : Window
             args.Handled = true;
             return;
         }
-        if (args.Key == Key.F && args.KeyboardDevice.Modifiers.HasFlag(ModifierKeys.Control))
+        if (args.Key == Key.F && control)
         {
-            PaletteSearchTextBox.Focus();
-            PaletteSearchTextBox.SelectAll();
+            BlockDropTarget target = _model.SelectedBlock is StepDefinition selected
+                ? InsertionDescription.After(_model.Rule, selected)
+                : BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count);
+            FrameworkElement source = _model.SelectedBlockId is not null &&
+                                      _blockCards.TryGetValue(_model.SelectedBlockId, out Border? card)
+                ? card
+                : TriggerRow;
+            OpenPlusPanel(PlusPanelTab.Blocks, target, source, panelOpenedByControlF: true);
             args.Handled = true;
             return;
         }
@@ -1386,6 +2238,22 @@ public partial class RuleEditorWindow : Window
             if (_dragCandidate || _dragActive)
             {
                 CancelPointerDrag();
+                args.Handled = true;
+                return;
+            }
+            if (_showTriggerParameters && TriggerParamsPanel.IsKeyboardFocusWithin)
+            {
+                _showTriggerParameters = false;
+                RebuildCanvas();
+                Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                    FocusTriggerChip(_activeTriggerChipIndex)));
+                args.Handled = true;
+                return;
+            }
+            if (Keyboard.FocusedElement is TextBox)
+            {
+                Keyboard.ClearFocus();
+                FocusSelected();
                 args.Handled = true;
                 return;
             }
@@ -1398,7 +2266,7 @@ public partial class RuleEditorWindow : Window
             args.Handled = true;
             return;
         }
-        if (Keyboard.FocusedElement is TextBox or ComboBox)
+        if (Keyboard.FocusedElement is TextBox or ComboBox or Button)
         {
             return;
         }
@@ -1409,8 +2277,6 @@ public partial class RuleEditorWindow : Window
             args.Handled = true;
             return;
         }
-        bool control = args.KeyboardDevice.Modifiers.HasFlag(ModifierKeys.Control);
-        bool alt = args.KeyboardDevice.Modifiers.HasFlag(ModifierKeys.Alt);
         bool handled = args.Key switch
         {
             Key.Up when control => _model.IndentSelection(),
@@ -1448,7 +2314,7 @@ public partial class RuleEditorWindow : Window
 
     private void ShiftFocus(bool backward)
     {
-        List<IInputElement> zones = [PaletteSearchTextBox, CanvasScroller, SaveButton];
+        List<IInputElement> zones = [BackButton, CanvasScroller, WorkStatusBar, SaveButton];
         int current = zones.FindIndex(zone => zone.IsKeyboardFocusWithin);
         int next = current < 0 ? 0 : (current + (backward ? -1 : 1) + zones.Count) % zones.Count;
         zones[next].Focus();
@@ -1466,6 +2332,34 @@ public partial class RuleEditorWindow : Window
             card.Focus();
             card.BringIntoView();
         }
+    }
+
+    private void FocusTriggerChip(int index)
+    {
+        if (_triggerChipButtons.Count == 0)
+        {
+            TriggerRow.Focus();
+            return;
+        }
+        _triggerChipButtons[Math.Clamp(index, 0, _triggerChipButtons.Count - 1)].Focus();
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T found)
+            {
+                return found;
+            }
+            T? nested = FindVisualChild<T>(child);
+            if (nested is not null)
+            {
+                return nested;
+            }
+        }
+        return null;
     }
 
     private void RecordHotkey(KeyEventArgs args)
@@ -1507,41 +2401,39 @@ public partial class RuleEditorWindow : Window
 
     private void ShowValidation(ValidationResult result)
     {
-        ValidationSummaryPanel.Children.Clear();
+        ValidationSummaryBorder.Visibility = Visibility.Visible;
+        ValidationIssueButtonsPanel.Children.Clear();
         List<ValidationIssue> issues = result.Issues;
         if (issues.Count == 0)
         {
             ValidationSummaryText.Text = "檢查通過：結構、參數與位置均有效。";
             ValidationSummaryText.Foreground = new SolidColorBrush(MediaColor.FromRgb(28, 135, 76));
-            ValidationSummaryPanel.Children.Add(ValidationSummaryText);
         }
         else
         {
             ValidationSummaryText.Text = $"發現 {issues.Count} 個錯誤；按下方錯誤可跳轉至積木。";
             ValidationSummaryText.Foreground = Brushes.DarkRed;
-            ValidationSummaryPanel.Children.Add(ValidationSummaryText);
             foreach (ValidationIssue issue in issues.Take(6))
             {
                 Button jump = new()
                 {
                     Content = issue.Message,
-                    Tag = issue.BlockId,
-                    HorizontalContentAlignment = HorizontalAlignment.Left,
-                    Foreground = Brushes.DarkRed,
-                    Background = Brushes.Transparent,
-                    BorderThickness = new Thickness(0),
-                    Padding = new Thickness(0, 1, 0, 1),
-                    Margin = new Thickness(0)
+                    Style = (Style)FindResource("TextLinkButton"),
+                    Height = 28,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Tag = issue.BlockId
                 };
                 jump.Click += (_, _) =>
                 {
                     if (issue.BlockId is not null)
                     {
                         _model.Select(issue.BlockId);
-                        FocusSelected();
+                        _model.SetExpanded(issue.BlockId, true);
+                        Dispatcher.BeginInvoke(DispatcherPriority.Input,
+                            new Action(FocusSelected));
                     }
                 };
-                ValidationSummaryPanel.Children.Add(jump);
+                ValidationIssueButtonsPanel.Children.Add(jump);
             }
         }
         MoveToLastButton.Visibility = result.Issues.Any(issue =>
@@ -1560,14 +2452,15 @@ public partial class RuleEditorWindow : Window
 
     private void ShowValidationMessage(string message, bool isError)
     {
+        ValidationSummaryBorder.Visibility = Visibility.Visible;
+        ValidationIssueButtonsPanel.Children.Clear();
         ValidationSummaryText.Text = message;
         ValidationSummaryText.Foreground = isError ? Brushes.DarkRed : (Brush)FindResource("MutedBrush");
-        ValidationSummaryPanel.Children.Clear();
-        ValidationSummaryPanel.Children.Add(ValidationSummaryText);
     }
 
     private void ClearValidationVisuals()
     {
+        ValidationIssueButtonsPanel.Children.Clear();
         ValidationSummaryText.Text = "已修改；按「檢查」重新驗證。";
         ValidationSummaryText.Foreground = (Brush)FindResource("MutedBrush");
     }
@@ -1719,11 +2612,123 @@ public partial class RuleEditorWindow : Window
             _ => null
         };
 
+    private IReadOnlyList<string> TriggerChips()
+    {
+        JsonObject parameters = _model.Rule.Trigger.Params;
+        string[] values = _model.Rule.Trigger.Type switch
+        {
+            RuleTypes.Usb =>
+            [
+                PrivacyMasker.GetString(parameters, "volumeLabel"),
+                PrivacyMasker.GetString(parameters, "driveLetter")
+            ],
+            RuleTypes.Wifi => [PrivacyMasker.GetString(parameters, "ssids")],
+            RuleTypes.Time =>
+            [
+                PrivacyMasker.GetString(parameters, "time"),
+                WeekdaysText(parameters)
+            ],
+            RuleTypes.App => [PrivacyMasker.GetString(parameters, "exeName")],
+            RuleTypes.Hotkey => [PrivacyMasker.GetString(parameters, "combination")],
+            _ => []
+        };
+        List<string> chips = values.Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value.Replace("\r", "", StringComparison.Ordinal)
+                .Replace("\n", "、", StringComparison.Ordinal))
+            .ToList();
+        if (chips.Count == 0)
+        {
+            chips.Add(_model.Rule.Trigger.Type switch
+            {
+                RuleTypes.Usb => "任何磁碟",
+                RuleTypes.Wifi => "指定 Wi-Fi",
+                RuleTypes.Time => "指定時間",
+                RuleTypes.App => "指定程式",
+                RuleTypes.Hotkey => "指定快捷鍵",
+                _ => "參數"
+            });
+        }
+        return chips;
+    }
+
+    private static string TriggerLetter(string type) => type switch
+    {
+        RuleTypes.Usb => "U",
+        RuleTypes.Wifi => "W",
+        RuleTypes.Time => "T",
+        RuleTypes.App => "A",
+        RuleTypes.Hotkey => "K",
+        _ => "?"
+    };
+
+    private static string TriggerPanelDescription(string type) => type switch
+    {
+        RuleTypes.Usb => "可掛載磁碟插入時觸發",
+        RuleTypes.Wifi => "連上指定 Wi-Fi 時觸發",
+        RuleTypes.Time => "到指定時間與星期時觸發",
+        RuleTypes.App => "程式進入前景或出現視窗時觸發",
+        RuleTypes.Hotkey => "按下全域快捷鍵時觸發",
+        _ => "選擇觸發器"
+    };
+
+    private static string BlockLetter(StepDefinition block)
+    {
+        string name = BlockCatalog.Find(block.Type)?.Name ?? block.Type;
+        return name.Length == 0 ? "?" : name[..Math.Min(1, name.Length)];
+    }
+
+    private static IReadOnlyList<string> ParameterChips(StepDefinition block)
+    {
+        JsonObject p = block.Params;
+        string? chip = block.Type switch
+        {
+            RuleTypes.OpenFolder or RuleTypes.OpenFile or RuleTypes.RunProgram =>
+                PrivacyMasker.MaskPath(Get(p, "path")),
+            RuleTypes.Notify => Truncate(Get(p, "title"), 28),
+            RuleTypes.Mute => Get(p, "mode") switch
+            {
+                "unmute" => "取消靜音",
+                "untilManual" => "直到手動取消",
+                _ => $"{Get(p, "muteFor")} 分鐘"
+            },
+            RuleTypes.Power => $"{Get(p, "mode")} · {Get(p, "delaySeconds")} 秒",
+            RuleTypes.FileOp =>
+                $"{Get(p, "mode")} · {PrivacyMasker.MaskPath(Get(p, "destination"))}",
+            RuleTypes.WriteFile =>
+                $"{Get(p, "mode")} · {PrivacyMasker.MaskPath(Get(p, "path"))}",
+            RuleTypes.Clipboard => Get(p, "mode") == "read" ? "讀取" : "寫入",
+            RuleTypes.PlaySound => Get(p, "sound"),
+            RuleTypes.Dialog => Truncate(Get(p, "title"), 28),
+            RuleTypes.Wait => $"{Get(p, "seconds")} 秒",
+            RuleTypes.Repeat => $"{Get(p, "count")} 次",
+            RuleTypes.ForEach => "逐項執行",
+            RuleTypes.If => Get(p, "match") == "any" ? "任一條件" : "全部條件",
+            RuleTypes.Menu => $"{GetStringArray(p["options"]).Length} 個選項",
+            RuleTypes.Stop => "停止整條捷徑",
+            RuleTypes.Skip => "略過本輪剩餘",
+            _ => null
+        };
+        return string.IsNullOrWhiteSpace(chip) ? [] : [chip];
+    }
+
+    private static int MaximumDepth(IEnumerable<StepDefinition> blocks)
+    {
+        List<StepDefinition> root = blocks.ToList();
+        return root.Count == 0
+            ? 1
+            : root.Select(block => BlockEditorModel.DepthOfBlock(root, block) + 1).DefaultIfEmpty(1).Max();
+    }
+
     private static Brush CategoryBrush(string type) => new SolidColorBrush(type switch
     {
         _ when RuleTypes.ControlFlowTypes.Contains(type) => MediaColor.FromRgb(121, 82, 190),
         _ => MediaColor.FromRgb(42, 145, 94)
     });
+
+    private static Brush CategoryTintBrush(string type) => new SolidColorBrush(
+        RuleTypes.ControlFlowTypes.Contains(type)
+            ? MediaColor.FromRgb(241, 237, 255)
+            : MediaColor.FromRgb(232, 246, 239));
 
     private static TextBox SmallTextBox(string value, double width = 210) => new()
     {

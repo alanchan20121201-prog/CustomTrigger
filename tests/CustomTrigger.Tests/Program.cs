@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CustomTrigger.Actions;
+using CustomTrigger.Editing;
 using CustomTrigger.Execution;
 using CustomTrigger.Infrastructure;
 using CustomTrigger.Models;
@@ -20,6 +21,8 @@ internal static partial class Program
     [STAThread]
     private static async Task<int> Main()
     {
+        bool headless = Environment.GetCommandLineArgs()
+            .Any(argument => argument.Equals("--headless", StringComparison.OrdinalIgnoreCase));
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         await RunAsync("version metadata", TestVersionMetadataAsync);
         await RunAsync("rules v1 actions migration", TestRulesMigrationAsync);
@@ -42,11 +45,26 @@ internal static partial class Program
         await RunAsync("hotkey canonical matching", TestHotkeyRouterAsync);
         await RunAsync("tray End exits and releases global hotkey", TestTrayEndAsync);
         await RunAsync("template count and requirements", TestTemplatesAsync);
+        await RunAsync("M15 semantic tokens and 10-block layout", TestM15TokensAndLayoutAsync);
+        await RunAsync("M15 collapsed-by-default and expansion memory", TestM15CollapseAsync);
+        await RunAsync("M15 insertion positions and ordering", TestM15InsertionAsync);
+        await RunAsync("M15 plus-panel search and templates", TestM15PlusPanelAsync);
+        await RunAsync("M15-A31 trigger parameter chip contract", TestM15A31Async);
+        await RunAsync("M15 accessibility names and responsive layout", TestM15AccessibilityAsync);
+        await RunAsync("M15 history row/filter model", TestM15HistoryAsync);
+        await RunAsync("M15 headless window construction", TestM15HeadlessWindowConstructionAsync);
         await RunAsync("M15-A01 fresh data functional empty state", TestM15A01Async);
         await RunAsync("M15-A21 delete last rule returns to empty state", TestM15A21Async);
         await RunAsync("M15-A25 blank editor guidance", TestM15A25Async);
         await RunAsync("M15 regression save/run gating before trigger", TestM15GatingAsync);
-        await RunAsync("M15 empty-state WPF smoke", TestM15UiSmokeAsync);
+        if (headless)
+        {
+            Console.WriteLine("SKIP  M1 WPF smoke (--headless: foreground UI tests are deferred)");
+        }
+        else
+        {
+            await RunAsync("M1 empty-state WPF smoke", TestM15UiSmokeAsync);
+        }
         await RunAsync("no network/telemetry source paths", TestNoNetworkCodeAsync);
         await RunAsync("V-001 drag insertion", TestV001Async);
         await RunAsync("V-002 drag into container", TestV002Async);
@@ -705,8 +723,7 @@ internal static partial class Program
             "First launch must not open an editor automatically.");
         True(root.GetProperty("functionalEmptyState").GetBoolean(),
             "The title, explanation, and primary action must be visible.");
-        True(root.GetProperty("existingTemplateEntryCount").GetInt32() > 0,
-            "The existing template entry must remain present.");
+        Equal(0, root.GetProperty("existingTemplateEntryCount").GetInt32());
         True(root.GetProperty("blankTriggerSelected").GetBoolean(),
             "New rules must start without a trigger.");
         Equal(0, root.GetProperty("blankBlockCount").GetInt32());

@@ -165,11 +165,11 @@ internal static partial class Program
         rule.Blocks[0].Params["title"] = "第一次";
         string before = BlockCatalog.Find(rule.Blocks[0].Type)?.Name ?? "";
         rule.Blocks[0].Params["title"] = "立即更新";
-        Equal("系統匣通知", before);
+        Equal("通知", before);
         string source = File.ReadAllText(Path.Combine(FindProjectRoot(), "src", "CustomTrigger",
             "RuleEditorWindow.xaml.cs"));
         True(source.Contains("TextChanged", StringComparison.Ordinal), "Inline TextBox updates are missing.");
-        True(source.Contains("summary.Content = BuildSummary(block)", StringComparison.Ordinal),
+        True(source.Contains("summary.Text = BuildSummary(block)", StringComparison.Ordinal),
             "Inline edits must update the block summary in place.");
         True(source.Contains("不會另開視窗", StringComparison.Ordinal),
             "Inline chip editor should explicitly stay on the block.");
@@ -328,12 +328,14 @@ internal static partial class Program
 
         string xaml = File.ReadAllText(Path.Combine(FindProjectRoot(), "src", "CustomTrigger",
             "RuleEditorWindow.xaml"));
-        const string hint = "先選觸發器，再依序加入要做的事。";
+        const string hint = "先選擇觸發器，再依序加入要做的事。";
         Equal(1, xaml.Split('\n').Count(line => line.Contains(hint, StringComparison.Ordinal)));
         True(xaml.Contains("TextWrapping=\"NoWrap\"", StringComparison.Ordinal),
             "The blank-editor instruction must remain one line.");
-        True(xaml.Contains("Content=\"＋ 加入積木\"", StringComparison.Ordinal) &&
-             xaml.Contains("IsEnabled=\"False\"", StringComparison.Ordinal),
+        string source = File.ReadAllText(Path.Combine(FindProjectRoot(), "src", "CustomTrigger",
+            "RuleEditorWindow.xaml.cs"));
+        True(source.Contains("Content = \"＋ 加入積木\"", StringComparison.Ordinal) &&
+             source.Contains("IsEnabled = HasSelectedTrigger", StringComparison.Ordinal),
             "The blank editor must provide a disabled bottom add row.");
         return Task.CompletedTask;
     }

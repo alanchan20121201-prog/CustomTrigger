@@ -2,26 +2,99 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="執行歷史"
-        Width="920"
-        Height="700"
-        WindowStartupLocation="CenterOwner">
-    <Grid Margin="24">
+        Width="1024"
+        Height="720"
+        MinWidth="900"
+        MinHeight="600"
+        WindowStartupLocation="CenterOwner"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+    <Grid Background="{StaticResource BgBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="64" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="32" />
         </Grid.RowDefinitions>
-        <DockPanel Margin="0,0,0,14">
-            <TextBlock Text="執行歷史" FontSize="26" FontWeight="Bold" VerticalAlignment="Center" />
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
-                <ComboBox x:Name="FilterCombo" Width="180" SelectionChanged="FilterCombo_SelectionChanged" />
-                <Button Content="開啟日誌資料夾" Click="OpenLogFolder_Click" />
-            </StackPanel>
-        </DockPanel>
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="HistoryPanel" />
+        <Border Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="0,0,0,1"
+                Padding="24,0">
+            <DockPanel>
+                <Button Content="‹ 返回"
+                        Style="{StaticResource TextLinkButton}"
+                        Click="Close_Click"
+                        AutomationProperties.Name="返回主視窗" />
+                <TextBlock Text="執行歷史" FontSize="15" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Button Content="開啟日誌資料夾" DockPanel.Dock="Right"
+                        HorizontalAlignment="Right" Click="OpenLogFolder_Click" />
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <Grid MaxWidth="920" Margin="36,40" HorizontalAlignment="Center">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel>
+                    <TextBlock Text="執行歷史" FontSize="{StaticResource TypeH1}"
+                               FontWeight="SemiBold" />
+                    <TextBlock x:Name="HeaderSummaryText" FontSize="13"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               Margin="0,6,0,0" />
+                </StackPanel>
+
+                <Grid Grid.Row="1" Margin="0,24,0,18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Background="{StaticResource SurfaceSunkenBrush}"
+                            CornerRadius="9" Padding="3">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="AllFilter" Content="全部" Tag="all"
+                                         GroupName="HistoryFilter" IsChecked="True"
+                                         Style="{StaticResource SegmentRadioButton}"
+                                         Checked="Filter_Checked" />
+                            <RadioButton x:Name="SuccessFilter" Content="成功" Tag="success"
+                                         GroupName="HistoryFilter"
+                                         Style="{StaticResource SegmentRadioButton}"
+                                         Checked="Filter_Checked" />
+                            <RadioButton x:Name="FailureFilter" Content="失敗" Tag="failure"
+                                         GroupName="HistoryFilter"
+                                         Style="{StaticResource SegmentRadioButton}"
+                                         Checked="Filter_Checked" />
+                            <RadioButton x:Name="WaitingFilter" Content="等待中" Tag="waiting"
+                                         GroupName="HistoryFilter"
+                                         Style="{StaticResource SegmentRadioButton}"
+                                         Checked="Filter_Checked" />
+                        </StackPanel>
+                    </Border>
+                    <ComboBox x:Name="RuleFilterCombo" Grid.Column="1" Width="190"
+                              HorizontalAlignment="Right" Margin="0,0,8,0"
+                              SelectionChanged="RuleFilterCombo_SelectionChanged"
+                              AutomationProperties.Name="依捷徑篩選" />
+                    <ComboBox x:Name="RangeCombo" Grid.Column="2" Width="132"
+                              SelectionChanged="RangeCombo_SelectionChanged"
+                              AutomationProperties.Name="時間範圍" />
+                </Grid>
+
+                <StackPanel x:Name="HistoryPanel" Grid.Row="2" />
+            </Grid>
         </ScrollViewer>
-        <TextBlock Grid.Row="2" x:Name="SummaryText" Margin="0,12,0,0"
-                   Foreground="{StaticResource MutedBrush}" />
+
+        <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="24,0">
+                <TextBlock x:Name="SummaryText" VerticalAlignment="Center"
+                           FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock x:Name="LogPathText" DockPanel.Dock="Right"
+                           HorizontalAlignment="Right" VerticalAlignment="Center"
+                           FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+            </DockPanel>
+        </Border>
     </Grid>
 </Window>
