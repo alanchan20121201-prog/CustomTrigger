@@ -156,6 +156,88 @@ function Assert-StaticXamlName {
     throw "M1.5 static check failed: XAML control x:Name='$Name' was not found in $Path."
 }
 
+function Invoke-StaticVerifierAstCheck {
+    $parseTokens = $null
+    $parseErrors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+        [IO.Path]::GetFullPath($PSCommandPath), [ref]$parseTokens, [ref]$parseErrors)
+    if ($parseErrors.Count -gt 0) {
+        throw "Verifier AST parse failed: $($parseErrors[0].Message)"
+    }
+
+    $functions = @($ast.FindAll({
+        param($node)
+        $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+    }, $true))
+    $requirements = [ordered]@{
+        "Invoke-CheckV002" = @(
+            "Block.drag_container",
+            "Block.drag_first.Grip",
+            "Editor.Sequence.Block.drag_container.Body.0")
+        "Invoke-CheckV003" = @(
+            "depth_0",
+            "depth_4",
+            "Block.depth_6_candidate.Grip",
+            "Editor.Sequence.Block.depth_5.Body.0")
+        "Invoke-CheckV004Delete" = @("Block.delete_me.Grip")
+        "Invoke-CheckV010" = @(
+            "Block.invalid_source.Grip",
+            "Block.invalid_container",
+            "Editor.Sequence.Block.invalid_container.Body.0")
+    }
+    foreach ($entry in $requirements.GetEnumerator()) {
+        $definition = $functions |
+            Where-Object Name -eq $entry.Key |
+            Select-Object -First 1
+        if ($null -eq $definition) {
+            throw "Verifier AST is missing function '$($entry.Key)'."
+        }
+        $strings = @($definition.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.StringConstantExpressionAst]
+        }, $true) | ForEach-Object Value)
+        foreach ($expected in $entry.Value) {
+            if ($strings -notcontains $expected) {
+                throw ("Verifier AST function '{0}' is missing stable id '{1}'." -f
+                    $entry.Key, $expected)
+            }
+        }
+    }
+
+    foreach ($name in @("Invoke-CheckV002", "Invoke-CheckV003",
+                       "Invoke-CheckV004Delete", "Invoke-CheckV010")) {
+        $definition = $functions |
+            Where-Object Name -eq $name |
+            Select-Object -First 1
+        $commands = @($definition.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst]
+        }, $true) | ForEach-Object { $_.GetCommandName() })
+        if ($commands -notcontains "Find-ById") {
+            throw "Verifier AST function '$name' does not resolve targets with Find-ById."
+        }
+        if ($commands -contains "Get-ChildMarkerForLabel" -or
+            $commands -contains "Get-DeepestChildMarker" -or
+            $commands -contains "Get-VisibleInsertionMarker" -or
+            $commands -contains "Get-RepeatBodyMarker") {
+            throw "Verifier AST function '$name' still uses geometry-derived marker lookup."
+        }
+    }
+
+    $v004 = $functions | Where-Object Name -eq "Invoke-CheckV004Delete" |
+        Select-Object -First 1
+    $v004Commands = @($v004.FindAll({
+        param($node)
+        $node -is [System.Management.Automation.Language.CommandAst]
+    }, $true) | ForEach-Object { $_.GetCommandName() })
+    if ($v004Commands -contains "Collapse-FirstTwoBlocks" -or
+        $v004Commands -contains "Collapse-BlockAtIndex") {
+        throw "V-004 must not toggle default-collapsed rows before source selection."
+    }
+    Write-Log (("STATIC verifier AST: PASS; functions={0}; automation_id_only=true; " +
+        "V004_source=Block.delete_me.Grip") -f $requirements.Count)
+}
+
 function Invoke-StaticRuleEntryCheck {
     $mainXaml = Join-Path $repoRoot "src/CustomTrigger/MainWindow.xaml"
     $mainCode = Join-Path $repoRoot "src/CustomTrigger/MainWindow.xaml.cs"
@@ -239,6 +321,18 @@ function Invoke-StaticRuleEntryCheck {
     Assert-StaticSourceContains ([IO.Path]::GetFullPath($PSCommandPath)) `
         '"Editor.Sequence.Root.0"' `
         "V-001 moves the second block to the marker before the first block"
+    Assert-StaticSourceContains ([IO.Path]::GetFullPath($PSCommandPath)) `
+        '"Editor.Sequence.Block.depth_5.Body.0"' `
+        "V-003 uses the complete deepest sequence AutomationId"
+    Assert-StaticSourceContains ([IO.Path]::GetFullPath($PSCommandPath)) `
+        '"Editor.Sequence.Block.invalid_container.Body.0"' `
+        "V-010 uses the fixture Repeat body AutomationId"
+    Assert-StaticSourceContains ([IO.Path]::GetFullPath($PSCommandPath)) `
+        '"Block.delete_me.Grip"' `
+        "V-004 selects its source explicitly by AutomationId"
+    Assert-StaticSourceContains ([IO.Path]::GetFullPath($PSCommandPath)) `
+        'fields=automation_id,control_type,name,offscreen,rect' `
+        "selector failures dump bounded AutomationId, type, name, and geometry"
 
     $expectedRules = [ordered]@{
         "drag-verification.rules.json" = [pscustomobject]@{
@@ -296,6 +390,7 @@ function Invoke-StaticRuleEntryCheck {
         Write-Log $fixtureLine
     }
 
+    Invoke-StaticVerifierAstCheck
     Write-Log (("STATIC CHECK RESULT: PASS; selector_count={0}; candidate_started=False; " +
         "input_sent=False; windows_opened=False") -f $expectedRules.Count)
 }
@@ -792,27 +887,32 @@ function Write-UiaSelectorDiagnostics {
         [string]$Selector
     )
 
-    Write-Log ("UIA selector diagnostics: missing='{0}'; fragment_limit=30" -f $Selector)
+    Write-Log (("UIA selector diagnostics: missing='{0}'; fragment_limit=30; " +
+        "fields=automation_id,control_type,name,offscreen,rect") -f $Selector)
     if ($null -eq $Root) {
         Write-Log "UIA selector diagnostics: root=<null>"
         return
     }
-    $walker = [Windows.Automation.TreeWalker]::RawViewWalker
-    $pending = New-Object 'System.Collections.Generic.Queue[object]'
-    $pending.Enqueue($Root)
-    for ($index = 0; $index -lt 30 -and $pending.Count -gt 0; $index++) {
-        $current = $pending.Dequeue()
-        Write-Log ("UIA[{0}]: {1}" -f $index, (Get-ElementDetails $current "node"))
+    $descendants = @($Root.FindAll(
+        $TreeScope::Descendants,
+        [Windows.Automation.Condition]::TrueCondition))
+    $diagnosticCount = 0
+    foreach ($current in $descendants) {
         try {
-            for ($child = $walker.GetFirstChild($current);
-                 $null -ne $child;
-                 $child = $walker.GetNextSibling($child)) {
-                $pending.Enqueue($child)
+            if ([string]::IsNullOrWhiteSpace($current.Current.AutomationId)) {
+                continue
+            }
+            Write-Log ("UIA-ID[{0}]: {1}" -f
+                $diagnosticCount, (Get-ElementDetails $current "node"))
+            $diagnosticCount++
+            if ($diagnosticCount -ge 30) {
+                break
             }
         }
         catch {
         }
     }
+    Write-Log ("UIA selector diagnostics: emitted={0}" -f $diagnosticCount)
 }
 
 function Wait-Until {
@@ -1492,6 +1592,48 @@ function Collapse-BlockAtIndex {
         $Index, (Get-ElementDetails $summary "summary"))
     Invoke-UiPattern $summary ([Windows.Automation.InvokePattern]::Pattern)
     Wait-WithLog "block $Index collapse and canvas rebuild" 250
+}
+
+function Expand-BlockById {
+    param(
+        [object]$Editor,
+        [string]$BlockId
+    )
+
+    $summary = Wait-Until "block '$BlockId' before stable-ID expansion" {
+        Find-ById $Editor $BlockId
+    }
+    $collapsed = -join @([char]0x6536, [char]0x5408)
+    $expanded = -join @([char]0x5C55, [char]0x958B)
+    if ($summary.Current.Name.IndexOf($expanded, [StringComparison]::Ordinal) -ge 0) {
+        Write-Log ("stable-ID expansion: block={0}; already_expanded=true" -f $BlockId)
+        return $summary
+    }
+    if ($summary.Current.Name.IndexOf($collapsed, [StringComparison]::Ordinal) -lt 0) {
+        throw "Block '$BlockId' does not expose a collapsed/expanded state name."
+    }
+    Invoke-UiPattern $summary ([Windows.Automation.InvokePattern]::Pattern)
+    $expandedSummary = Wait-Until "block '$BlockId' stable-ID expansion" {
+        $candidate = Find-ById $Editor $BlockId
+        if ($null -ne $candidate -and
+            $candidate.Current.Name.IndexOf($expanded, [StringComparison]::Ordinal) -ge 0) {
+            return $candidate
+        }
+        return $null
+    }
+    Write-Log ("stable-ID expansion: block={0}; already_expanded=false" -f $BlockId)
+    return $expandedSummary
+}
+
+function Expand-BlockChain {
+    param(
+        [object]$Editor,
+        [string[]]$BlockIds
+    )
+
+    foreach ($blockId in $BlockIds) {
+        [void](Expand-BlockById $Editor ("Block." + $blockId))
+    }
 }
 
 function Get-VisibleTextsByName {
@@ -2598,8 +2740,7 @@ function Invoke-CheckV002 {
         $rulesPath = $session.RulesPath
         $before = Get-RuleState (Read-RuleDocument $rulesPath)
         Set-ScrollTop $session.Scroller
-        Collapse-BlockAtIndex $session.Editor 0 $session.Metrics.Scale
-        Collapse-BlockAtIndex $session.Editor 2 $session.Metrics.Scale
+        [void](Expand-BlockById $session.Editor "Block.drag_container")
 
         $target = Wait-Until "V-002 Repeat.Body stable marker" {
             Find-ById $session.Editor "Editor.Sequence.Block.drag_container.Body.0"
@@ -2609,8 +2750,11 @@ function Invoke-CheckV002 {
         if ($grips.Count -ne 3) {
             throw "V-002 expected three visible root grips; found $($grips.Count)."
         }
+        $source = Wait-Until "V-002 notification source" {
+            Find-ById $session.Editor "Block.drag_first.Grip"
+        }
 
-        Perform-Drag -SourceElement $grips[2] -TargetElement $target `
+        Perform-Drag -SourceElement $source -TargetElement $target `
             -Metrics $session.Metrics -Name "V-002: notification into Repeat.Body" `
             -AfterGrab {
                 Wait-Until "V-002 current Repeat.Body marker after grab" {
@@ -2655,6 +2799,8 @@ function Invoke-CheckV003 {
             "Drag verification V003" "V003"
         $rulesPath = $session.RulesPath
         $before = Get-RuleState (Read-RuleDocument $rulesPath)
+        Expand-BlockChain $session.Editor @(
+            "depth_0", "depth_1", "depth_2", "depth_3", "depth_4")
         Set-ScrollBottom $session.Scroller
         Wait-WithLog "V-003 deep canvas layout settle" 250
 
@@ -2663,7 +2809,9 @@ function Invoke-CheckV003 {
         if ($grips.Count -lt 1) {
             throw "V-003 expected the visible depth-six candidate grip; found none."
         }
-        $source = $grips[$grips.Count - 1]
+        $source = Wait-Until "V-003 depth-six candidate source" {
+            Find-ById $session.Editor "Block.depth_6_candidate.Grip"
+        }
         $bodyLabel = -join @(
             [char]0x5B50, [char]0x5E8F, [char]0x5217, [char]0xFF08,
             [char]0x62D6, [char]0x5165, [char]0x9019, [char]0x88E1,
@@ -2740,14 +2888,15 @@ function Invoke-CheckV004Delete {
         $session.Metrics = Restore-AndPositionTestWindow `
             ([IntPtr]$session.Editor.Current.NativeWindowHandle) "V004_delete_editor"
         Set-ScrollTop $session.Scroller
-        Collapse-FirstTwoBlocks $session.Editor $session.Metrics.Scale
 
         $grips = Get-VisibleBlockGrips `
             $session.Editor $session.Scroller
         if ($grips.Count -lt 1) {
             throw "V-004 delete expected a visible source grip; found none."
         }
-        $source = $grips[0]
+        $source = Wait-Until "V-004 delete source" {
+            Find-ById $session.Editor "Block.delete_me.Grip"
+        }
         $sourcePoint = Get-UiCenter $source $session.Metrics
         $outPoint = [pscustomobject]@{
             IsScreenPoint = $true
@@ -2919,19 +3068,21 @@ function Invoke-CheckV010 {
         $rulesPath = $session.RulesPath
         $before = Get-RuleState (Read-RuleDocument $rulesPath)
         Set-ScrollTop $session.Scroller
-        Collapse-BlockAtIndex $session.Editor 1 $session.Metrics.Scale
 
         $grips = Get-VisibleBlockGrips `
             $session.Editor $session.Scroller
         if ($grips.Count -ne 2) {
             throw "V-010 expected two visible root grips; found $($grips.Count)."
         }
-        $source = $grips[1]
+        $source = Wait-Until "V-010 invalid source" {
+            Find-ById $session.Editor "Block.invalid_source.Grip"
+        }
         $invalidFragment = -join @(
             [char]0x4E0D, [char]0x80FD, [char]0x62D6,
             [char]0x9032, [char]0x5BB9, [char]0x5668)
+        [void](Expand-BlockById $session.Editor "Block.invalid_container")
         $target = Wait-Until "V-010 Repeat.Body stable target" {
-            Find-ById $session.Editor "Editor.Sequence.Block.drag_container.Body.0"
+            Find-ById $session.Editor "Editor.Sequence.Block.invalid_container.Body.0"
         }
 
         $dragResult = Invoke-ForegroundDrag `
@@ -2940,7 +3091,7 @@ function Invoke-CheckV010 {
             -Name "V-010: terminal action into Repeat.Body" `
             -ResolveTarget {
                 Wait-Until "V-010 current illegal target after grab" {
-                    Find-ById $session.Editor "Editor.Sequence.Block.drag_container.Body.0"
+                    Find-ById $session.Editor "Editor.Sequence.Block.invalid_container.Body.0"
                 }
             } `
             -InspectAtTarget {

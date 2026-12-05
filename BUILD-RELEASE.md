@@ -355,6 +355,43 @@ and the sorted publish manifest. Then clean once more and publish the single
 authorized rc6 directory. The final package manifest and `SHA256SUMS.txt` are
 generated only after its eight offscreen captures exist.
 
+## rc7 reproducible clean build
+
+rc7 retains the pinned **10.0.401** SDK and deterministic, no-symbol publish
+controls. It separates remembered insertion intent from drag-only marker
+visibility and corrects verifier expansion and stable-ID selection. Publish only
+into the new directory `dist\CustomTrigger-m15-rc7`; every earlier directory,
+including rc6, remains protected and must not be overwritten.
+
+```powershell
+$repo = (Resolve-Path '.').Path
+$out = Join-Path $repo 'dist\CustomTrigger-m15-rc7'
+if (Test-Path -LiteralPath $out) {
+    throw "Refusing to overwrite $out"
+}
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+    -File (Join-Path $repo 'scripts\clean-rc7-build.ps1') `
+    -RepositoryRoot $repo
+dotnet publish (Join-Path $repo 'src\CustomTrigger\CustomTrigger.csproj') `
+    -c Release -r win-x64 --self-contained true `
+    -p:PublishSingleFile=false -p:PublishTrimmed=false `
+    -p:DebugType=None -p:DebugSymbols=false `
+    -p:Deterministic=true -p:ContinuousIntegrationBuild=true `
+    -p:DeterministicSourcePaths=true -p:EnableSourceLink=false `
+    -p:PublishRepositoryUrl=false `
+    -p:IncludeSourceRevisionInInformationalVersion=false `
+    -p:InformationalVersion=1.1.0 `
+    -p:PathMap="$repo=/source" `
+    -o $out
+```
+
+For rc7 evidence, run the same clean sequence independently into two temporary
+comparison directories and require byte-identical `CustomTrigger.exe`,
+`CustomTrigger.dll`, and sorted publish manifests. Then clean once more and
+publish the single authorized rc7 directory. Generate all eight offscreen
+captures before writing its package manifest and `SHA256SUMS.txt`; run the
+AutomationId-only drag verifier with `-StaticCheck` before the final publish.
+
 ---
 
 ## 10. 實測記錄（2026-12-05，G3 打包已執行）

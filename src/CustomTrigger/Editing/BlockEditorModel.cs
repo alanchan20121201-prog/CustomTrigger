@@ -145,7 +145,6 @@ public sealed class BlockEditorModel
             return;
         }
         InsertionTarget = target;
-        NotifyChanged();
     }
 
     public void BeginDrag(string blockId, bool copy = false)

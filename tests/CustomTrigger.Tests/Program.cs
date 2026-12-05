@@ -25,6 +25,29 @@ internal static partial class Program
         bool headless = Environment.GetCommandLineArgs()
             .Any(argument => argument.Equals("--headless", StringComparison.OrdinalIgnoreCase));
         Console.OutputEncoding = System.Text.Encoding.UTF8;
+        string[] arguments = Environment.GetCommandLineArgs();
+        int captureAudit = Array.FindIndex(arguments, argument =>
+            argument.Equals("--verify-rc7-captures", StringComparison.OrdinalIgnoreCase));
+        if (captureAudit >= 0)
+        {
+            if (captureAudit + 1 >= arguments.Length)
+            {
+                Console.WriteLine("FAIL  --verify-rc7-captures requires a directory.");
+                return 1;
+            }
+            try
+            {
+                int count = VerifyRc7CaptureDirectory(arguments[captureAudit + 1]);
+                Console.WriteLine(
+                    $"PASS  RC7 packaged captures: {count} images, zero stray insertion lines");
+                return 0;
+            }
+            catch (Exception exception)
+            {
+                Console.WriteLine("FAIL  RC7 packaged captures: " + exception.Message);
+                return 1;
+            }
+        }
         await RunAsync("version metadata", TestVersionMetadataAsync);
         await RunAsync("rules v1 actions migration", TestRulesMigrationAsync);
         await RunAsync("corrupt rules backup recovery", TestCorruptRecoveryAsync);
@@ -65,6 +88,8 @@ internal static partial class Program
         await RunAsync("M15 regression save/run gating before trigger", TestM15GatingAsync);
         await RunAsync("RC4 22-item design remediation", TestRc4AuditContractsAsync);
         await RunAsync("RC5 visual, event-routing, and UIA contracts", TestRc5AuditContractsAsync);
+        await RunAsync("RC7 insertion-marker and focus lifecycle", TestRc7InsertionMarkerLifecycleAsync);
+        await RunAsync("RC7 eight-capture stray-line regression", TestRc7OffscreenCaptureRegressionAsync);
         if (headless)
         {
             Console.WriteLine("SKIP  M1 WPF smoke (--headless: foreground UI tests are deferred)");

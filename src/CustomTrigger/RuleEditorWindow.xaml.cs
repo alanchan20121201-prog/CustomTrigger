@@ -118,6 +118,11 @@ public partial class RuleEditorWindow : Window
     public bool IsTestEnabled => TestButton.IsEnabled;
     internal bool IsDirty => _isDirty;
     internal int UndoCount => _model.UndoCount;
+    internal bool IsPointerDragActive => _dragActive;
+    internal int VisibleInsertionMarkerCount =>
+        _markers.Count(marker => marker.Line.Visibility == Visibility.Visible);
+    internal bool HasKeyboardFocus => IsKeyboardFocusWithin ||
+        (_blockCards.Values.Any(card => card.IsKeyboardFocusWithin));
     public bool IsPlusPanelOpen => ModalLayer.Visibility == Visibility.Visible;
     public PlusPanelTab CurrentPlusPanelTab => SelectedPanelTab;
     public int RenderedBlockCount => _blockCards.Count;
@@ -1352,7 +1357,7 @@ public partial class RuleEditorWindow : Window
             Background = (Brush)FindResource("AccentBrush"),
             CornerRadius = new CornerRadius(3),
             VerticalAlignment = VerticalAlignment.Center,
-            Visibility = _model.InsertionTarget == target ? Visibility.Visible : Visibility.Collapsed
+            Visibility = InsertionMarkerVisibility(_dragActive, _dragTarget, target)
         };
         content.Children.Add(line);
         marker.Child = content;
@@ -2600,11 +2605,8 @@ public partial class RuleEditorWindow : Window
         SetInvalidDragCursor(invalidReason is not null);
         foreach (MarkerInfo marker in _markers)
         {
-            marker.Line.Visibility = target is not null &&
-                                     marker.Target.Address == target.Address &&
-                                     marker.Target.Index == target.Index
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            marker.Line.Visibility =
+                InsertionMarkerVisibility(_dragActive, target, marker.Target);
         }
         foreach ((string id, Border card) in _blockCards)
         {
@@ -2626,6 +2628,14 @@ public partial class RuleEditorWindow : Window
             DragOverlayText.Text = invalidReason;
         }
     }
+
+    internal static Visibility InsertionMarkerVisibility(
+        bool dragActive,
+        BlockDropTarget? dragTarget,
+        BlockDropTarget markerTarget) =>
+        dragActive && dragTarget == markerTarget
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     private static void SetInvalidDragCursor(bool invalid)
     {
