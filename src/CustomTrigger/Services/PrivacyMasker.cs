@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using CustomTrigger.Models;
 
@@ -52,6 +55,15 @@ public static partial class PrivacyMasker
         }
 
         return SensitivePattern().Replace(value, "$1<已遮罩>");
+    }
+
+    public static string RedactOutputForLog(string blockType, string output)
+    {
+        string fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(output)))
+            .ToLowerInvariant()[..8];
+        string type = string.IsNullOrWhiteSpace(blockType) ? "unknown" : blockType;
+        return $"<redacted:{type};length={output.Length.ToString(CultureInfo.InvariantCulture)};" +
+               $"sha256={fingerprint}>";
     }
 
     public static string BuildStepSummary(StepDefinition step)

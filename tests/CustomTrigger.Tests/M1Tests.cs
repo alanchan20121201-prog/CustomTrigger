@@ -525,11 +525,18 @@ internal static partial class Program
                 .ExecuteAsync(rule, TestEvent(RuleTypes.Usb))).ConfigureAwait(false);
             Equal(RunResults.Ok, record.Result);
             Equal(StepResults.Ok, record.Steps.Single().Result);
-            string readBack = RunOnSta(Clipboard.GetText);
+            Rule readRule = RuleWith(Block("clip-read", RuleTypes.Clipboard));
+            readRule.Blocks[0].Params = new JsonObject { ["mode"] = "read" };
+            RunRecord readRecord = await Task.Run(() => NewExecution(area, runner)
+                .ExecuteAsync(readRule, TestEvent(RuleTypes.Usb))).ConfigureAwait(false);
+            Equal(RunResults.Ok, readRecord.Result);
+            string readBack = WaitForClipboardText(written);
             Equal(written, readBack);
             string log = File.ReadAllText(Directory.GetFiles(area.Paths.LogsDirectory, "*.jsonl").Single());
             True(!log.Contains(written, StringComparison.Ordinal),
                 "Clipboard contents must not be written to JSONL.");
+            True(log.Contains("<redacted:clipboard;length=", StringComparison.Ordinal),
+                "Clipboard read output must be logged as redacted metadata.");
             Console.WriteLine($"      V-021 system clipboard written/read-back: {readBack}");
         }
         finally
@@ -957,6 +964,78 @@ internal static partial class Program
         return Task.CompletedTask;
     }
 
+    private static async Task TestV059Async()
+    {
+        const string clipboardReadToken = "P0_FIXED_CLIPBOARD_READ_SECRET_42";
+        const string clipboardWriteToken = "P0_FIXED_CLIPBOARD_WRITE_SECRET_43";
+        const string writeFileToken = "P0_FIXED_WRITE_FILE_SECRET_44";
+        const string dialogToken = "P0_FIXED_DIALOG_INPUT_SECRET_45";
+        const string genericOutputToken = "P0_FIXED_FUTURE_STDOUT_SECRET_46";
+
+        RecordingClipboard clipboard = new() { Text = clipboardReadToken };
+        DefaultStepActionRunner runner = new(new RecordingTrayNotifier(), new RecordingMute(),
+            clipboard);
+        using TestArea area = new("v059-sensitive-log");
+        Rule rule = RuleWith(
+            Block("write", RuleTypes.WriteFile),
+            Block("dialog", RuleTypes.Dialog),
+            Block("clip-write", RuleTypes.Clipboard),
+            Block("clip-read", RuleTypes.Clipboard));
+        rule.Blocks[0].Params = new JsonObject
+        {
+            ["path"] = Path.Combine(area.Paths.DataDirectory, "private.txt"),
+            ["content"] = writeFileToken,
+            ["mode"] = "overwrite",
+            ["createDirectory"] = true
+        };
+        rule.Blocks[1].Params = new JsonObject
+        {
+            ["title"] = dialogToken,
+            ["body"] = dialogToken,
+            ["buttons"] = "ok",
+            ["timeoutMinutes"] = 1
+        };
+        rule.Blocks[2].Params = new JsonObject
+        {
+            ["mode"] = "write",
+            ["content"] = clipboardWriteToken
+        };
+        rule.Blocks[3].Params = new JsonObject { ["mode"] = "read" };
+        QueuePrompt prompt = new(new DialogPromptResult(true, false, false));
+        RuleExecutionService service = new(runner, new AllowConfirmationService(), area.LogStore,
+            area.Settings, prompt) { StepInterval = TimeSpan.Zero };
+        RunRecord record = await service.ExecuteAsync(rule, TestEvent(RuleTypes.Usb));
+        Equal(RunResults.Ok, record.Result);
+
+        string log = File.ReadAllText(Directory.GetFiles(area.Paths.LogsDirectory, "*.jsonl").Single());
+        foreach (string secret in new[]
+                 {
+                     clipboardReadToken, clipboardWriteToken, writeFileToken, dialogToken
+                 })
+        {
+            True(!log.Contains(secret, StringComparison.Ordinal),
+                $"Sensitive action input/output leaked to JSONL: {secret}");
+        }
+        True(log.Contains("<redacted:clipboard;length=", StringComparison.Ordinal) &&
+             log.Contains(";sha256=", StringComparison.Ordinal),
+            "Clipboard output must retain only type, length, and a short hash.");
+
+        ScriptedActionRunner outputOnlyRunner = new((_, _) =>
+            Task.FromResult(new ActionExecutionResult(StepResults.Ok, Output: genericOutputToken)));
+        using TestArea outputArea = new("v059-generic-output");
+        Rule outputRule = RuleWith(Block("notify", RuleTypes.Notify));
+        RuleExecutionService outputService = new(outputOnlyRunner, new AllowConfirmationService(),
+            outputArea.LogStore, outputArea.Settings) { StepInterval = TimeSpan.Zero };
+        True((await outputService.ExecuteAsync(outputRule, TestEvent(RuleTypes.Usb))).Result ==
+             RunResults.Ok, "Generic output probe should complete.");
+        string outputLog = File.ReadAllText(Directory.GetFiles(outputArea.Paths.LogsDirectory,
+            "*.jsonl").Single());
+        True(!outputLog.Contains(genericOutputToken, StringComparison.Ordinal),
+            "Raw action output must be redacted at the log boundary.");
+        True(outputLog.Contains("<redacted:notify;length=", StringComparison.Ordinal),
+            "Generic output should retain only redacted metadata.");
+    }
+
     private static Rule IfRule(string leftValue, string rightValue, bool includeElse,
         string elseIfRight = "2")
     {
@@ -1067,6 +1146,21 @@ internal static partial class Program
         }
         return new ClipboardSnapshot(values.Count == 0, values);
     });
+
+    private static string WaitForClipboardText(string expected)
+    {
+        string current = "";
+        for (int attempt = 0; attempt < 40; attempt++)
+        {
+            current = RunOnSta(Clipboard.GetText);
+            if (current == expected)
+            {
+                return current;
+            }
+            Thread.Sleep(25);
+        }
+        return current;
+    }
 
     private static void RestoreClipboardSnapshot(ClipboardSnapshot snapshot) => RunOnSta(() =>
     {

@@ -79,6 +79,7 @@ internal static partial class Program
         await RunAsync("V-056 power confirmation", TestV056Async);
         await RunAsync("V-057 power placement", TestV057Async);
         await RunAsync("V-058 deterministic drag model", TestV058Async);
+        await RunAsync("V-059 sensitive log redaction", TestV059Async);
 
         Console.WriteLine();
         Console.WriteLine($"AUTOMATED TESTS: {_passed} passed, {_failed} failed, 0 skipped");

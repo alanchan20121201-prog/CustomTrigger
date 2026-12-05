@@ -36,7 +36,18 @@ public sealed class RunLogStore
 
             string path = GetCurrentLogPath(now);
             RotateIfNeeded(path);
-            string line = JsonSerializer.Serialize(record, JsonDefaults.LineOptions);
+            RunRecord logRecord = JsonSerializer.Deserialize<RunRecord>(
+                JsonSerializer.Serialize(record, JsonDefaults.LineOptions),
+                JsonDefaults.LineOptions) ?? throw new InvalidOperationException(
+                "Run record could not be prepared for logging.");
+            foreach (StepRunRecord step in logRecord.Steps)
+            {
+                if (step.Output is not null)
+                {
+                    step.Output = PrivacyMasker.RedactOutputForLog(step.Type, step.Output);
+                }
+            }
+            string line = JsonSerializer.Serialize(logRecord, JsonDefaults.LineOptions);
             using FileStream stream = new(path, FileMode.Append, FileAccess.Write, FileShare.Read, 4096,
                 FileOptions.WriteThrough);
             using StreamWriter writer = new(stream, Utf8NoBom, 4096, leaveOpen: true);
