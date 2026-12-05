@@ -24,6 +24,19 @@ internal static partial class Program
 {
     private static Task TestV001Async()
     {
+        Rule reorderRule = RuleWith(
+            Block("drag_first", RuleTypes.Notify),
+            Block("drag_second", RuleTypes.Wait),
+            Block("drag_container", RuleTypes.Repeat));
+        BlockEditorModel reorderEditor = new(reorderRule);
+        BlockDropTarget beforeFirst =
+            new(new BlockSequenceAddress(null, BlockSequenceKind.Root), 0);
+        True(reorderEditor.Drop("drag_second", beforeFirst),
+            "V-001 must move the second root block before the first block.");
+        Equal("drag_second,drag_first,drag_container",
+            string.Join(",", reorderRule.Blocks.Select(block => block.Id)));
+        Equal(1, reorderEditor.UndoCount);
+
         Rule rule = RuleWith(
             Block("a", RuleTypes.Notify),
             Block("b", RuleTypes.Notify),

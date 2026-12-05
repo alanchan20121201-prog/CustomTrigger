@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Input;
 using CustomTrigger.Editing;
 using CustomTrigger.Models;
 using CustomTrigger.UI;
@@ -145,11 +146,21 @@ internal static partial class Program
             model.MoveSelectedByKeyboard(KeyboardMoveDirection.SiblingUp);
         True(movedBackUp.Changed,
             "The test must first move B back to the first sibling before checking its boundary.");
+        int undoBeforeBoundary = model.UndoCount;
         model.Select("b");
         KeyboardMoveResult boundary =
             model.MoveSelectedByKeyboard(KeyboardMoveDirection.SiblingUp);
         True(!boundary.Changed && boundary.Message.Contains("最上面", StringComparison.Ordinal),
             "The first sibling must expose a readable top-boundary reason.");
+        Equal(undoBeforeBoundary, model.UndoCount);
+        model.Select("c");
+        int undoBeforeBottomBoundary = model.UndoCount;
+        KeyboardMoveResult bottomBoundary =
+            model.MoveSelectedByKeyboard(KeyboardMoveDirection.SiblingDown);
+        True(!bottomBoundary.Changed &&
+             bottomBoundary.Message.Contains("最下面", StringComparison.Ordinal),
+            "The last sibling must expose a readable bottom-boundary reason.");
+        Equal(undoBeforeBottomBoundary, model.UndoCount);
 
         StepDefinition container = Block("repeat", RuleTypes.Repeat);
         container.Body.Add(Block("existing", RuleTypes.Notify));
@@ -159,23 +170,65 @@ internal static partial class Program
             Block("candidate", RuleTypes.Wait)
         ];
         model.Select("candidate");
+        int undoBeforeInto = model.UndoCount;
         KeyboardMoveResult into =
             model.MoveSelectedByKeyboard(KeyboardMoveDirection.IntoFollowingContainer);
         True(into.Changed && container.Body[^1].Id == "candidate",
             "Ctrl+Down must move into the following container as the last child.");
         Equal(1, BlockEditorModel.DepthOfBlock(rule.Blocks, container.Body[^1]));
+        Equal(undoBeforeInto + 1, model.UndoCount);
         True(model.Undo(), "Ctrl+Down must create exactly one undo entry.");
+        Equal(undoBeforeInto, model.UndoCount);
         Equal(2, rule.Blocks.Count);
         Equal("repeat,candidate",
             string.Join(",", rule.Blocks.Select(block => block.Id)));
 
         model.Select("candidate");
+        int undoBeforeSecondInto = model.UndoCount;
         model.MoveSelectedByKeyboard(KeyboardMoveDirection.IntoFollowingContainer);
+        Equal(undoBeforeSecondInto + 1, model.UndoCount);
         model.Select("candidate");
+        int undoBeforeOut = model.UndoCount;
         KeyboardMoveResult outResult =
             model.MoveSelectedByKeyboard(KeyboardMoveDirection.OutOfContainer);
         True(outResult.Changed && rule.Blocks[1].Id == "candidate",
             "Ctrl+Up must move a child after its parent container.");
+        Equal(undoBeforeOut + 1, model.UndoCount);
+        True(model.Undo(), "Ctrl+Up must create exactly one undo entry.");
+        Equal("candidate", container.Body[^1].Id);
+
+        StepDefinition subtreeContainer = Block("subtree", RuleTypes.Repeat);
+        subtreeContainer.Body.Add(Block("subtree-child", RuleTypes.Notify));
+        rule.Blocks =
+        [
+            Block("before-subtree", RuleTypes.Notify),
+            subtreeContainer,
+            Block("after-subtree", RuleTypes.Notify)
+        ];
+        model.Select("subtree");
+        KeyboardMoveResult subtreeMove =
+            model.MoveSelectedByKeyboard(KeyboardMoveDirection.SiblingUp);
+        True(subtreeMove.Changed && rule.Blocks[0].Id == "subtree" &&
+             subtreeContainer.Body.Single().Id == "subtree-child",
+            "Alt+Up must move a container with its complete subtree.");
+
+        rule.Blocks = [subtreeContainer, Block("candidate", RuleTypes.Wait)];
+        model.Select("candidate");
+        KeyboardMoveResult intoAfterUndo = model.MoveSelectedByKeyboard(
+            KeyboardMoveDirection.IntoFollowingContainer);
+        True(intoAfterUndo.Changed && subtreeContainer.Body[^1].Id == "candidate",
+            "Ctrl+Down must put a block immediately following a container into that container.");
+        True(model.Undo(), "Ctrl+Down must create exactly one undo entry.");
+
+        StepDefinition followingContainer = Block("following-container", RuleTypes.Repeat);
+        rule.Blocks = [Block("before", RuleTypes.Notify), followingContainer];
+        model.Select("before");
+        KeyboardMoveResult noPrecedingContainer = model.MoveSelectedByKeyboard(
+            KeyboardMoveDirection.IntoFollowingContainer);
+        True(!noPrecedingContainer.Changed &&
+             noPrecedingContainer.Message.Contains("上方沒有可放入的容器",
+                 StringComparison.Ordinal),
+            "Ctrl+Down must not treat the next sibling container as an upward container.");
 
         StepDefinition nested = Block("nested", RuleTypes.Repeat);
         StepDefinition cursor = nested;
@@ -214,9 +267,63 @@ internal static partial class Program
         True(editor.Contains("KeyboardMoveDirection.IntoFollowingContainer", StringComparison.Ordinal) &&
              editor.Contains("KeyboardMoveDirection.OutOfContainer", StringComparison.Ordinal) &&
              editor.Contains("RaiseNotificationEvent", StringComparison.Ordinal) &&
-             editor.Contains("Keyboard.FocusedElement is TextBox or ComboBox or Button",
-                 StringComparison.Ordinal),
+             editor.Contains("ResolveKeyboardMoveDirection", StringComparison.Ordinal) &&
+             editor.Contains("args.Key == Key.System ? args.SystemKey : args.Key",
+                  StringComparison.Ordinal) &&
+             editor.Contains("card.Focus();", StringComparison.Ordinal),
             "Keyboard move wiring, UIA announcement, or field/button key ownership is missing.");
+
+        Equal(KeyboardMoveDirection.SiblingUp, RuleEditorWindow.ResolveKeyboardMoveDirection(
+            Key.System, Key.Up, ModifierKeys.Alt));
+        Equal(KeyboardMoveDirection.SiblingDown, RuleEditorWindow.ResolveKeyboardMoveDirection(
+            Key.System, Key.Down, ModifierKeys.Alt));
+        Equal(KeyboardMoveDirection.IntoFollowingContainer,
+            RuleEditorWindow.ResolveKeyboardMoveDirection(
+                Key.Down, Key.None, ModifierKeys.Control));
+        Equal(KeyboardMoveDirection.OutOfContainer,
+            RuleEditorWindow.ResolveKeyboardMoveDirection(
+                Key.Up, Key.None, ModifierKeys.Control));
+        True(RuleEditorWindow.ResolveKeyboardMoveDirection(
+                 Key.Down, Key.None, ModifierKeys.None) is null,
+            "An unmodified arrow must navigate rather than move.");
+        True(RuleEditorWindow.ResolveKeyboardMoveDirection(
+                 Key.Down, Key.None, ModifierKeys.Control | ModifierKeys.Alt) is null,
+            "Ambiguous modifier combinations must not move a block.");
+        RunOnSta(() =>
+        {
+            True(RuleEditorWindow.IsKeyboardMoveOwnedByFieldOrControl(
+                     new System.Windows.Controls.TextBox()) &&
+                 RuleEditorWindow.IsKeyboardMoveOwnedByFieldOrControl(
+                     new System.Windows.Controls.ComboBox()) &&
+                 RuleEditorWindow.IsKeyboardMoveOwnedByFieldOrControl(
+                     new System.Windows.Controls.Button()),
+                "Fields, controls, and chips/buttons must retain Alt/Ctrl arrow ownership.");
+        });
+
+        using TestArea area = new("rc6-v006-event-routing");
+        using AppController controller = CreateRc4Controller(area, CaptureFixture.Rules());
+        RunOnSta(() =>
+        {
+            EnsureTestApplication();
+            Rule keyboardRule = CaptureFixture.Rules()[0].Clone();
+            keyboardRule.Blocks =
+            [
+                Block("a", RuleTypes.Notify),
+                Block("b", RuleTypes.Wait),
+                Block("c", RuleTypes.Notify)
+            ];
+            RuleEditorWindow window = new(controller, keyboardRule);
+            True(!window.IsDirty, "Opening the editor must start clean.");
+            KeyboardMoveResult routedMove =
+                window.ExecuteSelectedKeyboardMove(KeyboardMoveDirection.SiblingDown);
+            True(routedMove.Changed && window.IsDirty && window.UndoCount == 1,
+                "One routed key must perform exactly one move and mark the editor dirty.");
+            KeyboardMoveResult routedUndo =
+                window.ExecuteSelectedKeyboardMove(KeyboardMoveDirection.SiblingUp);
+            True(routedUndo.Changed && window.UndoCount == 2,
+                "Each routed movement must add exactly one undo snapshot.");
+            window.Close();
+        });
         return Task.CompletedTask;
     }
 

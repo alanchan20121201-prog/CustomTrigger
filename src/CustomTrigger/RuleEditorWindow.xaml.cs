@@ -27,6 +27,8 @@ public sealed record BlockDragTrace(
     BlockDropTarget? Target,
     string? Detail = null);
 
+internal sealed record DropTargetMarkerHit(BlockDropTarget Target, Rect Bounds);
+
 public partial class RuleEditorWindow : Window
 {
     private const double DragThreshold = 4;
@@ -114,6 +116,8 @@ public partial class RuleEditorWindow : Window
         _addBlockButton is null ? "" : AutomationProperties.GetHelpText(_addBlockButton);
     public bool IsSaveEnabled => SaveButton.IsEnabled;
     public bool IsTestEnabled => TestButton.IsEnabled;
+    internal bool IsDirty => _isDirty;
+    internal int UndoCount => _model.UndoCount;
     public bool IsPlusPanelOpen => ModalLayer.Visibility == Visibility.Visible;
     public PlusPanelTab CurrentPlusPanelTab => SelectedPanelTab;
     public int RenderedBlockCount => _blockCards.Count;
@@ -1352,7 +1356,7 @@ public partial class RuleEditorWindow : Window
         };
         content.Children.Add(line);
         marker.Child = content;
-        _markers.Add(new MarkerInfo(target, line));
+        _markers.Add(new MarkerInfo(target, marker, line));
         return marker;
     }
 
@@ -1383,7 +1387,21 @@ public partial class RuleEditorWindow : Window
         AutomationProperties.SetName(card,
             M15DesignSystem.BlockAutomationName(block, index, depth, expanded));
         AutomationProperties.SetAutomationId(card, $"Block.{block.Id}");
-        card.GotKeyboardFocus += (_, _) => _model.Select(block.Id);
+        card.GotKeyboardFocus += (_, _) =>
+        {
+            bool selectionChanged = _model.SelectedBlockId != block.Id;
+            _model.Select(block.Id);
+            if (selectionChanged)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                {
+                    if (_blockCards.TryGetValue(block.Id, out Border? selectedCard))
+                    {
+                        selectedCard.Focus();
+                    }
+                }));
+            }
+        };
 
         Grid outer = new() { ClipToBounds = true };
         outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
@@ -1660,8 +1678,14 @@ public partial class RuleEditorWindow : Window
             }
         };
         HideActions();
-        card.PreviewMouseLeftButtonDown += (_, _) =>
+        card.PreviewMouseLeftButtonDown += (_, args) =>
+        {
             card.Background = (Brush)FindResource("BlockPressedBackgroundBrush");
+            if (!InteractiveBlockDescendant(args.OriginalSource as DependencyObject, card))
+            {
+                card.Focus();
+            }
+        };
         card.PreviewMouseLeftButtonUp += (_, _) =>
             card.Background = (Brush)FindResource(card.IsMouseOver
                 ? "BlockHoverBackgroundBrush"
@@ -1704,6 +1728,7 @@ public partial class RuleEditorWindow : Window
 
     private Border ParameterChip(string text) => new()
     {
+        Tag = "BlockParameterChip",
         Height = 20,
         MaxWidth = M15DesignSystem.ChipMaxWidth,
         Padding = new Thickness(6, 0, 6, 0),
@@ -2483,6 +2508,23 @@ public partial class RuleEditorWindow : Window
             return null;
         }
 
+        List<DropTargetMarkerHit> markerHits = [];
+        foreach (MarkerInfo info in _markers)
+        {
+            if (!info.Marker.IsVisible || info.Marker.ActualHeight <= 0)
+            {
+                continue;
+            }
+            Rect bounds = info.Marker.TransformToAncestor(this)
+                .TransformBounds(new Rect(info.Marker.RenderSize));
+            markerHits.Add(new DropTargetMarkerHit(info.Target, bounds));
+        }
+        BlockDropTarget? markerTarget = ResolveMarkerDropTarget(windowPoint, markerHits);
+        if (markerTarget is not null)
+        {
+            return markerTarget;
+        }
+
         Point canvasPoint = CanvasRoot.PointFromScreen(PointToScreen(windowPoint));
         var hit = VisualTreeHelper.HitTest(CanvasRoot, canvasPoint);
         for (DependencyObject? current = hit?.VisualHit;
@@ -2514,6 +2556,33 @@ public partial class RuleEditorWindow : Window
             }
         }
         return BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count);
+    }
+
+    internal static BlockDropTarget? ResolveMarkerDropTarget(
+        Point point, IEnumerable<DropTargetMarkerHit> markers, double tolerance = 3)
+    {
+        DropTargetMarkerHit? nearest = null;
+        double nearestDistance = double.PositiveInfinity;
+        foreach (DropTargetMarkerHit marker in markers)
+        {
+            Rect hitBounds = marker.Bounds;
+            hitBounds.Inflate(0, tolerance);
+            if (!hitBounds.Contains(point))
+            {
+                continue;
+            }
+            Point center = new(hitBounds.Left + (hitBounds.Width / 2),
+                hitBounds.Top + (hitBounds.Height / 2));
+            double dx = point.X - center.X;
+            double dy = point.Y - center.Y;
+            double distance = (dx * dx) + (dy * dy);
+            if (distance < nearestDistance)
+            {
+                nearest = marker;
+                nearestDistance = distance;
+            }
+        }
+        return nearest?.Target;
     }
 
     private double DistanceOutsideCanvas(Point windowPoint)
@@ -2572,27 +2641,28 @@ public partial class RuleEditorWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs args)
     {
+        Key key = args.Key == Key.System ? args.SystemKey : args.Key;
         bool control = args.KeyboardDevice.Modifiers.HasFlag(ModifierKeys.Control);
         bool alt = args.KeyboardDevice.Modifiers.HasFlag(ModifierKeys.Alt);
         if (ModalLayer.Visibility == Visibility.Visible)
         {
-            if (args.Key == Key.Escape)
+            if (key == Key.Escape)
             {
                 ClosePlusPanel();
                 args.Handled = true;
             }
-            else if (args.Key == Key.F && control)
+            else if (key == Key.F && control)
             {
                 PanelSearchTextBox.Focus();
                 PanelSearchTextBox.SelectAll();
                 args.Handled = true;
             }
-            else if (args.Key is Key.Down or Key.Up)
+            else if (key is Key.Down or Key.Up)
             {
-                MovePanelSelection(args.Key == Key.Down ? 1 : -1);
+                MovePanelSelection(key == Key.Down ? 1 : -1);
                 args.Handled = true;
             }
-            else if (args.Key == Key.Enter)
+            else if (key == Key.Enter)
             {
                 ActivatePanelSelection();
                 args.Handled = true;
@@ -2604,13 +2674,13 @@ public partial class RuleEditorWindow : Window
             RecordHotkey(args);
             return;
         }
-        if (args.Key == Key.F6)
+        if (key == Key.F6)
         {
             ShiftFocus(args.KeyboardDevice.Modifiers.HasFlag(ModifierKeys.Shift));
             args.Handled = true;
             return;
         }
-        if (args.Key == Key.F && control)
+        if (key == Key.F && control)
         {
             BlockDropTarget target = _model.SelectedBlock is StepDefinition selected
                 ? InsertionDescription.After(_model.Rule, selected)
@@ -2623,7 +2693,7 @@ public partial class RuleEditorWindow : Window
             args.Handled = true;
             return;
         }
-        if (args.Key == Key.Escape)
+        if (key == Key.Escape)
         {
             if (_dragCandidate || _dragActive)
             {
@@ -2653,33 +2723,26 @@ public partial class RuleEditorWindow : Window
             args.Handled = true;
             return;
         }
-        if (Keyboard.FocusedElement is TextBox or ComboBox or Button)
+        if (IsKeyboardMoveOwnedByFieldOrControl(Keyboard.FocusedElement as DependencyObject))
         {
             return;
         }
-        if (args.Key is Key.Up or Key.Down && (alt || control))
+        KeyboardMoveDirection? direction = ResolveKeyboardMoveDirection(
+            args.Key, args.SystemKey, args.KeyboardDevice.Modifiers);
+        if (direction is KeyboardMoveDirection moveDirection)
         {
-            KeyboardMoveDirection direction = (args.Key, control, alt) switch
-            {
-                (Key.Up, false, true) => KeyboardMoveDirection.SiblingUp,
-                (Key.Down, false, true) => KeyboardMoveDirection.SiblingDown,
-                (Key.Down, true, false) => KeyboardMoveDirection.IntoFollowingContainer,
-                (Key.Up, true, false) => KeyboardMoveDirection.OutOfContainer,
-                _ => KeyboardMoveDirection.SiblingDown
-            };
-            KeyboardMoveResult result = _model.MoveSelectedByKeyboard(direction);
-            PresentKeyboardMove(result);
+            ExecuteSelectedKeyboardMove(moveDirection);
             args.Handled = true;
             return;
         }
         if (!_model.IsExpanded(_model.SelectedBlockId ?? "") &&
-            args.Key == Key.Enter)
+            key == Key.Enter)
         {
             _model.ToggleExpanded(_model.SelectedBlockId ?? "");
             args.Handled = true;
             return;
         }
-        bool handled = args.Key switch
+        bool handled = key switch
         {
             Key.Up => SelectDocumentBlock(-1),
             Key.Down => SelectDocumentBlock(1),
@@ -2700,6 +2763,52 @@ public partial class RuleEditorWindow : Window
             args.Handled = true;
             FocusSelected();
         }
+    }
+
+    internal static KeyboardMoveDirection? ResolveKeyboardMoveDirection(
+        Key key, Key systemKey, ModifierKeys modifiers)
+    {
+        Key effectiveKey = key == Key.System ? systemKey : key;
+        bool control = modifiers.HasFlag(ModifierKeys.Control);
+        bool alt = modifiers.HasFlag(ModifierKeys.Alt);
+        if (control == alt)
+        {
+            return null;
+        }
+        return (effectiveKey, control, alt) switch
+        {
+            (Key.Up, false, true) => KeyboardMoveDirection.SiblingUp,
+            (Key.Down, false, true) => KeyboardMoveDirection.SiblingDown,
+            (Key.Down, true, false) => KeyboardMoveDirection.IntoFollowingContainer,
+            (Key.Up, true, false) => KeyboardMoveDirection.OutOfContainer,
+            _ => null
+        };
+    }
+
+    internal static bool IsKeyboardMoveOwnedByFieldOrControl(DependencyObject? focused) =>
+        focused is TextBox or ComboBox or Button;
+
+    private static bool InteractiveBlockDescendant(
+        DependencyObject? source, DependencyObject card)
+    {
+        for (DependencyObject? current = source;
+             current is not null && !ReferenceEquals(current, card);
+             current = VisualTreeHelper.GetParent(current))
+        {
+            if (current is TextBox or ComboBox or Button ||
+                current is FrameworkElement { Tag: "BlockParameterChip" })
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    internal KeyboardMoveResult ExecuteSelectedKeyboardMove(KeyboardMoveDirection direction)
+    {
+        KeyboardMoveResult result = _model.MoveSelectedByKeyboard(direction);
+        PresentKeyboardMove(result);
+        return result;
     }
 
     private void PresentKeyboardMove(KeyboardMoveResult result)
@@ -3353,5 +3462,6 @@ public partial class RuleEditorWindow : Window
         value.Length <= length ? value : value[..length] + "…";
 
     private sealed record BlockVisualTag(StepDefinition Block, BlockSequenceAddress Address, int Index = 0);
-    private sealed record MarkerInfo(BlockDropTarget Target, Border Line);
+    private sealed record MarkerInfo(
+        BlockDropTarget Target, DropTargetMarker Marker, Border Line);
 }

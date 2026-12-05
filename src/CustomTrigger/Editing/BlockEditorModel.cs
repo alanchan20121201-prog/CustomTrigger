@@ -75,6 +75,8 @@ public sealed class BlockEditorModel
     public bool IsDragging { get; private set; }
     public bool DeleteOnDrop { get; private set; }
     public double DragDistanceFromCanvas { get; private set; }
+    public int UndoCount => _undo.Count;
+    public int RedoCount => _redo.Count;
     public IReadOnlySet<string> ExpandedBlockIds => _expanded;
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
@@ -429,15 +431,10 @@ public sealed class BlockEditorModel
         StepDefinition? preceding = sourceIndex > 0
             ? location.Sequence[sourceIndex - 1]
             : null;
-        StepDefinition? following = sourceIndex + 1 < location.Sequence.Count
-            ? location.Sequence[sourceIndex + 1]
-            : null;
         StepDefinition? container = preceding is not null &&
                                    RuleTypes.ContainerTypes.Contains(preceding.Type)
             ? preceding
-            : following is not null && RuleTypes.ContainerTypes.Contains(following.Type)
-                ? following
-                : null;
+            : null;
         if (container is null)
         {
             return new(false, false, "上方沒有可放入的容器。", selected.Id);

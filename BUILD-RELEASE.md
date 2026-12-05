@@ -319,6 +319,42 @@ Run that complete clean sequence independently into temporary comparison
 directories, then once into `dist\CustomTrigger-m15-rc5`. Compare
 `CustomTrigger.exe`, `CustomTrigger.dll`, and the sorted package manifest.
 
+## rc6 reproducible clean build
+
+rc6 retains the pinned **10.0.401** SDK and the deterministic, no-symbol build
+controls. It changes V-001 marker targeting and V-006 keyboard routing without
+replacing rc5 visuals, stable AutomationIds, or the UIA failure dump. Publish
+only into the new directory `dist\CustomTrigger-m15-rc6`; every earlier
+directory remains protected.
+
+```powershell
+$repo = (Resolve-Path '.').Path
+$out = Join-Path $repo 'dist\CustomTrigger-m15-rc6'
+if (Test-Path -LiteralPath $out) {
+    throw "Refusing to overwrite $out"
+}
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+    -File (Join-Path $repo 'scripts\clean-rc6-build.ps1') `
+    -RepositoryRoot $repo
+dotnet publish (Join-Path $repo 'src\CustomTrigger\CustomTrigger.csproj') `
+    -c Release -r win-x64 --self-contained true `
+    -p:PublishSingleFile=false -p:PublishTrimmed=false `
+    -p:DebugType=None -p:DebugSymbols=false `
+    -p:Deterministic=true -p:ContinuousIntegrationBuild=true `
+    -p:DeterministicSourcePaths=true -p:EnableSourceLink=false `
+    -p:PublishRepositoryUrl=false `
+    -p:IncludeSourceRevisionInInformationalVersion=false `
+    -p:InformationalVersion=1.1.0 `
+    -p:PathMap="$repo=/source" `
+    -o $out
+```
+
+For rc6 evidence, run the clean sequence independently into two temporary
+sibling output directories and compare `CustomTrigger.exe`, `CustomTrigger.dll`,
+and the sorted publish manifest. Then clean once more and publish the single
+authorized rc6 directory. The final package manifest and `SHA256SUMS.txt` are
+generated only after its eight offscreen captures exist.
+
 ---
 
 ## 10. 實測記錄（2026-12-05，G3 打包已執行）

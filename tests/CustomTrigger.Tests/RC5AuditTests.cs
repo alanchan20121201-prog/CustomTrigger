@@ -215,6 +215,16 @@ internal static partial class Program
                 RuleEditorWindow.DropTargetAutomationId(rootTarget));
             Equal("Editor.Sequence.Block.drag_container.Body.0",
                 RuleEditorWindow.DropTargetAutomationId(bodyTarget));
+            DropTargetMarkerHit rootFront = new(
+                new BlockDropTarget(new BlockSequenceAddress(null, BlockSequenceKind.Root), 0),
+                new WpfRect(0, 97, 920, 4));
+            DropTargetMarkerHit rootSecond = new(
+                new BlockDropTarget(new BlockSequenceAddress(null, BlockSequenceKind.Root), 1),
+                new WpfRect(0, 145, 920, 4));
+            Equal(rootFront.Target, RuleEditorWindow.ResolveMarkerDropTarget(
+                new WpfPoint(460, 99), [rootFront, rootSecond]));
+            Equal(rootSecond.Target, RuleEditorWindow.ResolveMarkerDropTarget(
+                new WpfPoint(460, 147), [rootFront, rootSecond]));
             True(VisualDescendants<DropTargetMarker>(responsive.BlocksPanel).Any(marker =>
                     AutomationProperties.GetAutomationId(marker) == "Editor.Sequence.Root.0"),
                 "Root drop markers must expose stable AutomationIds.");
