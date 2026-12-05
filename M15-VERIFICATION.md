@@ -54,13 +54,34 @@ The final Tech Lead ruling was applied as follows:
 - `src/CustomTrigger/RuleEditorWindow.xaml.cs`
 - `src/CustomTrigger/Services/HistoryViewLogic.cs`
 - `src/CustomTrigger/Themes/SemanticTokens.xaml`
+- `src/CustomTrigger/CustomTrigger.csproj`
+- `src/CustomTrigger/app.manifest`
 - `tests/CustomTrigger.Tests/M1Tests.cs`
+- `tests/CustomTrigger.Tests/M15ManifestTests.cs`
 - `tests/CustomTrigger.Tests/M15Tests.cs`
 - `tests/CustomTrigger.Tests/Program.cs`
 - `DESIGN.md`
 - `VISUAL-DESIGN.md`
 - `M15-VERIFICATION.md`
 - `scripts/verify-m15-static.ps1`
+
+## D-M15-01 DPI manifest remediation
+
+`src/CustomTrigger/app.manifest` preserves the existing `MyApplication.app`
+assembly identity and `asInvoker` trust declaration while adding
+`dpiAware=true/pm` and `dpiAwareness=PerMonitorV2`. The project embeds it through
+`ApplicationManifest`.
+
+`built EXE RT_MANIFEST PerMonitorV2` is part of the normal suite. It opens the
+built `CustomTrigger.exe` as a data file, extracts resource name `1` of type
+`RT_MANIFEST` (`24`) through Win32 resource APIs, parses the PE resource, and
+asserts the identity, trust, `true/pm`, and `PerMonitorV2` values. It therefore
+tests the embedded executable resource rather than the source manifest.
+
+The D-M15-01 Release build completed with 0 warnings and 0 errors. Its headless
+suite completed with 72 passed, 0 failed, and 1 deferred foreground WPF smoke.
+No foreground WPF smoke, application launch, keyboard or mouse input, or real
+DPI observation was performed.
 
 ## Acceptance mapping
 
@@ -155,7 +176,7 @@ automation, DPI observation, or visual measurement and are intentionally deferre
 
 ## Candidate
 
-Candidate directory: `dist/CustomTrigger-m15-rc`
+Candidate directory: `dist/CustomTrigger-m15-rc2`
 
 The candidate is published only after this report and all source/tests are committed.
 Its EXE SHA-256, managed DLL SHA-256, sorted full-package manifest SHA-256, and package

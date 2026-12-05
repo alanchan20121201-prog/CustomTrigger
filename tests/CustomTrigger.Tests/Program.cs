@@ -67,6 +67,7 @@ internal static partial class Program
         {
             await RunAsync("M1 empty-state WPF smoke", TestM15UiSmokeAsync);
         }
+        await RunAsync("built EXE RT_MANIFEST PerMonitorV2", TestBuiltExeManifestAsync);
         await RunAsync("no network/telemetry source paths", TestNoNetworkCodeAsync);
         await RunAsync("V-001 drag insertion", TestV001Async);
         await RunAsync("V-002 drag into container", TestV002Async);
