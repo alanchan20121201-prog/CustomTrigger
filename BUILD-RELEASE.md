@@ -429,6 +429,45 @@ captures with `--capture`, run the packaged-capture audit and
 `scripts\verify-rc8-package.ps1 -BuildCommit <commit>`, and write the package
 manifest and `SHA256SUMS.txt` only after captures exist.
 
+## rc9 reproducible clean build
+
+rc9 keeps the pinned **10.0.401** SDK and deterministic no-symbol publish
+settings. It enforces exact 40/64-DIP row frames, 16-DIP child-frame
+indentation, 32-DIP hit targets around unchanged chip/icon visuals, bounded
+multiline path fields, current-path status depth, fifth-level reveal and
+insertion, deterministic post-move focus, and screen-safe wrapped tooltips.
+Publish only into `dist\CustomTrigger-m15-rc9`; rc8 and every earlier package
+remain immutable.
+
+```powershell
+$repo = (Resolve-Path '.').Path
+$out = Join-Path $repo 'dist\CustomTrigger-m15-rc9'
+if (Test-Path -LiteralPath $out) {
+    throw "Refusing to overwrite $out"
+}
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+    -File (Join-Path $repo 'scripts\clean-rc9-build.ps1') `
+    -RepositoryRoot $repo
+dotnet publish (Join-Path $repo 'src\CustomTrigger\CustomTrigger.csproj') `
+    -c Release -r win-x64 --self-contained true `
+    -p:PublishSingleFile=false -p:PublishTrimmed=false `
+    -p:DebugType=None -p:DebugSymbols=false `
+    -p:Deterministic=true -p:ContinuousIntegrationBuild=true `
+    -p:DeterministicSourcePaths=true -p:EnableSourceLink=false `
+    -p:PublishRepositoryUrl=false `
+    -p:IncludeSourceRevisionInInformationalVersion=false `
+    -p:InformationalVersion=1.1.0 `
+    -p:PathMap="$repo=/source" `
+    -o $out
+```
+
+For rc9 evidence, publish independently into two temporary sibling directories
+and require identical sorted manifests and file aggregates. Then clean and
+publish the single authorized rc9 directory. Generate the eight offscreen
+captures with `--capture`, run the packaged-capture audit and
+`scripts\verify-rc9-package.ps1 -BuildCommit <commit>`, and write the package
+manifest and `SHA256SUMS.txt` only after captures exist.
+
 ---
 
 ## 10. 實測記錄（2026-12-05，G3 打包已執行）

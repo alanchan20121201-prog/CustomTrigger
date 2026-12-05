@@ -287,7 +287,8 @@ internal static partial class Program
                 StringComparison.Ordinal) &&
              source.Contains("TriggerRow.MaxHeight = M15DesignSystem.BlockRowMaxHeight",
                 StringComparison.Ordinal) &&
-             source.Contains("TriggerRow.Height = double.NaN", StringComparison.Ordinal),
+             source.Contains("TriggerRow.Height = M15DesignSystem.BlockRowHeight",
+                 StringComparison.Ordinal),
             "A trigger row must remain adaptive at 40/64px while its chip toggles parameters.");
         True(source.Contains("Style = (Style)FindResource(\"ChipButton\")",
                 StringComparison.Ordinal) &&

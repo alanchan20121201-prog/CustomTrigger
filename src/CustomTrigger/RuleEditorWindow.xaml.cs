@@ -47,6 +47,8 @@ public partial class RuleEditorWindow : Window
     private readonly BlockEditorModel _model;
     private readonly List<MarkerInfo> _markers = [];
     private readonly Dictionary<string, Border> _blockCards = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Border> _blockCardOutlines =
+        new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, BlockCardContext> _blockCardContexts =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, WpfRectangle> _containerOutlines =
@@ -271,6 +273,7 @@ public partial class RuleEditorWindow : Window
         foreach (string id in cardIds)
         {
             _blockCards.Remove(id);
+            _blockCardOutlines.Remove(id);
             _blockCardContexts.Remove(id);
             _containerOutlines.Remove(id);
         }
@@ -284,10 +287,21 @@ public partial class RuleEditorWindow : Window
             bool selected = id.Equals(_model.SelectedBlockId,
                 StringComparison.OrdinalIgnoreCase);
             bool hasError = _lastValidation?.Issues.Any(issue => issue.BlockId == id) == true;
-            card.BorderThickness = new Thickness(hasError || selected ? 2 : 1);
-            card.BorderBrush = hasError
+            card.BorderThickness = new Thickness(0);
+            card.BorderBrush = Brushes.Transparent;
+            SetCardOutline(id, hasError
                 ? (Brush)FindResource("DangerBrush")
-                : selected ? (Brush)FindResource("PrimaryBrush") : (Brush)FindResource("BorderBrush");
+                : selected ? (Brush)FindResource("PrimaryBrush") : (Brush)FindResource("BorderBrush"),
+                hasError || selected ? 2 : 1);
+        }
+    }
+
+    private void SetCardOutline(string blockId, Brush brush, double thickness)
+    {
+        if (_blockCardOutlines.TryGetValue(blockId, out Border? outline))
+        {
+            outline.BorderBrush = brush;
+            outline.BorderThickness = new Thickness(thickness);
         }
     }
 
@@ -1231,7 +1245,7 @@ public partial class RuleEditorWindow : Window
     {
         TriggerRowContent.Children.Clear();
         _triggerChipButtons.Clear();
-        TriggerRow.Height = double.NaN;
+        TriggerRow.Height = M15DesignSystem.BlockRowHeight;
         TriggerRow.MinHeight = M15DesignSystem.BlockRowHeight;
         TriggerRow.MaxHeight = M15DesignSystem.BlockRowMaxHeight;
         Grid grid = new();
@@ -1261,6 +1275,23 @@ public partial class RuleEditorWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 4, 0),
             ClipToBounds = true
+        };
+        content.SizeChanged += (_, args) =>
+        {
+            if (args.NewSize.Width <= 0)
+            {
+                return;
+            }
+            content.Measure(new System.Windows.Size(args.NewSize.Width,
+                double.PositiveInfinity));
+            double targetHeight = content.DesiredSize.Height >=
+                                  M15DesignSystem.BlockRowMaxHeight
+                ? M15DesignSystem.BlockRowMaxHeight
+                : M15DesignSystem.BlockRowHeight;
+            if (!TriggerRow.Height.Equals(targetHeight))
+            {
+                TriggerRow.Height = targetHeight;
+            }
         };
         if (HasSelectedTrigger)
         {
@@ -1413,7 +1444,8 @@ public partial class RuleEditorWindow : Window
             ? "WarningBrush"
             : "SuccessBrush");
         BlockCountText.Text =
-            $"{_model.BlockCount} 塊 · {MaximumDepth(_model.Rule.Blocks)} 層";
+            $"{_model.BlockCount} 塊 · " +
+            $"{M15DesignSystem.LayerCount(_model.Rule.Blocks, _model.SelectedBlockId)} 層";
         StatusMessageText.Text = TriggerSummary();
     }
 
@@ -1479,19 +1511,17 @@ public partial class RuleEditorWindow : Window
         ScrollableCard card = new()
         {
             Background = (Brush)FindResource("SurfaceBrush"),
-            BorderBrush = hasError
-                ? (Brush)FindResource("DangerBrush")
-                : selected ? (Brush)FindResource("PrimaryBrush") : (Brush)FindResource("BorderBrush"),
-            BorderThickness = new Thickness(hasError || selected ? 2 : 1),
+            BorderBrush = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(0),
             MinHeight = M15DesignSystem.BlockRowHeight,
             MaxHeight = expanded
                 ? container ? double.PositiveInfinity : M15DesignSystem.BlockMaxHeight
                 : M15DesignSystem.BlockRowMaxHeight,
-            Margin = new Thickness(depth * M15DesignSystem.IndentStep, 0, 0,
-                M15DesignSystem.BlockGap),
+            Margin = new Thickness(0, 0, 0, M15DesignSystem.BlockGap),
             Focusable = true,
+            UseLayoutRounding = false,
             Tag = new BlockVisualTag(block, address, index)
         };
         AutomationProperties.SetName(card,
@@ -1514,17 +1544,26 @@ public partial class RuleEditorWindow : Window
         };
 
         Grid outer = new() { ClipToBounds = true };
-        outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+        outer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3) });
         outer.ColumnDefinitions.Add(new ColumnDefinition());
+        outer.Children.Add(new Border
+        {
+            Width = 2,
+            Background = depth > 0
+                ? (Brush)FindResource("BorderStrongBrush")
+                : Brushes.Transparent,
+            Visibility = depth > 0 ? Visibility.Visible : Visibility.Collapsed
+        });
         outer.Children.Add(new Border
         {
             Background = CategoryBrush(block.Type),
             CornerRadius = new CornerRadius(10, 0, 0, 10)
         });
-        Grid.SetColumn(outer.Children[0], 0);
+        Grid.SetColumn(outer.Children[1], 1);
 
         StackPanel body = new();
-        Grid.SetColumn(body, 1);
+        Grid.SetColumn(body, 2);
         Grid header = new()
         {
             MinHeight = M15DesignSystem.BlockRowHeight,
@@ -1599,8 +1638,11 @@ public partial class RuleEditorWindow : Window
         if (hasError)
         {
             Border warning = ParameterChip("!");
-            warning.Background = (Brush)FindResource("DangerTintBrush");
-            warning.BorderBrush = (Brush)FindResource("DangerBrush");
+            if (warning.Child is Border visual)
+            {
+                visual.Background = (Brush)FindResource("DangerTintBrush");
+                visual.BorderBrush = (Brush)FindResource("DangerBrush");
+            }
             warning.ToolTip = "這個積木有驗證錯誤";
             AutomationProperties.SetName(warning, "積木錯誤");
             titleArea.Children.Add(warning);
@@ -1629,10 +1671,9 @@ public partial class RuleEditorWindow : Window
         Grid.SetColumn(titleArea, 1);
         header.Children.Add(titleArea);
 
-        StackPanel actions = new()
+        Canvas actions = new()
         {
             Width = M15DesignSystem.BlockActionReserve,
-            Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Height = M15DesignSystem.BlockRowHeight
@@ -1642,6 +1683,7 @@ public partial class RuleEditorWindow : Window
             Content = LucideIcons.Create("plus", 14,
                 (Brush)FindResource("TextSecondaryBrush")),
             Style = (Style)FindResource("MiniIconButton"),
+            HorizontalContentAlignment = HorizontalAlignment.Left,
             Opacity = 0,
             ToolTip = "在此積木後插入"
         };
@@ -1654,6 +1696,9 @@ public partial class RuleEditorWindow : Window
             _model.SetInsertionTarget(target);
             OpenPlusPanel(PlusPanelTab.Blocks, target, plus, panelOpenedByControlF: false);
         };
+        Canvas.SetLeft(plus, 0);
+        Canvas.SetTop(plus, (M15DesignSystem.BlockRowHeight -
+                            M15DesignSystem.MinimumHitTarget) / 2);
         actions.Children.Add(plus);
 
         Button more = new()
@@ -1661,10 +1706,12 @@ public partial class RuleEditorWindow : Window
             Content = LucideIcons.Create("ellipsis", 14,
                 (Brush)FindResource("TextSecondaryBrush")),
             Style = (Style)FindResource("MiniIconButton"),
+            HorizontalContentAlignment = HorizontalAlignment.Right,
             Opacity = 0,
             ToolTip = "更多積木操作"
         };
         AutomationProperties.SetName(more, $"{typeName.Text}更多操作");
+        AutomationProperties.SetAutomationId(more, $"Block.{block.Id}.More");
         ContextMenu menu = new();
         MenuItem up = new() { Header = "上移", IsEnabled = index > 0 };
         up.Click += (_, _) =>
@@ -1704,6 +1751,10 @@ public partial class RuleEditorWindow : Window
             menu.PlacementTarget = more;
             menu.IsOpen = true;
         };
+        Canvas.SetLeft(more, M15DesignSystem.BlockActionReserve -
+                            M15DesignSystem.MinimumHitTarget);
+        Canvas.SetTop(more, (M15DesignSystem.BlockRowHeight -
+                             M15DesignSystem.MinimumHitTarget) / 2);
         actions.Children.Add(more);
         Grid.SetColumn(actions, 2);
         header.Children.Add(actions);
@@ -1803,6 +1854,19 @@ public partial class RuleEditorWindow : Window
             outer.Children.Add(outline);
             _containerOutlines[block.Id] = outline;
         }
+        Border selectionOutline = new()
+        {
+            BorderBrush = hasError
+                ? (Brush)FindResource("DangerBrush")
+                : selected ? (Brush)FindResource("PrimaryBrush") : (Brush)FindResource("BorderBrush"),
+            BorderThickness = new Thickness(hasError || selected ? 2 : 1),
+            CornerRadius = new CornerRadius(10),
+            IsHitTestVisible = false,
+            Tag = "BlockCardOutline"
+        };
+        System.Windows.Controls.Panel.SetZIndex(selectionOutline, 11);
+        outer.Children.Add(selectionOutline);
+        _blockCardOutlines[block.Id] = selectionOutline;
         card.Child = outer;
         _blockCards[block.Id] = card;
         _blockCardContexts[block.Id] =
@@ -1819,7 +1883,8 @@ public partial class RuleEditorWindow : Window
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(12),
             Background = (Brush)FindResource("SurfaceAltBrush"),
-            MaxHeight = container ? double.PositiveInfinity : M15DesignSystem.BlockMaxHeight
+            MaxHeight = container ? double.PositiveInfinity : M15DesignSystem.BlockMaxHeight,
+            Margin = new Thickness(-(2 + 3), 0, 0, 0)
         };
         StackPanel parameters = new();
         BuildParameters(parameters, block, summary);
@@ -1843,25 +1908,37 @@ public partial class RuleEditorWindow : Window
     private Border ParameterChip(string text) => new()
     {
         Tag = "BlockParameterChip",
-        Height = 20,
+        Height = M15DesignSystem.MinimumHitTarget,
+        MinWidth = M15DesignSystem.MinimumHitTarget,
         MaxWidth = M15DesignSystem.ChipMaxWidth,
-        Padding = new Thickness(6, 0, 6, 0),
+        Padding = new Thickness(0),
         Margin = new Thickness(4, 0, 0, 0),
-        CornerRadius = new CornerRadius(6),
-        Background = (Brush)FindResource("SurfaceSunkenBrush"),
-        BorderBrush = (Brush)FindResource("BorderSoftBrush"),
-        BorderThickness = new Thickness(1),
+        Background = Brushes.Transparent,
+        BorderBrush = Brushes.Transparent,
+        BorderThickness = new Thickness(0),
         VerticalAlignment = VerticalAlignment.Center,
         ToolTip = text,
-        Child = new TextBlock
+        Child = new Border
         {
-            Text = text,
-            FontSize = 12,
-            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            Tag = "BlockParameterChipVisual",
+            Height = M15DesignSystem.ChipHeight,
+            MaxWidth = M15DesignSystem.ChipMaxWidth,
+            Padding = new Thickness(6, 0, 6, 0),
+            CornerRadius = new CornerRadius(6),
+            Background = (Brush)FindResource("SurfaceSunkenBrush"),
+            BorderBrush = (Brush)FindResource("BorderSoftBrush"),
+            BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            TextWrapping = TextWrapping.NoWrap,
-            MaxWidth = M15DesignSystem.ChipMaxWidth - 14
+            Child = new TextBlock
+            {
+                Text = text,
+                FontSize = 12,
+                Foreground = (Brush)FindResource("TextSecondaryBrush"),
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = TextWrapping.NoWrap,
+                MaxWidth = M15DesignSystem.ChipMaxWidth - 14
+            }
         }
     };
 
@@ -1901,17 +1978,7 @@ public partial class RuleEditorWindow : Window
         BlockSequenceAddress address = new(block.Id, kind, branchIndex);
         IReadOnlyList<StepDefinition>? sequence = SequenceFor(block, kind, branchIndex);
         Grid outer = new() { Tag = address, MinHeight = 34 };
-        outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2) });
-        outer.ColumnDefinitions.Add(new ColumnDefinition());
-        outer.Children.Add(new Border
-        {
-            Width = 2,
-            Background = CategoryBrush(block.Type),
-            Opacity = 0.4,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 6, 0, 6)
-        });
-        StackPanel content = new() { Margin = new Thickness(14, 6, 0, 0) };
+        StackPanel content = new() { Margin = new Thickness(4, 6, 0, 0) };
         content.Children.Add(new Border
         {
             Height = 24,
@@ -1957,7 +2024,6 @@ public partial class RuleEditorWindow : Window
         };
         childPanel.Children.Add(add);
         content.Children.Add(childPanel);
-        Grid.SetColumn(content, 1);
         outer.Children.Add(content);
         DropTargetMarker bodyMarker = new()
         {
@@ -2245,6 +2311,8 @@ public partial class RuleEditorWindow : Window
     private FrameworkElement BlockField(StackPanel _, StepDefinition block, string key, string label,
         Action changed, double width, bool multiline = false)
     {
+        bool multilineField = multiline ||
+            key is "path" or "workingDir" or "source" or "destination";
         StackPanel wrapper = new() { Margin = new Thickness(0, 0, 0, 6) };
         wrapper.Children.Add(new TextBlock
         {
@@ -2258,15 +2326,17 @@ public partial class RuleEditorWindow : Window
             Text = block.Params[key]?.ToString() ?? "",
             Width = width,
             HorizontalAlignment = HorizontalAlignment.Left,
-            AcceptsReturn = multiline,
-            TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
-            Height = multiline ? double.NaN : M15DesignSystem.FieldHeight,
+            AcceptsReturn = multilineField,
+            TextWrapping = multilineField ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            Height = multilineField ? double.NaN : M15DesignSystem.FieldHeight,
             MinHeight = M15DesignSystem.FieldHeight,
-            MaxHeight = multiline ? M15DesignSystem.FieldMaxHeight : M15DesignSystem.FieldHeight,
-            VerticalScrollBarVisibility = multiline
+            MaxHeight = multilineField
+                ? M15DesignSystem.FieldMaxHeight
+                : M15DesignSystem.FieldHeight,
+            VerticalScrollBarVisibility = multilineField
                 ? ScrollBarVisibility.Auto
                 : ScrollBarVisibility.Hidden,
-            VerticalContentAlignment = multiline
+            VerticalContentAlignment = multilineField
                 ? VerticalAlignment.Top
                 : VerticalAlignment.Center
         };
@@ -2541,6 +2611,7 @@ public partial class RuleEditorWindow : Window
             _endingDrag = false;
         }
         RebuildCanvas();
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(FocusSelected));
     }
 
     private void FreezeDragRowHeights()
@@ -2720,11 +2791,11 @@ public partial class RuleEditorWindow : Window
         }
         foreach ((string id, Border card) in _blockCards)
         {
-            card.BorderBrush = target?.Address.ParentBlockId == id
+            SetCardOutline(id, target?.Address.ParentBlockId == id
                 ? (Brush)FindResource("AccentBrush")
                 : card.Tag is BlockVisualTag tag && tag.Block.Id == _model.SelectedBlockId
                     ? (Brush)FindResource("AccentBrush")
-                    : (Brush)FindResource("LineBrush");
+                    : (Brush)FindResource("LineBrush"), 1);
         }
         foreach ((string id, WpfRectangle outline) in _containerOutlines)
         {
@@ -3022,10 +3093,39 @@ public partial class RuleEditorWindow : Window
         }
     }
 
+    internal bool RevealAndFocusBlock(string blockId)
+    {
+        if (BlockEditorModel.FindBlock(_model.Rule.Blocks, blockId) is null)
+        {
+            return false;
+        }
+        _model.Select(blockId);
+        FocusSelected();
+        return _blockCards.TryGetValue(blockId, out Border? card) &&
+               card.IsKeyboardFocusWithin;
+    }
+
     private void FocusSelected()
     {
-        if (_model.SelectedBlockId is not null &&
-            _blockCards.TryGetValue(_model.SelectedBlockId, out Border? card))
+        if (_model.SelectedBlockId is null)
+        {
+            return;
+        }
+
+        List<string> ancestorIds = [];
+        string currentId = _model.SelectedBlockId;
+        while (BlockEditorModel.LocateBlock(_model.Rule.Blocks, currentId) is
+               { Address.ParentBlockId: string parentId })
+        {
+            ancestorIds.Insert(0, parentId);
+            currentId = parentId;
+        }
+        foreach (string ancestorId in ancestorIds)
+        {
+            _model.SetExpanded(ancestorId, true);
+        }
+
+        if (_blockCards.TryGetValue(_model.SelectedBlockId, out Border? card))
         {
             card.Focus();
             card.BringIntoView();
@@ -3191,10 +3291,10 @@ public partial class RuleEditorWindow : Window
         foreach ((string id, Border card) in _blockCards)
         {
             bool hasError = issues.Any(issue => issue.BlockId == id);
-            card.BorderBrush = hasError ? Brushes.Red :
+            card.BorderThickness = new Thickness(0);
+            SetCardOutline(id, hasError ? Brushes.Red :
                 id == _model.SelectedBlockId ? (Brush)FindResource("AccentBrush") :
-                (Brush)FindResource("LineBrush");
-            card.BorderThickness = new Thickness(hasError ? 2 : 1);
+                (Brush)FindResource("LineBrush"), hasError ? 2 : 1);
         }
     }
 
@@ -3464,14 +3564,6 @@ public partial class RuleEditorWindow : Window
             _ => []
         };
         return chips.Where(chip => !string.IsNullOrWhiteSpace(chip)).ToList();
-    }
-
-    private static int MaximumDepth(IEnumerable<StepDefinition> blocks)
-    {
-        List<StepDefinition> root = blocks.ToList();
-        return root.Count == 0
-            ? 1
-            : root.Select(block => BlockEditorModel.DepthOfBlock(root, block) + 1).DefaultIfEmpty(1).Max();
     }
 
     internal static string DropTargetAutomationId(BlockDropTarget target) =>

@@ -11,6 +11,8 @@ namespace CustomTrigger.UI;
 public sealed class AdaptiveChipPanel : System.Windows.Controls.Panel
 {
     private const double RowHeight = M15DesignSystem.BlockRowHeight;
+    private const double TwoRowHeight = M15DesignSystem.BlockRowMaxHeight;
+    private const double HitTargetHeight = M15DesignSystem.MinimumHitTarget;
     private const double TitleChipGap = 8;
 
     protected override System.Windows.Size MeasureOverride(System.Windows.Size availableSize)
@@ -78,7 +80,7 @@ public sealed class AdaptiveChipPanel : System.Windows.Controls.Panel
         }
 
         return new System.Windows.Size(width,
-            secondLine ? M15DesignSystem.BlockRowMaxHeight : RowHeight);
+            secondLine ? TwoRowHeight : RowHeight);
     }
 
     protected override System.Windows.Size ArrangeOverride(System.Windows.Size finalSize)
@@ -116,7 +118,9 @@ public sealed class AdaptiveChipPanel : System.Windows.Controls.Panel
                 secondLine = true;
                 x = secondLineX;
             }
-            double y = secondLine ? RowHeight : 0;
+            double lineTop = secondLine ? HitTargetHeight : (RowHeight - HitTargetHeight) / 2;
+            double y = lineTop +
+                Math.Max(0, (HitTargetHeight - chip.DesiredSize.Height) / 2);
             chip.Arrange(new Rect(x, y, Math.Max(0, Math.Min(chipWidth, width - x)),
                 Math.Min(chip.DesiredSize.Height, RowHeight)));
             if (secondLine)

@@ -113,9 +113,10 @@
                             CornerRadius="{StaticResource RadiusBlock}"
                             Background="{StaticResource SurfaceBrush}"
                             BorderBrush="{StaticResource BorderStrongBrush}"
-                            BorderThickness="1"
+                            BorderThickness="0"
                             AutomationProperties.AutomationId="Editor.Trigger"
                             Focusable="True"
+                            UseLayoutRounding="False"
                             MouseLeftButtonUp="TriggerRow_MouseLeftButtonUp">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -127,6 +128,11 @@
                                     CornerRadius="2" />
                             <Grid x:Name="TriggerRowContent" Grid.Column="1"
                                   Margin="4,0,0,0" />
+                            <Border Grid.ColumnSpan="2"
+                                    BorderBrush="{StaticResource BorderStrongBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource RadiusBlock}"
+                                    IsHitTestVisible="False" />
                         </Grid>
                     </Border>
 

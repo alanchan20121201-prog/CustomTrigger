@@ -85,8 +85,10 @@ internal static partial class Program
             ScrollableCard selectedCard = VisualDescendants<ScrollableCard>(root)
                 .Single(card => AutomationProperties.GetAutomationId(card) ==
                                 $"Block.{rule.Blocks[1].Id}");
-            Equal(2d, selectedCard.BorderThickness.Left);
-            SolidColorBrush selectedBrush = (SolidColorBrush)selectedCard.BorderBrush;
+            Border selectedOutline = VisualDescendants<Border>(selectedCard)
+                .Single(candidate => Equals(candidate.Tag, "BlockCardOutline"));
+            Equal(2d, selectedOutline.BorderThickness.Left);
+            SolidColorBrush selectedBrush = (SolidColorBrush)selectedOutline.BorderBrush;
             Equal(MediaColor.FromRgb(0x25, 0x63, 0xEB), selectedBrush.Color);
 
             WpfButton add = VisualDescendants<WpfButton>(root)

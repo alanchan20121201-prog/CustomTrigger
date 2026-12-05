@@ -197,7 +197,7 @@ internal static partial class Program
         True(result.Issues.Any(issue => issue.BlockId == "folder"), "Error must locate the block.");
         string source = File.ReadAllText(Path.Combine(FindProjectRoot(), "src", "CustomTrigger",
             "RuleEditorWindow.xaml.cs"));
-        True(source.Contains("card.BorderBrush = hasError ? Brushes.Red", StringComparison.Ordinal),
+        True(source.Contains("SetCardOutline(id, hasError ? Brushes.Red", StringComparison.Ordinal),
             "Invalid blocks must use a red frame.");
         True(source.Contains("按下方錯誤可跳轉至積木", StringComparison.Ordinal),
             "Top error summary should offer jump links.");

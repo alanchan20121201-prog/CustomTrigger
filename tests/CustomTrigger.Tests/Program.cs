@@ -97,6 +97,9 @@ internal static partial class Program
         await RunAsync("RC7 eight-capture stray-line regression", TestRc7OffscreenCaptureRegressionAsync);
         await RunAsync("RC8 instance isolation and deterministic expansion", TestRc8InstanceStateIsolationAsync);
         await RunAsync("RC8 deferred expansion and marker layout", TestRc8DeferredExpansionAndLayoutAsync);
+        await RunAsync("RC9 row, hit-target, field, tooltip, and token contracts", TestRc9LayoutAndAccessibilityAsync);
+        await RunAsync("RC9 depth-five insertion, reveal, and focus recovery", TestRc9DepthAndFocusAsync);
+        await RunAsync("RC9 16-DIP outer-frame child indentation", TestRc9OuterFrameIndentAsync);
         if (headless)
         {
             Console.WriteLine("SKIP  M1 WPF smoke (--headless: foreground UI tests are deferred)");

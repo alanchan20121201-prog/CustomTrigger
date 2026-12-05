@@ -92,7 +92,7 @@ internal static partial class Program
             panel.Measure(new WpfSize(120, double.PositiveInfinity));
             panel.Arrange(new WpfRect(0, 0, 120, panel.DesiredSize.Height));
             Equal(64d, panel.DesiredSize.Height);
-            Equal(40d, second.TranslatePoint(new WpfPoint(0, 0), panel).Y);
+            Equal(38d, second.TranslatePoint(new WpfPoint(0, 0), panel).Y);
         });
 
         string root = FindProjectRoot();

@@ -39,7 +39,7 @@
     <Color x:Key="SuccessColor">#FF0F7A52</Color>
     <Color x:Key="SuccessTintColor">#FFE7F6EF</Color>
     <Color x:Key="WarningColor">#FFB45309</Color>
-    <Color x:Key="WarningTintColor">#FFFEF3E2</Color>
+    <Color x:Key="WarningTintColor">#FFFDF3E4</Color>
     <Color x:Key="DangerColor">#FFC03030</Color>
     <Color x:Key="DangerTintColor">#FFFDECEC</Color>
     <Color x:Key="InfoColor">#FF2563EB</Color>
@@ -149,6 +149,7 @@
     <sys:Double x:Key="FieldHeight">32</sys:Double>
     <sys:Double x:Key="FieldMaxHeight">96</sys:Double>
     <sys:Double x:Key="ParamsMaxHeight">360</sys:Double>
+    <sys:Double x:Key="ToolTipMaxWidth">360</sys:Double>
     <sys:Double x:Key="IndentStep">16</sys:Double>
     <sys:Double x:Key="PanelWidth">560</sys:Double>
     <sys:Double x:Key="PanelMaxHeight">620</sys:Double>
@@ -283,6 +284,18 @@
         <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
     </Style>
 
+    <DataTemplate x:Key="WrappedToolTipTemplate">
+        <TextBlock Text="{Binding}" TextWrapping="Wrap"
+                   MaxWidth="{StaticResource ToolTipMaxWidth}" />
+    </DataTemplate>
+
+    <Style TargetType="ToolTip">
+        <Setter Property="MaxWidth" Value="{StaticResource ToolTipMaxWidth}" />
+        <Setter Property="Placement" Value="Mouse" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="ContentTemplate" Value="{StaticResource WrappedToolTipTemplate}" />
+    </Style>
+
     <ControlTemplate x:Key="RoundedButtonTemplate" TargetType="Button">
         <Border x:Name="Chrome"
                 Background="{TemplateBinding Background}"
@@ -362,13 +375,18 @@
     </Style>
 
     <ControlTemplate x:Key="IconButtonTemplate" TargetType="Button">
-        <Border x:Name="IconChrome"
-                Background="{TemplateBinding Background}"
-                BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}"
-                CornerRadius="{StaticResource RadiusMd}">
-            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-        </Border>
+        <Grid Background="Transparent">
+            <Border x:Name="IconChrome"
+                    Width="24" Height="24"
+                    HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                    VerticalAlignment="Center"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="{StaticResource RadiusMd}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+        </Grid>
         <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="IconChrome" Property="Background" Value="{StaticResource IconButtonHoverBrush}" />
@@ -394,9 +412,9 @@
     </Style>
 
     <Style x:Key="MiniIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
-        <Setter Property="Width" Value="24" />
-        <Setter Property="Height" Value="24" />
-        <Setter Property="MinWidth" Value="24" />
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="MinWidth" Value="32" />
         <Setter Property="FontSize" Value="13" />
     </Style>
 
@@ -442,26 +460,32 @@
     </Style>
 
     <Style x:Key="ChipButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Height" Value="20" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="MinHeight" Value="32" />
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="Padding" Value="6,0" />
         <Setter Property="Background" Value="{StaticResource SurfaceAltBrush}" />
         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontSize" Value="{StaticResource TypeCaption}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="ChipChrome"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{StaticResource RadiusSm}"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center"
-                                          VerticalAlignment="Center" />
-                    </Border>
+                    <Grid Background="Transparent">
+                        <Border x:Name="ChipChrome"
+                                Height="20"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Center"
+                                Background="{StaticResource SurfaceAltBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource RadiusSm}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="ChipChrome" Property="Background"

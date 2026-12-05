@@ -43,7 +43,7 @@
 | `PrimaryHover` / `PrimaryPressed` | `#1D4ED8` / `#1E40AF` | 懸停／按下 |
 | `PrimaryTint` | `#EFF4FF` | 選取背景、資訊底色 |
 | `Success` / `SuccessTint` | `#0F7A52` / `#E7F6EF` | 成功、通過（文字與圖示） |
-| `Warning` / `WarningTint` | `#B45309` / `#FEF3E2` | 警告、需注意 |
+| `Warning` / `WarningTint` | `#B45309` / `#FDF3E4` | 警告、需注意 |
 | `Danger` / `DangerTint` | `#C03030` / `#FDECEC` | 失敗、刪除、危險 |
 | `Info` / `InfoTint` | `#2563EB` / `#EAF1FF` | 提示、降級說明 |
 

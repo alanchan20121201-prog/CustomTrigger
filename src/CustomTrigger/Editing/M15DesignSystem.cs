@@ -12,6 +12,8 @@ public static class M15DesignSystem
     public const double BlockGap = 6;
     public const double ChipHeight = 20;
     public const double ChipMaxWidth = 240;
+    public const double MinimumHitTarget = 32;
+    public const double ToolTipMaxWidth = 360;
     public const double FieldHeight = 32;
     public const double FieldMaxHeight = 96;
     public const double TriggerParameterWideWidth = 248;
@@ -41,6 +43,15 @@ public static class M15DesignSystem
 
     public static double CollapsedRowHeight(bool hasWrappedChips) =>
         hasWrappedChips ? BlockRowMaxHeight : BlockRowHeight;
+
+    public static int LayerCount(IEnumerable<StepDefinition> blocks, string? selectedBlockId)
+    {
+        List<StepDefinition> root = blocks.ToList();
+        StepDefinition? selected = selectedBlockId is null
+            ? null
+            : BlockEditorModel.FindBlock(root, selectedBlockId);
+        return selected is null ? 1 : BlockEditorModel.DepthOfBlock(root, selected) + 1;
+    }
 
     public static int RuleColumnCount(double contentWidth) => contentWidth switch
     {

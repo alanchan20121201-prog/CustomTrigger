@@ -225,7 +225,7 @@ public sealed class BlockEditorModel
             return new(false, "不能把容器拖進它自己。");
         }
 
-        int destinationDepth = DepthOfSequence(target.Address, Rule.Blocks) + 1;
+        int destinationDepth = DepthOfSequence(target.Address, Rule.Blocks);
         int subtreeDepth = SubtreeDepth(source);
         if (destinationDepth + subtreeDepth - 1 > MaximumNestedDepth)
         {
@@ -338,7 +338,7 @@ public sealed class BlockEditorModel
             NotifyChanged();
             return false;
         }
-        int depth = DepthOfSequence(destination.Address) + 1;
+        int depth = DepthOfSequence(destination.Address, Rule.Blocks);
         if (depth > MaximumNestedDepth)
         {
             LastError = $"最多 {MaximumNestedDepth} 層。";
@@ -444,7 +444,7 @@ public sealed class BlockEditorModel
         SelectedBlockId = selected.Id;
         LastError = null;
         Commit();
-        string depth = DepthOfSequence(location.Address) is int level && level > 0
+        string depth = DepthOfSequence(location.Address, Rule.Blocks) is int level && level > 0
             ? $"，第 {level} 層"
             : "";
         return new(true, false,
@@ -712,7 +712,8 @@ public sealed class BlockEditorModel
             LastError = error;
             return false;
         }
-        if (DepthOfSequence(target.Address) + SubtreeDepth(pasted) > MaximumNestedDepth ||
+        if (DepthOfSequence(target.Address, Rule.Blocks) + SubtreeDepth(pasted) - 1 >
+            MaximumNestedDepth ||
             BlockCount + CountBlocks(pasted.Body) + CountBlocks(pasted.Then) + CountBlocks(pasted.Else) +
             pasted.ElseIf.Sum(branch => CountBlocks(branch.Body)) +
             pasted.Branches.Sum(branch => CountBlocks(branch.Body)) > MaximumBlocks)
