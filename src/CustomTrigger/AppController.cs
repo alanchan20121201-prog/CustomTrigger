@@ -344,7 +344,7 @@ public sealed class AppController : IDisposable
 
     private void SaveRulesLocked()
     {
-        _repository.Save(new RulesDocument { SchemaVersion = 2, Version = 2, Rules = _rules });
+        _repository.Save(new RulesDocument { SchemaVersion = 3, Version = 3, Rules = _rules });
     }
 
     private static string ResultLabel(string result) => result switch
@@ -353,6 +353,8 @@ public sealed class AppController : IDisposable
         RunResults.Partial => "部分完成",
         RunResults.Failed => "失敗",
         RunResults.Skipped => "已略過",
+        RunResults.Stopped => "已停止",
+        RunResults.Cancelled => "已取消",
         RunResults.Missed => "錯過",
         _ => result
     };

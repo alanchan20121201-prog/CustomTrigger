@@ -9,15 +9,15 @@
     <Grid Margin="30">
         <StackPanel>
             <TextBlock Text="CustomTrigger" FontSize="32" FontWeight="Bold" />
-            <TextBlock x:Name="VersionText" Text="版本 1.0.0" FontSize="18" Margin="0,4,0,18" />
+            <TextBlock x:Name="VersionText" Text="版本 1.1.0" FontSize="18" Margin="0,4,0,18" />
             <TextBlock TextWrapping="Wrap" LineHeight="24">
-                Windows 本地自動化捷徑。當 USB、Wi-Fi、時間、程式前景或全域快捷鍵符合條件時，依序執行 1–5 個動作。
+                Windows 本地積木自動化。舊版規則可開啟、編輯與執行；M1 提供 12 種動作與 7 種控制流。
             </TextBlock>
             <TextBlock TextWrapping="Wrap" LineHeight="24" Margin="0,16,0,0">
                 純本機、不聯網、不上傳、不使用 AI、不收集 telemetry。規則、設定與日誌都存放在程式旁 data 資料夾。
             </TextBlock>
             <TextBlock TextWrapping="Wrap" LineHeight="24" Margin="0,16,0,0" Foreground="{StaticResource MutedBrush}">
-                版本 1.0.0｜net10.0-windows｜win-x64｜WPF + WinForms NotifyIcon
+                版本 1.1.0 M1｜net10.0-windows｜win-x64｜WPF + WinForms NotifyIcon
             </TextBlock>
             <Button Content="關閉" HorizontalAlignment="Right" Margin="0,24,0,0" Click="Close_Click" />
         </StackPanel>

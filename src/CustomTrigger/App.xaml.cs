@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Interop;
 using CustomTrigger.Actions;
@@ -13,8 +14,8 @@ namespace CustomTrigger;
 
 public partial class App : System.Windows.Application
 {
-    private const string SingleInstanceMutexName = @"Local\CustomTrigger.1.0.0";
-    private const string ShowMainWindowEventName = @"Local\CustomTrigger.ShowMainWindow.1.0.0";
+    private const string SingleInstanceMutexName = @"Local\CustomTrigger.1.1.0";
+    private const string ShowMainWindowEventName = @"Local\CustomTrigger.ShowMainWindow.1.1.0";
     private const int RestoreWindowCommand = 9;
 
     private EventWaitHandle? _showMainWindowEvent;
@@ -33,15 +34,19 @@ public partial class App : System.Windows.Application
         if (e.Args.Any(argument => argument.Equals("--version", StringComparison.OrdinalIgnoreCase)))
         {
             AttachConsole(AttachParentProcess);
-            Console.Out.WriteLine("CustomTrigger 1.0.0");
+            Console.Out.WriteLine("CustomTrigger 1.1.0");
             Shutdown(0);
             return;
         }
 
         bool trayExitSmoke = e.Args.Any(argument =>
             argument.Equals("--tray-exit-smoke-test", StringComparison.OrdinalIgnoreCase));
+        bool oldRuleSmoke = e.Args.Any(argument =>
+            argument.Equals("--old-rule-smoke-test", StringComparison.OrdinalIgnoreCase));
         string mutexName = trayExitSmoke
             ? $@"Local\CustomTrigger.TrayExitSmoke.{Environment.ProcessId}"
+            : oldRuleSmoke
+                ? $@"Local\CustomTrigger.OldRuleSmoke.{Environment.ProcessId}"
             : SingleInstanceMutexName;
 
         try
@@ -86,8 +91,9 @@ public partial class App : System.Windows.Application
             _tray = new TrayIconService();
             DefaultStepActionRunner actionRunner = new(_tray, _muteController);
             ConfirmationService confirmationService = new();
+            UserPromptService promptService = new();
             RuleExecutionService executionService = new(actionRunner, confirmationService, logStore,
-                settingsResult.Settings);
+                settingsResult.Settings, promptService);
 
             AppController? controller = null;
             TriggerRouter router = new(() => controller?.RulesSnapshot() ?? [], executionService,
@@ -107,9 +113,16 @@ public partial class App : System.Windows.Application
             _mainWindow.Show();
             StartShowMainWindowListener();
             controller.SetStatus("正在監聽觸發器。關閉視窗會縮到系統匣；從系統匣「結束」才會停止。");
-            ShowLoadNotices(paths, rulesResult, settingsResult);
+            if (!paths.IsOldRuleSmokeTest)
+            {
+                ShowLoadNotices(paths, rulesResult, settingsResult);
+            }
 
-            if (paths.IsSmokeTest)
+            if (paths.IsOldRuleSmokeTest)
+            {
+                _ = RunOldRuleSmokeTestAsync(paths, rulesResult);
+            }
+            else if (paths.IsSmokeTest)
             {
                 _ = RunSmokeTestAsync(paths);
             }
@@ -276,6 +289,56 @@ public partial class App : System.Windows.Application
         }
     }
 
+    private async Task RunOldRuleSmokeTestAsync(AppPaths paths, RuleLoadResult loadResult)
+    {
+        try
+        {
+            await Task.Delay(600);
+            if (_controller is null || _mainWindow is null)
+            {
+                throw new InvalidOperationException("App was not initialized.");
+            }
+            Rule source = _controller.Rules.FirstOrDefault() ??
+                          throw new InvalidOperationException("Old rule was not loaded.");
+            RuleEditorWindow editor = new(_controller, source)
+            {
+                Owner = _mainWindow
+            };
+            editor.Show();
+            editor.UpdateLayout();
+            bool edited = editor.SmokeInsertAndMove();
+            Rule draft = editor.DraftRule;
+            editor.Close();
+            if (!edited)
+            {
+                throw new InvalidOperationException("Block editor did not apply the smoke edit.");
+            }
+            _controller.UpdateRule(draft, enable: true);
+            RunRecord run = await _controller.ExecuteManualAsync(draft);
+            JsonObject marker = new()
+            {
+                ["migrated"] = loadResult.Migrated,
+                ["backup"] = loadResult.MigrationBackupPath,
+                ["ruleId"] = run.RuleId,
+                ["blocks"] = Editing.BlockEditorModel.CountBlocks(draft.Blocks),
+                ["runResult"] = run.Result,
+                ["runId"] = run.RunId,
+                ["schemaVersion"] = 3
+            };
+            AtomicJsonStore.WriteUtf8NoBom(Path.Combine(paths.DataDirectory,
+                    "m1-old-rule-smoke.json"),
+                marker.ToJsonString(JsonDefaults.Options) + Environment.NewLine);
+            Shutdown(run.Result is RunResults.Ok or RunResults.Partial ? 0 : 2);
+        }
+        catch (Exception exception)
+        {
+            AtomicJsonStore.WriteUtf8NoBom(Path.Combine(paths.DataDirectory,
+                    "m1-old-rule-smoke-failed.txt"),
+                exception + Environment.NewLine);
+            Shutdown(3);
+        }
+    }
+
     private void Tray_OpenRequested(object? sender, EventArgs e)
     {
         Dispatcher.InvokeAsync(new Action(ShowMainWindow));
@@ -320,7 +383,7 @@ public partial class App : System.Windows.Application
         }
         if (rules.Migrated)
         {
-            notices.Add($"已將 v1.0 actions 遷移為 v1.2 steps。原檔備份：{rules.MigrationBackupPath}");
+            notices.Add($"已將舊版規則無損遷移為 schemaVersion 3。原檔備份：{rules.MigrationBackupPath}");
         }
         if (settings.Notice is not null)
         {

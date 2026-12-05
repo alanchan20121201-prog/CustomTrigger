@@ -1,31 +1,37 @@
-# Known Limitations and Technical Debt
+# Known Limitations — v1.1.0 M1
 
-This document is the engineering handoff for G2. Reviewer must independently execute the formal test plan; nothing here declares acceptance.
+## Deliberately out of scope
 
-## Product limitations
+- M2 long-running resume, cancellation, parallel runs, queueing, new triggers, power-event triggers, and folder-change triggers are not in this build.
+- M3 variables, magic variables, data types, JSON/regex/string/list/dictionary blocks, and conditional skip are not in this build. M1 conditions use literal operands only.
+- M4 scripts and `.ctrule` import/export are not in this build. The palette shows these categories greyed out with an explanation.
+- No installer, updater, cloud sync, telemetry, AI, or network feature is included.
 
-- USB P0 recognizes only mounted volumes with a drive letter. MTP devices, unallocated/encrypted volumes, and devices without a drive letter are logged as skipped.
-- Wi-Fi SSID availability depends on Windows location permission. Without an SSID, the trigger explicitly degrades to connection-state detection and cannot distinguish target SSIDs.
-- Time triggers do not catch up after shutdown or sleep. Missed schedule occurrences are recorded and never executed later.
-- Application triggering observes foreground/window changes, not arbitrary background process creation.
-- Global hotkeys work only while CustomTrigger is running and can be unavailable because another process or Windows owns the combination.
-- Windows Focus Assist / Do Not Disturb can suppress a system-tray notification even though the action was sent successfully. The execution history therefore records success while the notification may be absent from the notification center; this is expected Windows behavior, not a rule failure.
-- Mute controls the current default playback endpoint. Audio-device switching after the action can make the mute state appear inconsistent.
-- v1 has no rollback. Programs, folders, notifications, lock state, and mute changes have real side effects.
-- `untilManual` mute has no persisted cross-session timer/state object; after exiting, restore it through Windows volume controls or start the app and use tray "cancel mute".
+## Behavior limits
 
-## Verification gaps
+- USB recognizes mounted volumes with a drive letter. MTP and unsupported/encrypted devices are skipped.
+- Wi-Fi SSID availability depends on Windows location permission; without it, detection degrades to connection state.
+- Time triggers do not catch up after sleep or shutdown.
+- Application triggers observe foreground/window changes, not background process creation.
+- Global hotkeys work only while CustomTrigger is running and can conflict with Windows or another application.
+- Focus Assist can suppress a tray notification while the action is still recorded as sent successfully.
+- Mute controls the current default playback device. Switching devices may make state appear inconsistent.
+- `untilManual` mute is not restored automatically after the process exits or Windows restarts.
+- Lock, power, copied/moved files, written files, clipboard changes, sound, and dialog choices have real side effects. There is no rollback.
+- Power tests use sign-out/logout only. Automated tests use a recording power controller and never invoke shutdown.
 
-- Unit-style automated tests cover core logic with fakes; physical USB, Wi-Fi location-permission, sleep/wake, audio hardware, defender, clean machine, and UAC scenarios still require Reviewer execution.
-- The WPF smoke test verifies process startup and main-window visibility only. It deliberately does not invoke lock, mute, program launch, or other side effects.
-- No final `dotnet publish`, EXE, ZIP, code-signing, Defender scan, or clean-machine test was performed in this task by instruction.
-- A non-developer first-use walkthrough has not been performed.
+## V-029 semantics
+
+Skip Current Iteration is unconditional and has no hidden one-shot state. It skips only the remaining blocks in the current loop iteration, does not terminate the loop or shortcut, and is not a failure. Conditional skip waits for M3 variables.
+
+## Platform verification still requiring a human or physical environment
+
+- Actual audio-device switching and 30-minute wall-clock mute restoration.
+- Physical USB, Wi-Fi location permission, sleep/wake, display lock, and UAC behavior.
+- Windows SmartScreen/Defender reputation and clean-machine launch.
+- The owner’s acceptance on their Windows hardware.
 
 ## Technical debt
 
-- UI is code-behind rather than a full MVVM/DI composition root. It is functional and testable at service boundaries but less modular for large future UI growth.
-- USB identification is driven by volume-arrival messages and `DriveInfo`; Windows does not expose a stable "this volume came from USB" check without more device-topology work.
-- The Wi-Fi poll reads the connected network list through WLAN API and falls back to interface state. Detailed permission diagnostics vary by Windows build.
-- The single logger lock lives in one process. Multiple CustomTrigger instances are prevented by a named mutex.
-- Log rotation and retention are tested with smaller/test hookable paths only where practical; the formal 5 MB/30-day boundary still needs Reviewer validation.
-- No installer, updater, multi-language UI, exporter/importer, conditions, variables, or cross-device sync is included.
+- The editor is WPF code-behind. Service and editor-model tests cover deterministic behavior, while the package smoke exercises real window construction and old-rule editing.
+- No installer, updater, scheduler service, code signing, or release publication is part of this M1 handoff.

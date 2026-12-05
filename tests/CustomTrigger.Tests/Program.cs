@@ -11,7 +11,7 @@ using CustomTrigger.Services;
 
 namespace CustomTrigger.Tests;
 
-internal static class Program
+internal static partial class Program
 {
     private static int _passed;
     private static int _failed;
@@ -43,6 +43,41 @@ internal static class Program
         await RunAsync("tray End exits and releases global hotkey", TestTrayEndAsync);
         await RunAsync("template count and requirements", TestTemplatesAsync);
         await RunAsync("no network/telemetry source paths", TestNoNetworkCodeAsync);
+        await RunAsync("V-001 drag insertion", TestV001Async);
+        await RunAsync("V-002 drag into container", TestV002Async);
+        await RunAsync("V-003 nesting limit", TestV003Async);
+        await RunAsync("V-004 drag-out delete and cancel", TestV004Async);
+        await RunAsync("V-005 duplicate block", TestV005Async);
+        await RunAsync("V-006 keyboard editor model", TestV006Async);
+        await RunAsync("V-007 inline parameter summary", TestV007Async);
+        await RunAsync("V-008 validation location", TestV008Async);
+        await RunAsync("V-009 undo and redo", TestV009Async);
+        await RunAsync("V-010 invalid trigger drop", TestV010Async);
+        await RunAsync("V-011 block limit", TestV011Async);
+        await RunAsync("V-012 palette search and disabled script", TestV012Async);
+        await RunAsync("V-013 five runnable templates", TestV013Async);
+        await RunAsync("V-014 open folder and file", TestV014Async);
+        await RunAsync("V-015 program arguments", TestV015Async);
+        await RunAsync("V-016 notification", TestV016Async);
+        await RunAsync("V-017 lock confirmation timeout", TestV017Async);
+        await RunAsync("V-018 mute restore and unmute", TestV018Async);
+        await RunAsync("V-019 file copy modes", TestV019Async);
+        await RunAsync("V-020 UTF-8 append", TestV020Async);
+        await RunAsync("V-021 clipboard privacy", TestV021Async);
+        await RunAsync("V-022 dialog result", TestV022Async);
+        await RunAsync("V-023 five-second wait", TestV023Async);
+        await RunAsync("V-024 repeat", TestV024Async);
+        await RunAsync("V-025 for each context", TestV025Async);
+        await RunAsync("V-026 conditional branches", TestV026Async);
+        await RunAsync("V-027 menu branches and timeout", TestV027Async);
+        await RunAsync("V-028 stopped is not failure", TestV028Async);
+        await RunAsync("V-029 skip-current-iteration final semantics", TestV029Async);
+        await RunAsync("V-030 terminal action placement", TestV030Async);
+        await RunAsync("V-031 v2 to v3 migration", TestV031Async);
+        await RunAsync("V-032 migration rollback", TestV032Async);
+        await RunAsync("V-033 unknown block safety", TestV033Async);
+        await RunAsync("V-056 power confirmation", TestV056Async);
+        await RunAsync("V-057 power placement", TestV057Async);
 
         Console.WriteLine();
         Console.WriteLine($"AUTOMATED TESTS: {_passed} passed, {_failed} failed");
@@ -75,9 +110,9 @@ internal static class Program
         string root = FindProjectRoot();
         string projectText = File.ReadAllText(Path.Combine(root, "src", "CustomTrigger", "CustomTrigger.csproj"));
         Equal("net10.0-windows", Extract(projectText, "TargetFramework"));
-        Equal("1.0.0", Extract(projectText, "Version"));
-        Equal("1.0.0", Extract(projectText, "FileVersion"));
-        Equal("1.0.0", Extract(projectText, "AssemblyVersion"));
+        Equal("1.1.0", Extract(projectText, "Version"));
+        Equal("1.1.0", Extract(projectText, "FileVersion"));
+        Equal("1.1.0", Extract(projectText, "AssemblyVersion"));
         Equal("false", Extract(projectText, "PublishTrimmed"));
         Equal("false", Extract(projectText, "PublishSingleFile"));
         True(projectText.Contains("<UseWPF>true</UseWPF>", StringComparison.Ordinal), "UseWPF must be enabled.");
@@ -86,7 +121,7 @@ internal static class Program
         return Task.CompletedTask;
     }
 
-    private static Task TestRulesMigrationAsync()
+    private static async Task TestRulesMigrationAsync()
     {
         using TestArea area = new();
         string rulesJson = """
@@ -118,12 +153,15 @@ internal static class Program
         Equal(1, result.Document.Rules.Count);
         Equal(1, result.Document.Rules[0].Steps.Count);
         Equal(OnErrorPolicies.Stop, result.Document.Rules[0].Steps[0].OnError);
-        Equal(2, result.Document.SchemaVersion);
+        Equal(3, result.Document.SchemaVersion);
         True(File.Exists(result.MigrationBackupPath), "Migration backup must exist.");
         JsonObject rewritten = JsonNode.Parse(File.ReadAllText(area.Paths.RulesFile))!.AsObject();
         True(!rewritten["rules"]![0]!.AsObject().ContainsKey("actions"), "actions must be replaced.");
-        True(rewritten["rules"]![0]!.AsObject().ContainsKey("steps"), "steps must be written.");
-        return Task.CompletedTask;
+        True(rewritten["rules"]![0]!.AsObject().ContainsKey("blocks"), "blocks must be written.");
+        True(!rewritten["rules"]![0]!.AsObject().ContainsKey("steps"), "steps must be replaced.");
+        RunRecord run = await NewExecution(area, ImmediateRunner())
+            .ExecuteAsync(result.Document.Rules[0], TestEvent(RuleTypes.Usb));
+        Equal(RunResults.Ok, run.Result);
     }
 
     private static Task TestCorruptRecoveryAsync()
@@ -182,8 +220,8 @@ internal static class Program
             "JSON must be UTF-8 without BOM.");
         True(!File.Exists(area.Paths.RulesFile + ".tmp"), "Temporary file must be atomically renamed.");
         using JsonDocument json = JsonDocument.Parse(bytes);
-        Equal(2, json.RootElement.GetProperty("schemaVersion").GetInt32());
-        Equal(2, json.RootElement.GetProperty("version").GetInt32());
+        Equal(3, json.RootElement.GetProperty("schemaVersion").GetInt32());
+        Equal(3, json.RootElement.GetProperty("version").GetInt32());
         return Task.CompletedTask;
     }
 
@@ -229,12 +267,15 @@ internal static class Program
     {
         Rule rule = MinimalRule("r_validate");
         True(RuleValidator.Validate(rule).IsValid, "Minimal rule should validate.");
-        while (rule.Steps.Count < 6)
+        while (rule.Steps.Count <= 100)
         {
             rule.Steps.Add(NotifyStep($"s{rule.Steps.Count + 1}"));
         }
-        True(!RuleValidator.Validate(rule).IsValid, "Six steps must be rejected.");
-        rule.Steps.RemoveAt(5);
+        True(!RuleValidator.Validate(rule).IsValid, "More than 100 blocks must be rejected.");
+        while (rule.Steps.Count > 5)
+        {
+            rule.Steps.RemoveAt(rule.Steps.Count - 1);
+        }
         rule.Steps.Insert(0, new StepDefinition
         {
             Id = "lock",
@@ -604,12 +645,12 @@ internal static class Program
 
     private static Task TestTemplatesAsync()
     {
-        Equal(3, TemplateFactory.All.Count);
+        Equal(5, TemplateFactory.All.Count);
         Rule usb = TemplateFactory.CloneTemplate("usb");
         Equal(RuleTypes.Usb, usb.Trigger.Type);
         Equal(2, usb.Steps.Count);
         Rule wifi = TemplateFactory.CloneTemplate("wifi");
-        True(!RuleValidator.Validate(wifi).IsValid, "Wi-Fi template requires SSID.");
+        True(RuleValidator.Validate(wifi).IsValid, "Wi-Fi template should be immediately runnable.");
         Rule hotkey = TemplateFactory.CloneTemplate("hotkey");
         Equal(RuleTypes.LockScreen, hotkey.Steps.Single().Type);
         Equal("Ctrl+Alt+L", PrivacyMasker.GetString(hotkey.Trigger.Params, "combination"));

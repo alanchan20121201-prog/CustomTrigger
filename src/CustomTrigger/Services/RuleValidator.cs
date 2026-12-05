@@ -1,11 +1,20 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using CustomTrigger.Editing;
 using CustomTrigger.Models;
 
 namespace CustomTrigger.Services;
 
 public static class RuleValidator
 {
-    public static ValidationResult Validate(Rule rule, Func<string, bool>? hotkeyAvailability = null)
+    private static readonly string[] SupportedOperators =
+    [
+        "equals", "notEquals", "greaterThan", "lessThan", "greaterOrEqual", "lessOrEqual",
+        "contains", "startsWith", "endsWith", "regex", "isEmpty"
+    ];
+
+    public static ValidationResult Validate(Rule rule, Func<string, bool>? hotkeyAvailability = null,
+        bool checkFileSystem = false)
     {
         ValidationResult result = new();
         if (string.IsNullOrWhiteSpace(rule.Name))
@@ -16,79 +25,451 @@ public static class RuleValidator
         {
             result.AddError("請選擇有效的觸發器。");
         }
-        if (rule.Steps.Count is < 1 or > 5)
+        if (rule.Blocks.Count is < 1)
         {
-            result.AddError("每條捷徑必須有 1 至 5 個步驟。");
+            result.AddError("每條捷徑至少要有一個積木。", null, "blocks");
+        }
+        if (rule.Blocks.Count > BlockEditorModel.MaximumBlocks)
+        {
+            result.AddError($"積木總數最多 {BlockEditorModel.MaximumBlocks} 塊。", null, "blocks");
         }
 
         ValidateTrigger(rule.Trigger, result, hotkeyAvailability);
         HashSet<string> ids = new(StringComparer.OrdinalIgnoreCase);
-        foreach (StepDefinition step in rule.Steps)
+        ValidateSequence(rule.Blocks, result, ids, path: "blocks", depth: 0, loopDepth: 0,
+            atRoot: true, checkFileSystem);
+        ValidateTerminalActions(rule, result);
+        if (rule.Trigger.Type == RuleTypes.Hotkey && rule.Blocks.Count > 1)
         {
-            if (string.IsNullOrWhiteSpace(step.Id))
-            {
-                step.Id = $"s_{Guid.NewGuid():N}"[..10];
-            }
-            if (!ids.Add(step.Id))
-            {
-                result.AddError("步驟識別碼重複，請重新儲存。");
-            }
-            if (!RuleTypes.StepTypes.Contains(step.Type))
-            {
-                result.AddError($"不支援的動作：{step.Type}");
-                continue;
-            }
-            if (step.OnError is not (OnErrorPolicies.Stop or OnErrorPolicies.Continue))
-            {
-                result.AddError("步驟失敗策略只能是 stop 或 continue。");
-            }
-            ValidateStep(step, result);
-        }
-
-        if (rule.Trigger.Type == RuleTypes.Hotkey && rule.Steps.Count > 1)
-        {
-            result.AddWarning("快捷鍵捷徑可包含多步；請確認每一步都可安全且可預期地執行。");
+            result.AddWarning("快捷鍵捷徑可包含多塊；請確認每塊都可安全且可預期地執行。");
         }
         return result;
     }
 
-    public static bool MoveLockStepLast(Rule rule)
+    public static bool MoveTerminalStepsLast(Rule rule)
     {
-        List<StepDefinition> lockSteps = rule.Steps
-            .Where(step => step.Type == RuleTypes.LockScreen)
+        List<StepDefinition> terminalSteps = rule.Blocks
+            .Where(block => RuleTypes.TerminalActionTypes.Contains(block.Type))
             .ToList();
-        if (lockSteps.Count == 0)
+        if (terminalSteps.Count == 0)
         {
             return false;
         }
-
-        int firstExpectedLockIndex = rule.Steps.Count - lockSteps.Count;
-        bool alreadyLast = true;
-        for (int index = firstExpectedLockIndex; index < rule.Steps.Count; index++)
-        {
-            if (rule.Steps[index].Type != RuleTypes.LockScreen)
-            {
-                alreadyLast = false;
-                break;
-            }
-        }
-        if (alreadyLast)
+        int firstExpected = rule.Blocks.Count - terminalSteps.Count;
+        if (terminalSteps.Select(block => rule.Blocks.IndexOf(block))
+            .SequenceEqual(Enumerable.Range(firstExpected, terminalSteps.Count)))
         {
             return false;
         }
-
-        rule.Steps.RemoveAll(step => step.Type == RuleTypes.LockScreen);
-        rule.Steps.AddRange(lockSteps);
+        rule.Blocks.RemoveAll(block => terminalSteps.Contains(block));
+        rule.Blocks.AddRange(terminalSteps);
         return true;
     }
 
+    public static bool MoveLockStepLast(Rule rule) => MoveTerminalStepsLast(rule);
+
     public static void Normalize(Rule rule)
     {
-        foreach (StepDefinition step in rule.Steps)
+        foreach (StepDefinition block in BlockEditorModel.Flatten(rule.Blocks))
         {
-            step.OnError = step.OnError == OnErrorPolicies.Continue
+            if (string.IsNullOrWhiteSpace(block.Id))
+            {
+                block.Id = $"b_{Guid.NewGuid():N}"[..10];
+            }
+            block.OnError = block.OnError == OnErrorPolicies.Continue
                 ? OnErrorPolicies.Continue
                 : OnErrorPolicies.Stop;
+            block.Params ??= new JsonObject();
+            block.Body ??= [];
+            block.Then ??= [];
+            block.ElseIf ??= [];
+            block.Else ??= [];
+            block.Branches ??= [];
+        }
+    }
+
+    private static void ValidateSequence(IReadOnlyList<StepDefinition> blocks, ValidationResult result,
+        HashSet<string> ids, string path, int depth, int loopDepth, bool atRoot, bool checkFileSystem)
+    {
+        for (int index = 0; index < blocks.Count; index++)
+        {
+            StepDefinition block = blocks[index];
+            string blockPath = $"{path}[{index}]";
+            string printableId = string.IsNullOrWhiteSpace(block.Id) ? blockPath : block.Id;
+            if (string.IsNullOrWhiteSpace(block.Id))
+            {
+                result.AddError("積木缺少識別碼。", block.Id, blockPath);
+            }
+            else if (!ids.Add(block.Id))
+            {
+                result.AddError("積木識別碼重複，請重新儲存。", block.Id, blockPath);
+            }
+
+            if (!RuleTypes.StepTypes.Contains(block.Type))
+            {
+                result.AddError($"含新版或不支援的積木：{block.Type}。此捷徑拒絕執行，檔案不會被覆寫。",
+                    printableId, blockPath);
+                continue;
+            }
+            if (block.OnError is not (OnErrorPolicies.Stop or OnErrorPolicies.Continue))
+            {
+                result.AddError("積木失敗策略只能是 stop 或 continue。", printableId, blockPath);
+            }
+            if (depth > BlockEditorModel.MaximumNestedDepth)
+            {
+                result.AddError($"最多 {BlockEditorModel.MaximumNestedDepth} 層。", printableId, blockPath);
+            }
+
+            ValidateBlock(block, result, printableId, blockPath, loopDepth, atRoot, checkFileSystem);
+            ValidateNestedSequences(block, result, ids, blockPath, depth, loopDepth, checkFileSystem);
+        }
+    }
+
+    private static void ValidateNestedSequences(StepDefinition block, ValidationResult result,
+        HashSet<string> ids, string blockPath, int depth, int loopDepth, bool checkFileSystem)
+    {
+        string id = string.IsNullOrWhiteSpace(block.Id) ? blockPath : block.Id;
+        switch (block.Type)
+        {
+            case RuleTypes.Repeat:
+            {
+                int count = GetInt(block.Params, "count", 0);
+                if (count is < 1 or > 100)
+                {
+                    result.AddError("重複次數必須是 1–100。", id, blockPath);
+                }
+                ValidateSequence(block.Body, result, ids, blockPath + ".body", depth + 1,
+                    loopDepth + 1, atRoot: false, checkFileSystem);
+                break;
+            }
+            case RuleTypes.ForEach:
+                if (!TryReadItems(block.Params, out IReadOnlyList<JsonNode?> items, out string itemError))
+                {
+                    result.AddError(itemError, id, blockPath);
+                }
+                else if (items.Count > 1000)
+                {
+                    result.AddError("對每個最多 1000 項；請先篩選清單。", id, blockPath);
+                }
+                ValidateSequence(block.Body, result, ids, blockPath + ".body", depth + 1,
+                    loopDepth + 1, atRoot: false, checkFileSystem);
+                break;
+            case RuleTypes.If:
+                ValidateConditionGroup(block.Params, result, id, blockPath);
+                if (block.ElseIf.Count > 5)
+                {
+                    result.AddError("否則如果最多 5 段。", id, blockPath);
+                }
+                ValidateSequence(block.Then, result, ids, blockPath + ".then", depth + 1,
+                    loopDepth, atRoot: false, checkFileSystem);
+                for (int branchIndex = 0; branchIndex < block.ElseIf.Count; branchIndex++)
+                {
+                    ElseIfBranch branch = block.ElseIf[branchIndex];
+                    ValidateConditionGroup(branch.Params, result, id,
+                        $"{blockPath}.elseIf[{branchIndex}]");
+                    ValidateSequence(branch.Body, result, ids, $"{blockPath}.elseIf[{branchIndex}].body",
+                        depth + 1, loopDepth, atRoot: false, checkFileSystem);
+                }
+                ValidateSequence(block.Else, result, ids, blockPath + ".else", depth + 1,
+                    loopDepth, atRoot: false, checkFileSystem);
+                break;
+            case RuleTypes.Menu:
+            {
+                string[] options = GetStringArray(block.Params["options"]);
+                if (block.Params["options"] is not JsonArray || options.Length is < 2 or > 10)
+                {
+                    result.AddError("選單必須有 2–10 個選項。", id, blockPath);
+                }
+                if (block.Branches.Count != options.Length)
+                {
+                    result.AddError("每個選單選項都必須有且只能有一個子序列。", id, blockPath);
+                }
+                for (int branchIndex = 0; branchIndex < block.Branches.Count; branchIndex++)
+                {
+                    ValidateSequence(block.Branches[branchIndex].Body, result, ids,
+                        $"{blockPath}.branches[{branchIndex}].body", depth + 1, loopDepth,
+                        atRoot: false, checkFileSystem);
+                }
+                break;
+            }
+            case RuleTypes.Skip:
+                if (loopDepth == 0)
+                {
+                    result.AddError("「跳過本輪」只能放在重複或對每個裡面。", id, blockPath);
+                }
+                break;
+        }
+    }
+
+    private static void ValidateBlock(StepDefinition block, ValidationResult result, string id,
+        string path, int loopDepth, bool atRoot, bool checkFileSystem)
+    {
+        JsonObject parameters = block.Params;
+        switch (block.Type)
+        {
+            case RuleTypes.OpenFolder:
+            {
+                string folderPath = GetString(parameters, "path");
+                if (string.IsNullOrWhiteSpace(folderPath))
+                {
+                    result.AddError("打開資料夾必須填入路徑。", id, path);
+                }
+                else if (checkFileSystem && !Directory.Exists(folderPath))
+                {
+                    result.AddError("資料夾不存在或目前無法連線。", id, path);
+                }
+                break;
+            }
+            case RuleTypes.OpenFile:
+            {
+                string filePath = GetString(parameters, "path");
+                string extension = Path.GetExtension(filePath);
+                if (string.IsNullOrWhiteSpace(filePath))
+                {
+                    result.AddError("打開檔案必須填入路徑。", id, path);
+                }
+                else if (new[] { ".exe", ".bat", ".cmd", ".ps1" }
+                             .Contains(extension, StringComparer.OrdinalIgnoreCase))
+                {
+                    result.AddError("打開檔案拒絕 .exe/.bat/.cmd/.ps1；請改用「執行程式」。",
+                        id, path);
+                }
+                else if (checkFileSystem && !File.Exists(filePath))
+                {
+                    result.AddError("檔案不存在或目前無法存取。", id, path);
+                }
+                break;
+            }
+            case RuleTypes.RunProgram:
+            {
+                string executablePath = GetString(parameters, "path");
+                string fileName = Path.GetFileName(executablePath);
+                if (string.IsNullOrWhiteSpace(executablePath))
+                {
+                    result.AddError("執行程式必須填入完整路徑。", id, path);
+                }
+                else if (!Path.IsPathFullyQualified(executablePath))
+                {
+                    result.AddError("執行程式必須使用完整程式路徑。", id, path);
+                }
+                else if (fileName.Equals("cmd.exe", StringComparison.OrdinalIgnoreCase) ||
+                         fileName.Equals("powershell.exe", StringComparison.OrdinalIgnoreCase) ||
+                         fileName.Equals("pwsh.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    result.AddError("禁止透過 cmd 或 PowerShell 執行；請直接指定程式路徑。",
+                        id, path);
+                }
+                else if (new[] { ".bat", ".cmd", ".ps1" }
+                             .Contains(Path.GetExtension(executablePath), StringComparer.OrdinalIgnoreCase))
+                {
+                    result.AddError("不支援 .bat、.cmd 或 .ps1；請指定可執行檔。", id, path);
+                }
+                else if (checkFileSystem && !File.Exists(executablePath))
+                {
+                    result.AddError("程式不存在或目前無法存取。", id, path);
+                }
+                string workingDirectory = GetString(parameters, "workingDir");
+                if (!string.IsNullOrWhiteSpace(workingDirectory) &&
+                    !Path.IsPathFullyQualified(workingDirectory))
+                {
+                    result.AddError("工作目錄必須是完整路徑。", id, path);
+                }
+                else if (checkFileSystem && !string.IsNullOrWhiteSpace(workingDirectory) &&
+                         !Directory.Exists(workingDirectory))
+                {
+                    result.AddError("工作目錄不存在。", id, path);
+                }
+                break;
+            }
+            case RuleTypes.Notify:
+                if (string.IsNullOrWhiteSpace(GetString(parameters, "title")))
+                {
+                    result.AddError("通知必須填入標題。", id, path);
+                }
+                break;
+            case RuleTypes.LockScreen:
+            case RuleTypes.Power:
+                if (!atRoot)
+                {
+                    result.AddError("鎖屏／電源不能放在容器內。", id, path);
+                }
+                if (block.Type == RuleTypes.Power)
+                {
+                    string mode = GetString(parameters, "mode");
+                    int delay = GetInt(parameters, "delaySeconds", 30);
+                    if (mode is not ("shutdown" or "restart" or "logoff"))
+                    {
+                        result.AddError("電源模式必須是 shutdown、restart 或 logoff。", id, path);
+                    }
+                    if (delay is < 0 or > 300)
+                    {
+                        result.AddError("電源延遲必須是 0–300 秒。", id, path);
+                    }
+                    if (block.Confirm == false)
+                    {
+                        result.AddError("電源動作不能關閉強制確認。", id, path);
+                    }
+                }
+                break;
+            case RuleTypes.Mute:
+            {
+                string mode = GetString(parameters, "mode");
+                if (mode is not ("muteFor" or "untilManual" or "unmute"))
+                {
+                    result.AddError("靜音模式必須是 muteFor、untilManual 或 unmute。", id, path);
+                }
+                else if (mode == "muteFor" && GetInt(parameters, "muteFor", 0) <= 0)
+                {
+                    result.AddError("定時靜音的分鐘數必須大於 0。", id, path);
+                }
+                break;
+            }
+            case RuleTypes.FileOp:
+            {
+                string source = GetString(parameters, "source");
+                string destination = GetString(parameters, "destination");
+                string mode = GetString(parameters, "mode");
+                string conflict = GetString(parameters, "conflict");
+                if (string.IsNullOrWhiteSpace(source))
+                {
+                    result.AddError("複製／移動必須填來源路徑。", id, path);
+                }
+                else if (checkFileSystem && !File.Exists(source) && !Directory.Exists(source))
+                {
+                    result.AddError("來源檔案或資料夾不存在。", id, path);
+                }
+                if (string.IsNullOrWhiteSpace(destination))
+                {
+                    result.AddError("複製／移動必須填目的路徑。", id, path);
+                }
+                if (mode is not ("copy" or "move"))
+                {
+                    result.AddError("檔案操作模式必須是 copy 或 move。", id, path);
+                }
+                if (conflict is not ("skip" or "overwrite" or "rename"))
+                {
+                    result.AddError("同名處理必須是 skip、overwrite 或 rename。", id, path);
+                }
+                break;
+            }
+            case RuleTypes.WriteFile:
+            {
+                string filePath = GetString(parameters, "path");
+                string mode = GetString(parameters, "mode");
+                if (string.IsNullOrWhiteSpace(filePath))
+                {
+                    result.AddError("寫入文字檔必須填路徑。", id, path);
+                }
+                if (mode is not ("append" or "overwrite"))
+                {
+                    result.AddError("寫入模式必須是 append 或 overwrite。", id, path);
+                }
+                break;
+            }
+            case RuleTypes.Clipboard:
+            {
+                string mode = GetString(parameters, "mode");
+                if (mode is not ("read" or "write"))
+                {
+                    result.AddError("剪貼板模式必須是 read 或 write。", id, path);
+                }
+                break;
+            }
+            case RuleTypes.PlaySound:
+            {
+                string sound = GetString(parameters, "sound");
+                string soundPath = GetString(parameters, "path");
+                if (sound is not ("default" or "information" or "warning" or "error" or "file"))
+                {
+                    result.AddError("音效必須是系統提示音、警告、錯誤、預設或 WAV 檔案。", id, path);
+                }
+                if (sound == "file" && !soundPath.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
+                {
+                    result.AddError("自訂音效必須是 .wav 路徑。", id, path);
+                }
+                break;
+            }
+            case RuleTypes.Dialog:
+                if (GetString(parameters, "buttons") is not ("ok" or "okCancel"))
+                {
+                    result.AddError("對話框按鈕必須是 ok 或 okCancel。", id, path);
+                }
+                if (GetInt(parameters, "timeoutMinutes", 10) <= 0)
+                {
+                    result.AddError("對話框逾時分鐘數必須大於 0。", id, path);
+                }
+                break;
+            case RuleTypes.Wait:
+                if (GetInt(parameters, "seconds", 0) is < 1 or > 43200)
+                {
+                    result.AddError("等待秒數必須是 1–43200。", id, path);
+                }
+                break;
+            case RuleTypes.Stop:
+                break;
+        }
+
+        if (loopDepth < 0)
+        {
+            result.AddError("迴圈深度無效。", id, path);
+        }
+    }
+
+    private static void ValidateConditionGroup(JsonObject parameters, ValidationResult result,
+        string blockId, string path)
+    {
+        if (GetString(parameters, "match") is not ("all" or "any"))
+        {
+            result.AddError("條件群組必須選擇全部成立或任一成立。", blockId, path);
+        }
+        if (parameters["conditions"] is not JsonArray conditions || conditions.Count is < 1 or > 5)
+        {
+            result.AddError("條件群組必須有 1–5 條條件。", blockId, path);
+            return;
+        }
+        foreach (JsonObject condition in conditions.OfType<JsonObject>())
+        {
+            string kind = GetString(condition, "kind");
+            if (kind == "env")
+            {
+                if (GetString(condition, "env") is not ("folderExists" or "fileExists" or
+                    "programRunning" or "wifiConnected" or "ssidConnected"))
+                {
+                    result.AddError("環境條件類型無效。", blockId, path);
+                }
+                continue;
+            }
+            string operation = GetString(condition, "operator");
+            if (!SupportedOperators.Contains(operation))
+            {
+                result.AddError($"不支援的條件運算子：{operation}。", blockId, path);
+            }
+            if (ContainsDeferredValue(condition["left"]) || ContainsDeferredValue(condition["right"]))
+            {
+                result.AddError("M1 條件只支援字面值；變數與魔法變數要到 M3。", blockId, path);
+            }
+        }
+    }
+
+    private static bool ContainsDeferredValue(JsonNode? node)
+    {
+        if (node is JsonObject obj)
+        {
+            return obj.ContainsKey("variable") || obj.ContainsKey("magic");
+        }
+        return false;
+    }
+
+    private static void ValidateTerminalActions(Rule rule, ValidationResult result)
+    {
+        for (int index = 0; index < rule.Blocks.Count; index++)
+        {
+            StepDefinition block = rule.Blocks[index];
+            if (RuleTypes.TerminalActionTypes.Contains(block.Type) && index != rule.Blocks.Count - 1)
+            {
+                result.AddError("鎖屏／電源只能在外層最後；請按「移到最後」。",
+                    block.Id, $"blocks[{index}]");
+            }
         }
     }
 
@@ -101,18 +482,16 @@ public static class RuleValidator
             case RuleTypes.Wifi:
             {
                 string ssidText = GetString(parameters, "ssids");
-                string[] ssids = ssidText.Split(['\r', '\n', ','], StringSplitOptions.RemoveEmptyEntries |
-                                                                     StringSplitOptions.TrimEntries);
+                string[] ssids = ssidText.Split(['\r', '\n', ','],
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 if (ssids.Length == 0)
                 {
-                    result.AddError("Wi-Fi 範本必須填入至少一個 SSID。");
+                    result.AddError("Wi-Fi 觸發器必須填入至少一個 SSID。");
                 }
                 break;
             }
             case RuleTypes.Time:
-            {
-                string time = GetString(parameters, "time");
-                if (!TimeOnly.TryParseExact(time, "HH:mm", out _))
+                if (!TimeOnly.TryParseExact(GetString(parameters, "time"), "HH:mm", out _))
                 {
                     result.AddError("時間必須使用 24 小時格式 HH:MM。");
                 }
@@ -121,7 +500,6 @@ public static class RuleValidator
                     result.AddError("指定時間至少要勾選一個星期。");
                 }
                 break;
-            }
             case RuleTypes.App:
                 if (string.IsNullOrWhiteSpace(GetString(parameters, "exeName")))
                 {
@@ -144,66 +522,58 @@ public static class RuleValidator
         }
     }
 
-    private static void ValidateStep(StepDefinition step, ValidationResult result)
+    private static bool TryReadItems(JsonObject parameters, out IReadOnlyList<JsonNode?> items,
+        out string error)
     {
-        JsonObject parameters = step.Params;
-        switch (step.Type)
+        error = "";
+        JsonNode? node = parameters["items"];
+        if (node is JsonArray array)
         {
-            case RuleTypes.OpenFolder:
-                if (string.IsNullOrWhiteSpace(GetString(parameters, "path")))
-                {
-                    result.AddError("打開資料夾步驟必須填入路徑。");
-                }
-                break;
-            case RuleTypes.RunProgram:
-            {
-                string path = GetString(parameters, "path");
-                string fileName = Path.GetFileName(path);
-                if (string.IsNullOrWhiteSpace(path))
-                {
-                    result.AddError("執行程式步驟必須填入完整路徑。");
-                }
-                else if (!Path.IsPathFullyQualified(path))
-                {
-                    result.AddError("執行程式步驟必須使用完整程式路徑。");
-                }
-                else if (string.Equals(fileName, "cmd.exe", StringComparison.OrdinalIgnoreCase) ||
-                         string.Equals(fileName, "powershell.exe", StringComparison.OrdinalIgnoreCase) ||
-                         string.Equals(fileName, "pwsh.exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    result.AddError("禁止透過 cmd 或 PowerShell 執行；請直接指定程式路徑。");
-                }
-                else if (new[] { ".bat", ".cmd", ".ps1" }.Contains(Path.GetExtension(path),
-                             StringComparer.OrdinalIgnoreCase))
-                {
-                    result.AddError("v1 不支援 .bat、.cmd 或 .ps1；請直接指定可執行檔。");
-                }
-                break;
-            }
-            case RuleTypes.Mute:
-            {
-                string mode = GetString(parameters, "mode");
-                if (mode is not ("muteFor" or "untilManual"))
-                {
-                    result.AddError("靜音模式必須是 muteFor 或 untilManual。");
-                }
-                else if (mode == "muteFor" &&
-                         (!parameters.ContainsKey("muteFor") || GetInt(parameters, "muteFor", 0) <= 0))
-                {
-                    result.AddError("定時靜音的分鐘數必須大於 0。");
-                }
-                break;
-            }
-            case RuleTypes.Notify:
-                if (string.IsNullOrWhiteSpace(GetString(parameters, "title")))
-                {
-                    result.AddError("通知必須填入標題。");
-                }
-                break;
+            items = array.ToList();
+            return true;
         }
+        string text = GetString(parameters, "items");
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            items = [];
+            return true;
+        }
+        if (text.TrimStart().StartsWith('['))
+        {
+            try
+            {
+                JsonArray parsed = JsonNode.Parse(text)!.AsArray();
+                items = parsed.ToList();
+                return true;
+            }
+            catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+            {
+                items = [];
+                error = "對每個清單必須是 JSON 陣列或每行一項。";
+                return false;
+            }
+        }
+        items = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(value => (JsonNode?)JsonValue.Create(value)).ToList();
+        return true;
     }
 
-    private static string GetString(JsonObject parameters, string key) => parameters[key]?.GetValue<string>() ?? "";
+    private static string[] GetStringArray(JsonNode? node) =>
+        node is JsonArray array
+            ? array.Select(value => value?.ToString() ?? "").ToArray()
+            : [];
+
+    private static string GetString(JsonObject parameters, string key)
+    {
+        try
+        {
+            return parameters[key]?.GetValue<string>() ?? "";
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or FormatException)
+        {
+            return parameters[key]?.ToString() ?? "";
+        }
+    }
 
     private static int GetInt(JsonObject parameters, string key, int fallback)
     {
@@ -213,7 +583,7 @@ public static class RuleValidator
         }
         catch (Exception exception) when (exception is InvalidOperationException or FormatException)
         {
-            return fallback;
+            return int.TryParse(parameters[key]?.ToString(), out int parsed) ? parsed : fallback;
         }
     }
 }

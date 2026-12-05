@@ -59,13 +59,29 @@ public static partial class PrivacyMasker
         return step.Type switch
         {
             RuleTypes.OpenFolder => $"資料夾：{MaskPath(GetString(step.Params, "path"))}",
+            RuleTypes.OpenFile => $"檔案：{MaskPath(GetString(step.Params, "path"))}",
             RuleTypes.RunProgram =>
                 $"程式：{MaskPath(GetString(step.Params, "path"))}；{MaskArguments(CountArguments(GetString(step.Params, "args")))}",
             RuleTypes.LockScreen => "鎖定目前工作階段",
             RuleTypes.Mute => GetString(step.Params, "mode") == "untilManual"
                 ? "靜音直到手動取消"
-                : $"靜音 {GetInt(step.Params, "muteFor", 30)} 分鐘",
+                : GetString(step.Params, "mode") == "unmute"
+                    ? "取消靜音"
+                    : $"靜音 {GetInt(step.Params, "muteFor", 30)} 分鐘",
             RuleTypes.Notify => "系統匣通知（內容已遮罩）",
+            RuleTypes.Power => "電源動作（需強制確認）",
+            RuleTypes.FileOp => $"檔案操作：{MaskPath(GetString(step.Params, "destination"))}",
+            RuleTypes.WriteFile => $"寫入文字檔：{MaskPath(GetString(step.Params, "path"))}",
+            RuleTypes.Clipboard => "剪貼板（內容不進日誌）",
+            RuleTypes.PlaySound => "播放音效",
+            RuleTypes.Dialog => "顯示對話框（內容不進日誌）",
+            RuleTypes.Wait => $"等待 {GetInt(step.Params, "seconds", 5)} 秒",
+            RuleTypes.Repeat => $"重複 {GetInt(step.Params, "count", 3)} 次",
+            RuleTypes.ForEach => "對每個項目",
+            RuleTypes.If => "條件判斷",
+            RuleTypes.Menu => "從選單選擇",
+            RuleTypes.Stop => "停止捷徑 Shortcut",
+            RuleTypes.Skip => "跳過本輪",
             _ => step.Type
         };
     }

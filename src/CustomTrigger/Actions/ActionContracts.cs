@@ -1,11 +1,14 @@
 using CustomTrigger.Models;
+using System.Diagnostics;
 
 namespace CustomTrigger.Actions;
 
 public sealed record ActionExecutionResult(
     string Result,
     string? ErrorCode = null,
-    string? Error = null)
+    string? Error = null,
+    string? Output = null,
+    string? Summary = null)
 {
     public static ActionExecutionResult Ok() => new(StepResults.Ok);
 
@@ -48,4 +51,48 @@ public interface ISystemMuteController
 {
     void SetMuted(bool muted);
     bool IsMuted();
+}
+
+public interface IClipboardController
+{
+    string GetText();
+    void SetText(string text);
+}
+
+public interface ISoundPlayer
+{
+    void Play(string sound, string? filePath);
+}
+
+public interface IPowerController
+{
+    void Execute(string mode, int delaySeconds);
+}
+
+public interface IProcessLauncher
+{
+    void Start(ProcessStartInfo startInfo);
+}
+
+public sealed record PromptChoice(string Text, int Index);
+public sealed record DialogPromptResult(bool Confirmed, bool TimedOut, bool Cancelled);
+
+public interface IUserPromptService
+{
+    Task<DialogPromptResult> ShowDialogAsync(string title, string body, bool cancelButton, TimeSpan timeout,
+        CancellationToken cancellationToken);
+
+    Task<PromptChoice?> ChooseAsync(string title, IReadOnlyList<string> choices, TimeSpan timeout,
+        CancellationToken cancellationToken);
+}
+
+public sealed class AllowUserPromptService : IUserPromptService
+{
+    public Task<DialogPromptResult> ShowDialogAsync(string title, string body, bool cancelButton,
+        TimeSpan timeout, CancellationToken cancellationToken) =>
+        Task.FromResult(new DialogPromptResult(true, false, false));
+
+    public Task<PromptChoice?> ChooseAsync(string title, IReadOnlyList<string> choices, TimeSpan timeout,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<PromptChoice?>(new PromptChoice(choices.FirstOrDefault() ?? "", 0));
 }

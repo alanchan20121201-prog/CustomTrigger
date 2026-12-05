@@ -1,6 +1,6 @@
-# Build and self-contained deployment draft
+# Build and self-contained deployment — v1.1.0 M1
 
-This file is an engineering handoff, not a release approval. The final `dotnet publish`, EXE, ZIP, Defender scan, and clean-machine execution are intentionally not performed in this task.
+Run these commands from the checked-out `v1.1-dev` worktree. The M1 output is a self-contained onedir package; do not distribute a lone EXE.
 
 ## Dependencies
 
@@ -18,7 +18,7 @@ dotnet --list-sdks
 
 ## Build and automated tests
 
-From `C:\Users\alanc\Desktop\CustomTrigger`:
+From the `v1.1-dev` worktree:
 
 ```powershell
 dotnet restore CustomTrigger.slnx
@@ -28,7 +28,7 @@ dotnet run --project tests/CustomTrigger.Tests/CustomTrigger.Tests.csproj -c Rel
 
 The test project is a dependency-free console harness. It returns exit code `0` only when every automated test passes.
 
-## WPF safe smoke test
+## M1 WPF smoke test
 
 This launches the real WPF application, waits for the main window, writes a marker, and exits. Use a temporary/configured data directory and empty rules; do not use it with rules that perform side effects.
 
@@ -43,9 +43,9 @@ Get-Content (Join-Path $smokeRoot 'smoke-ok.txt')
 
 Do not write lock-screen, mute, notification, or program-launch test rules into the smoke data directory.
 
-## Self-contained onedir publish draft
+## Self-contained M1 onedir publish
 
-The following command is ready for Releaser but was **not executed** for this delivery. It targets self-contained Windows x64, one directory, no single-file packaging, and no trimming.
+This targets self-contained Windows x64, one directory, no single-file packaging, and no trimming.
 
 ```powershell
 dotnet publish src/CustomTrigger/CustomTrigger.csproj `
@@ -56,7 +56,7 @@ dotnet publish src/CustomTrigger/CustomTrigger.csproj `
   -p:PublishTrimmed=false `
   -p:DebugType=None `
   -p:DebugSymbols=false `
-  -o dist/CustomTrigger
+  -o dist/CustomTrigger-m1
 ```
 
 Expected output is an onedir folder containing `CustomTrigger.exe`, runtime/dependency files, `README.md`, `CHANGELOG.md`, and `KNOWN_LIMITATIONS.md`. The app creates `data/` beside the executable on first launch.
@@ -76,6 +76,7 @@ CustomTrigger.exe --config <data-directory>
 CustomTrigger.exe --config <rules-file.json> --log <log-file.jsonl>
 CustomTrigger.exe --version
 CustomTrigger.exe --smoke-test --config <temporary-data-directory>
+CustomTrigger.exe --old-rule-smoke-test --config <temporary-data-directory-with-v2-rules>
 ```
 
 `--smoke-test` is a verification switch. It exits automatically after the main WPF window is visible.

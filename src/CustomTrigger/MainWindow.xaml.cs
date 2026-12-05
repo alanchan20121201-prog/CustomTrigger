@@ -5,6 +5,7 @@ using System.Windows.Media;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
 using CustomTrigger.UI;
+using CustomTrigger.Editing;
 
 namespace CustomTrigger;
 
@@ -140,7 +141,7 @@ public partial class MainWindow : Window
         });
         blankPanel.Children.Add(new TextBlock
         {
-            Text = "自行選擇觸發器與 1–5 步動作。",
+            Text = "自行選擇觸發器，再用最多 100 塊、5 層巢狀建立捷徑。",
             Foreground = (Brush)FindResource("MutedBrush"),
             TextWrapping = TextWrapping.Wrap
         });
@@ -221,7 +222,7 @@ public partial class MainWindow : Window
         });
         titleArea.Children.Add(new TextBlock
         {
-            Text = $"{rule.Steps.Count} 個步驟：{string.Join(" → ", rule.Steps.Select(StepName))}",
+            Text = $"{BlockEditorModel.CountBlocks(rule.Blocks)} 塊：{string.Join(" → ", rule.Blocks.Select(StepName))}",
             Margin = new Thickness(0, 8, 0, 0),
             TextWrapping = TextWrapping.Wrap
         });
@@ -330,15 +331,20 @@ public partial class MainWindow : Window
         }
 
         Rule rule = TemplateFactory.CloneTemplate(key);
+        _controller.AddRule(rule);
         if (key == "usb")
         {
-            rule.Enabled = true;
-            _controller.AddRule(rule);
+            _controller.SetRuleEnabled(rule.Id, true);
             _controller.SetStatus("範本已套用並啟用。插上任何可掛載 USB 磁碟即可測試。");
             return;
         }
 
-        _controller.SetStatus(key == "wifi" ? "請填入公司 Wi-Fi SSID 後儲存。" : "請確認或更換快捷鍵後儲存。");
+        _controller.SetStatus(key switch
+        {
+            "wifi" => "範本已套用；請確認公司 Wi-Fi SSID 後儲存。",
+            "hotkey" => "範本已套用；請確認快捷鍵沒有衝突後儲存。",
+            _ => "範本已套用；請確認參數後儲存。"
+        });
         OpenEditor(rule);
     }
 
@@ -489,10 +495,24 @@ public partial class MainWindow : Window
     private static string StepName(StepDefinition step) => step.Type switch
     {
         RuleTypes.OpenFolder => "開資料夾",
+        RuleTypes.OpenFile => "開檔案",
         RuleTypes.RunProgram => "執行程式",
         RuleTypes.LockScreen => "鎖屏",
         RuleTypes.Mute => "靜音",
         RuleTypes.Notify => "通知",
+        RuleTypes.Power => "電源",
+        RuleTypes.FileOp => "檔案操作",
+        RuleTypes.WriteFile => "寫入檔案",
+        RuleTypes.Clipboard => "剪貼板",
+        RuleTypes.PlaySound => "音效",
+        RuleTypes.Dialog => "對話框",
+        RuleTypes.Wait => "等待",
+        RuleTypes.Repeat => "重複",
+        RuleTypes.ForEach => "對每個",
+        RuleTypes.If => "若",
+        RuleTypes.Menu => "選單",
+        RuleTypes.Stop => "停止",
+        RuleTypes.Skip => "跳過本輪",
         _ => step.Type
     };
 
@@ -502,6 +522,8 @@ public partial class MainWindow : Window
         RunResults.Partial => "部分完成",
         RunResults.Failed => "失敗",
         RunResults.Skipped => "已略過",
+        RunResults.Stopped => "已停止",
+        RunResults.Cancelled => "已取消",
         RunResults.Missed => "錯過（未補跑）",
         _ => result
     };

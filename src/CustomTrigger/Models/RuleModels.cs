@@ -5,8 +5,8 @@ namespace CustomTrigger.Models;
 
 public sealed class RulesDocument
 {
-    public int SchemaVersion { get; set; } = 2;
-    public int Version { get; set; } = 2;
+    public int SchemaVersion { get; set; } = 3;
+    public int Version { get; set; } = 3;
     public List<Rule> Rules { get; set; } = [];
 }
 
@@ -17,7 +17,23 @@ public sealed class Rule
     public string Icon { get; set; } = "bolt";
     public bool Enabled { get; set; }
     public TriggerDefinition Trigger { get; set; } = new();
-    public List<StepDefinition> Steps { get; set; } = [];
+    private List<StepDefinition> _blocks = [];
+
+    [JsonPropertyName("blocks")]
+    public List<StepDefinition> Blocks
+    {
+        get => _blocks;
+        set => _blocks = value ?? [];
+    }
+
+    // Kept as an internal/source compatibility alias while v1.0 callers are migrated.
+    [JsonIgnore]
+    public List<StepDefinition> Steps
+    {
+        get => _blocks;
+        set => _blocks = value ?? [];
+    }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
     public DateTimeOffset? LastRunAt { get; set; }
@@ -32,7 +48,7 @@ public sealed class Rule
             Icon = Icon,
             Enabled = Enabled,
             Trigger = Trigger.Clone(),
-            Steps = Steps.Select(step => step.Clone()).ToList(),
+            Blocks = Blocks.Select(step => step.Clone()).ToList(),
             CreatedAt = CreatedAt,
             UpdatedAt = UpdatedAt,
             LastRunAt = LastRunAt,
@@ -65,6 +81,11 @@ public sealed class StepDefinition
     public JsonObject Params { get; set; } = new();
     public string OnError { get; set; } = OnErrorPolicies.Stop;
     public bool? Confirm { get; set; }
+    public List<StepDefinition> Body { get; set; } = [];
+    public List<StepDefinition> Then { get; set; } = [];
+    public List<ElseIfBranch> ElseIf { get; set; } = [];
+    public List<StepDefinition> Else { get; set; } = [];
+    public List<MenuBranch> Branches { get; set; } = [];
 
     public StepDefinition Clone()
     {
@@ -74,9 +95,38 @@ public sealed class StepDefinition
             Type = Type,
             Params = (JsonObject?)Params.DeepClone() ?? new JsonObject(),
             OnError = OnError,
-            Confirm = Confirm
+            Confirm = Confirm,
+            Body = Body.Select(block => block.Clone()).ToList(),
+            Then = Then.Select(block => block.Clone()).ToList(),
+            ElseIf = ElseIf.Select(branch => branch.Clone()).ToList(),
+            Else = Else.Select(block => block.Clone()).ToList(),
+            Branches = Branches.Select(branch => branch.Clone()).ToList()
         };
     }
+}
+
+public sealed class ElseIfBranch
+{
+    public JsonObject Params { get; set; } = new();
+    public List<StepDefinition> Body { get; set; } = [];
+
+    public ElseIfBranch Clone() => new()
+    {
+        Params = (JsonObject?)Params.DeepClone() ?? new JsonObject(),
+        Body = Body.Select(block => block.Clone()).ToList()
+    };
+}
+
+public sealed class MenuBranch
+{
+    public string Text { get; set; } = "";
+    public List<StepDefinition> Body { get; set; } = [];
+
+    public MenuBranch Clone() => new()
+    {
+        Text = Text,
+        Body = Body.Select(block => block.Clone()).ToList()
+    };
 }
 
 public sealed class SettingsModel
@@ -102,8 +152,12 @@ public sealed class StepRunRecord
     public string Result { get; set; } = StepResults.Ok;
     public long DurationMs { get; set; }
     public string? Summary { get; set; }
+    public string? Output { get; set; }
     public string? ErrorCode { get; set; }
     public string? Error { get; set; }
+    public int? Iteration { get; set; }
+    public int? CurrentIndex { get; set; }
+    public string? CurrentItem { get; set; }
 
     [JsonIgnore]
     public bool IsFailure => Result is StepResults.Failed or StepResults.Timeout;
@@ -126,7 +180,17 @@ public sealed class RunRecord
     public string? ShutdownReason { get; set; }
     public string? ScheduledAt { get; set; }
     public string? DiscoveredAt { get; set; }
+    public List<LoopIterationSummary> LoopSummaries { get; set; } = [];
 }
+
+public sealed record LoopIterationSummary(
+    string LoopBlockId,
+    int Iteration,
+    int? CurrentIndex,
+    string? CurrentItem,
+    int SkippedBlocks,
+    string Result,
+    string Summary);
 
 public sealed class TriggerEvent
 {
@@ -150,13 +214,36 @@ public static class RuleTypes
     public const string Hotkey = "hotkey";
 
     public const string OpenFolder = "openFolder";
+    public const string OpenFile = "openFile";
     public const string RunProgram = "runProgram";
     public const string LockScreen = "lockScreen";
     public const string Mute = "mute";
     public const string Notify = "notify";
+    public const string Power = "power";
+    public const string FileOp = "fileOp";
+    public const string WriteFile = "writeFile";
+    public const string Clipboard = "clipboard";
+    public const string PlaySound = "playSound";
+    public const string Dialog = "dialog";
+
+    public const string Wait = "wait";
+    public const string Repeat = "repeat";
+    public const string ForEach = "forEach";
+    public const string If = "if";
+    public const string Menu = "menu";
+    public const string Stop = "stop";
+    public const string Skip = "skip";
 
     public static readonly string[] TriggerTypes = [Usb, Wifi, Time, App, Hotkey];
-    public static readonly string[] StepTypes = [OpenFolder, RunProgram, LockScreen, Mute, Notify];
+    public static readonly string[] ActionTypes =
+    [
+        OpenFolder, OpenFile, RunProgram, Notify, LockScreen, Mute, Power, FileOp, WriteFile,
+        Clipboard, PlaySound, Dialog
+    ];
+    public static readonly string[] ControlFlowTypes = [Wait, Repeat, ForEach, If, Menu, Stop, Skip];
+    public static readonly string[] StepTypes = [.. ActionTypes, .. ControlFlowTypes];
+    public static readonly string[] ContainerTypes = [Repeat, ForEach, If, Menu];
+    public static readonly string[] TerminalActionTypes = [LockScreen, Power];
 }
 
 public static class OnErrorPolicies
@@ -171,6 +258,7 @@ public static class StepResults
     public const string Failed = "failed";
     public const string Timeout = "timeout";
     public const string Skipped = "skipped";
+    public const string Stopped = "stopped";
 }
 
 public static class RunResults
@@ -179,15 +267,21 @@ public static class RunResults
     public const string Partial = "partial";
     public const string Failed = "failed";
     public const string Skipped = "skipped";
+    public const string Stopped = "stopped";
+    public const string Cancelled = "cancelled";
     public const string Missed = "missed";
 }
 
 public sealed class ValidationResult
 {
-    public List<string> Errors { get; } = [];
+    public List<ValidationIssue> Issues { get; } = [];
+    public List<string> Errors => Issues.Select(issue => issue.Message).ToList();
     public List<string> Warnings { get; } = [];
     public bool IsValid => Errors.Count == 0;
 
-    public void AddError(string message) => Errors.Add(message);
+    public void AddError(string message, string? blockId = null, string? path = null) =>
+        Issues.Add(new ValidationIssue(message, blockId, path));
     public void AddWarning(string message) => Warnings.Add(message);
 }
+
+public sealed record ValidationIssue(string Message, string? BlockId = null, string? Path = null);

@@ -9,7 +9,7 @@ public partial class AboutWindow : Window
     {
         InitializeComponent();
         Version? version = Assembly.GetExecutingAssembly().GetName().Version;
-        string display = version is null ? "1.0.0" : $"{version.Major}.{version.Minor}.{version.Build}";
+        string display = version is null ? "1.1.0" : $"{version.Major}.{version.Minor}.{version.Build}";
         VersionText.Text = $"版本 {display}";
     }
 

@@ -73,7 +73,7 @@
         <Border Grid.Row="3" Background="#EDF1F7" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
             <DockPanel Margin="28,0">
                 <TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" />
-                <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Text="v1.0.0" VerticalAlignment="Center"
+                <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Text="v1.1.0" VerticalAlignment="Center"
                            HorizontalAlignment="Right" Foreground="{StaticResource MutedBrush}" />
             </DockPanel>
         </Border>
