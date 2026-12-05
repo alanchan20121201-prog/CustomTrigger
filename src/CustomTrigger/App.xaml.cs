@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using CustomTrigger.Actions;
 using CustomTrigger.Execution;
 using CustomTrigger.Infrastructure;
@@ -12,6 +13,13 @@ namespace CustomTrigger;
 
 public partial class App : System.Windows.Application
 {
+    private const string SingleInstanceMutexName = @"Local\CustomTrigger.1.0.0";
+    private const string ShowMainWindowEventName = @"Local\CustomTrigger.ShowMainWindow.1.0.0";
+    private const int RestoreWindowCommand = 9;
+
+    private EventWaitHandle? _showMainWindowEvent;
+    private bool _createdShowMainWindowEvent;
+    private RegisteredWaitHandle? _showMainWindowWait;
     private Mutex? _singleInstanceMutex;
     private bool _ownsMutex;
     private AppController? _controller;
@@ -30,11 +38,30 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        _singleInstanceMutex = new Mutex(initiallyOwned: true, @"Local\CustomTrigger.1.0.0", out _ownsMutex);
+        try
+        {
+            _showMainWindowEvent = new EventWaitHandle(
+                initialState: false,
+                EventResetMode.AutoReset,
+                ShowMainWindowEventName,
+                out _createdShowMainWindowEvent);
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+        {
+            _showMainWindowEvent = null;
+        }
+
+        _singleInstanceMutex = new Mutex(
+            initiallyOwned: true,
+            SingleInstanceMutexName,
+            out _ownsMutex);
         if (!_ownsMutex)
         {
-            MessageBox.Show("CustomTrigger 已經在執行。請從系統匣圖示開啟主視窗。",
-                "CustomTrigger", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (_createdShowMainWindowEvent || !TrySignalExistingInstance())
+            {
+                MessageBox.Show("CustomTrigger 已經在執行。請從系統匣圖示開啟主視窗。",
+                    "CustomTrigger", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
             Shutdown(0);
             return;
         }
@@ -72,6 +99,7 @@ public partial class App : System.Windows.Application
             _mainWindow = new MainWindow(controller);
             MainWindow = _mainWindow;
             _mainWindow.Show();
+            StartShowMainWindowListener();
             controller.SetStatus("正在監聽觸發器。關閉視窗會縮到系統匣；從系統匣「結束」才會停止。");
             ShowLoadNotices(paths, rulesResult, settingsResult);
 
@@ -91,6 +119,10 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _showMainWindowWait?.Unregister(null);
+        _showMainWindowWait = null;
+        _showMainWindowEvent?.Dispose();
+        _showMainWindowEvent = null;
         _controller?.Dispose();
         _tray?.Dispose();
         _muteController?.Dispose();
@@ -100,6 +132,45 @@ public partial class App : System.Windows.Application
         }
         _singleInstanceMutex?.Dispose();
         base.OnExit(e);
+    }
+
+    private void StartShowMainWindowListener()
+    {
+        if (_showMainWindowEvent is null)
+        {
+            return;
+        }
+
+        _showMainWindowWait = ThreadPool.RegisterWaitForSingleObject(
+            _showMainWindowEvent,
+            (_, timedOut) =>
+            {
+                if (!timedOut)
+                {
+                    Dispatcher.BeginInvoke(new Action(ShowMainWindow));
+                }
+            },
+            state: null,
+            Timeout.Infinite,
+            executeOnlyOnce: false);
+    }
+
+    private bool TrySignalExistingInstance()
+    {
+        if (_showMainWindowEvent is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            return _showMainWindowEvent.Set();
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException
+                                              or ObjectDisposedException)
+        {
+            return false;
+        }
     }
 
     private async Task RunSmokeTestAsync(AppPaths paths)
@@ -171,19 +242,29 @@ public partial class App : System.Windows.Application
 
     private void Tray_OpenRequested(object? sender, EventArgs e)
     {
-        Dispatcher.InvokeAsync(() =>
+        Dispatcher.InvokeAsync(new Action(ShowMainWindow));
+    }
+
+    private void ShowMainWindow()
+    {
+        if (_mainWindow is null)
         {
-            if (_mainWindow is null)
-            {
-                return;
-            }
-            _mainWindow.Show();
-            if (_mainWindow.WindowState == WindowState.Minimized)
-            {
-                _mainWindow.WindowState = WindowState.Normal;
-            }
-            _mainWindow.Activate();
-        });
+            return;
+        }
+
+        _mainWindow.Show();
+        if (_mainWindow.WindowState == WindowState.Minimized)
+        {
+            _mainWindow.WindowState = WindowState.Normal;
+        }
+        _mainWindow.Activate();
+
+        IntPtr handle = new WindowInteropHelper(_mainWindow).Handle;
+        if (handle != IntPtr.Zero)
+        {
+            ShowWindow(handle, RestoreWindowCommand);
+            SetForegroundWindow(handle);
+        }
     }
 
     private void Controller_ExitRequested(object? sender, EventArgs e)
@@ -223,4 +304,12 @@ public partial class App : System.Windows.Application
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool AttachConsole(uint processId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(IntPtr windowHandle, int command);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr windowHandle);
 }

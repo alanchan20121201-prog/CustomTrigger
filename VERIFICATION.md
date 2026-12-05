@@ -72,6 +72,22 @@ ProductName     : CustomTrigger
 
 The in-app About window uses the same assembly version and displays `1.0.0`.
 
+### G4 F3 supplement: second launch signals the resident instance
+
+After adding the local named event and window-restore path:
+
+- `dotnet build CustomTrigger.slnx -c Release --no-restore`: **PASS**, 0 warnings / 0 errors.
+- CustomTrigger automated test executable: **PASS**, 20/20.
+- Dual-instance signalling smoke against the resident test copy:
+  - second process exited within 5 seconds: **PASS**
+  - `Local\CustomTrigger.ShowMainWindow.1.0.0` received the signal: **PASS**
+  - second instance created no new `data` directory: **PASS**
+  - resident CustomTrigger process count remained 1: **PASS**
+
+The final visual foreground assertion remains for Reviewer because the existing UserVoice test copy
+was already running under the production mutex during engineering validation. Reviewer must retest
+F3 with the newly packaged EXE after the existing test copy is closed.
+
 ## Not run
 
 - Final `dotnet publish` (forbidden for this task)
