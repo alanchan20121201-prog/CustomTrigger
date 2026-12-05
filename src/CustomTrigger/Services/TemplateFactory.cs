@@ -33,6 +33,21 @@ public static class TemplateFactory
         return rule;
     }
 
+    public static Rule NewBlankRule() => new()
+    {
+        Id = NewRuleId(),
+        Name = "未命名捷徑",
+        Icon = "bolt",
+        Enabled = false,
+        Trigger = new TriggerDefinition
+        {
+            Type = RuleTypes.None,
+            CooldownSeconds = 30,
+            Params = new JsonObject()
+        },
+        Steps = []
+    };
+
     public static string NewRuleId() => $"r_{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}"[..30];
     public static string NewStepId() => $"s_{Guid.NewGuid():N}"[..10];
 

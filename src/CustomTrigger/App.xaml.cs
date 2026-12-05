@@ -48,13 +48,17 @@ public partial class App : System.Windows.Application
             argument.Equals("--old-rule-smoke-test", StringComparison.OrdinalIgnoreCase));
         bool dragAcceptance = e.Args.Any(argument =>
             argument.Equals("--drag-acceptance-test", StringComparison.OrdinalIgnoreCase));
+        bool emptyStateSmoke = e.Args.Any(argument =>
+            argument.Equals("--empty-state-smoke-test", StringComparison.OrdinalIgnoreCase));
         string mutexName = trayExitSmoke
             ? $@"Local\CustomTrigger.TrayExitSmoke.{Environment.ProcessId}"
             : oldRuleSmoke
                 ? $@"Local\CustomTrigger.OldRuleSmoke.{Environment.ProcessId}"
                 : dragAcceptance
                     ? $@"Local\CustomTrigger.DragAcceptance.{Environment.ProcessId}"
-                    : SingleInstanceMutexName;
+                    : emptyStateSmoke
+                        ? $@"Local\CustomTrigger.EmptyStateSmoke.{Environment.ProcessId}"
+                        : SingleInstanceMutexName;
         string showMainWindowEventName = dragAcceptance
             ? $@"Local\CustomTrigger.ShowDragAcceptance.{Environment.ProcessId}"
             : ShowMainWindowEventName;
@@ -143,6 +147,10 @@ public partial class App : System.Windows.Application
             else if (paths.IsDragAcceptanceTest)
             {
                 _ = RunDragAcceptanceTestAsync(paths);
+            }
+            else if (paths.IsEmptyStateSmokeTest)
+            {
+                _ = RunEmptyStateSmokeTestAsync(paths, rulesResult);
             }
         }
         catch (Exception exception)
@@ -274,6 +282,124 @@ public partial class App : System.Windows.Application
             string marker = Path.Combine(paths.DataDirectory, "smoke-failed.txt");
             AtomicJsonStore.WriteUtf8NoBom(marker, exception.ToString() + Environment.NewLine);
             Shutdown(2);
+        }
+    }
+
+    private async Task RunEmptyStateSmokeTestAsync(AppPaths paths, RuleLoadResult loadResult)
+    {
+        try
+        {
+            await Task.Delay(700);
+            if (_controller is null || _mainWindow is null || !_mainWindow.IsVisible)
+            {
+                throw new InvalidOperationException("The main window was not ready for the empty-state smoke test.");
+            }
+
+            int startupWindowCount = Windows.Count;
+            bool autoEditorOpened = Windows.OfType<RuleEditorWindow>().Any();
+            if (loadResult.Document.Rules.Count != 0 || _controller.Rules.Count != 0)
+            {
+                throw new InvalidOperationException("A fresh data directory must contain zero rules.");
+            }
+            if (!_mainWindow.IsFunctionalEmptyState)
+            {
+                throw new InvalidOperationException("The functional empty state is not visible.");
+            }
+            if (autoEditorOpened)
+            {
+                throw new InvalidOperationException("An editor opened automatically on first launch.");
+            }
+            if (startupWindowCount != 1)
+            {
+                throw new InvalidOperationException("First launch opened an unexpected guide or secondary window.");
+            }
+
+            Rule blank = TemplateFactory.NewBlankRule();
+            RuleEditorWindow editor = new(_controller, blank);
+            editor.Show();
+            editor.UpdateLayout();
+            bool blankHintBeforeTrigger = editor.IsBlankCanvasHintVisible;
+            bool saveBeforeTrigger = editor.IsSaveEnabled;
+            bool testBeforeTrigger = editor.IsTestEnabled;
+            bool addBeforeTrigger = editor.IsBottomAddRowEnabled;
+            bool blankState = !editor.HasSelectedTrigger &&
+                              editor.IsBlankCanvas &&
+                              blankHintBeforeTrigger &&
+                              !addBeforeTrigger &&
+                              !saveBeforeTrigger &&
+                              !testBeforeTrigger;
+            if (!blankState)
+            {
+                throw new InvalidOperationException("The blank editor did not start with save/run/add gating.");
+            }
+
+            editor.SelectTriggerForSmoke(RuleTypes.Usb);
+            editor.UpdateLayout();
+            bool hintHiddenAfterTrigger = !editor.IsBlankCanvasHintVisible;
+            bool addAfterTrigger = editor.IsBottomAddRowEnabled;
+            bool saveAfterTrigger = editor.IsSaveEnabled;
+            bool testAfterTrigger = editor.IsTestEnabled;
+            bool triggerSelectedState = editor.HasSelectedTrigger &&
+                                        hintHiddenAfterTrigger &&
+                                        addAfterTrigger &&
+                                        saveAfterTrigger &&
+                                        testAfterTrigger;
+            if (!triggerSelectedState)
+            {
+                throw new InvalidOperationException("Selecting a trigger did not enable the editor controls.");
+            }
+            editor.Close();
+
+            Rule temporary = TemplateFactory.CloneTemplate("wifi");
+            temporary.Enabled = false;
+            _controller.AddRule(temporary);
+            _mainWindow.Refresh();
+            bool ruleVisible = !_mainWindow.IsFunctionalEmptyState &&
+                               _controller.Rules.Count == 1;
+            _controller.DeleteRule(temporary.Id);
+            _mainWindow.Refresh();
+            bool emptyAfterDelete = _mainWindow.IsFunctionalEmptyState &&
+                                    _controller.Rules.Count == 0;
+            RuleLoadResult reloaded = new RuleRepository(paths).Load();
+            bool emptyAfterRestart = reloaded.Document.Rules.Count == 0;
+            if (!ruleVisible || !emptyAfterDelete || !emptyAfterRestart)
+            {
+                throw new InvalidOperationException(
+                    "Deleting the final rule did not restore the persisted functional empty state.");
+            }
+
+            JsonObject evidence = new()
+            {
+                ["timestamp"] = DateTimeOffset.Now.ToString("O"),
+                ["freshRuleCount"] = loadResult.Document.Rules.Count,
+                ["startupWindowCount"] = startupWindowCount,
+                ["autoEditorOpened"] = autoEditorOpened,
+                ["functionalEmptyState"] = _mainWindow.IsFunctionalEmptyState,
+                ["existingTemplateEntryCount"] = _mainWindow.ExistingTemplateEntryCount,
+                ["blankTriggerSelected"] = blank.Trigger.Type.Length == 0,
+                ["blankBlockCount"] = blank.Blocks.Count,
+                ["blankHintVisible"] = blankHintBeforeTrigger,
+                ["saveEnabledBeforeTrigger"] = saveBeforeTrigger,
+                ["testEnabledBeforeTrigger"] = testBeforeTrigger,
+                ["addEnabledBeforeTrigger"] = addBeforeTrigger,
+                ["saveEnabledAfterTrigger"] = saveAfterTrigger,
+                ["testEnabledAfterTrigger"] = testAfterTrigger,
+                ["addEnabledAfterTrigger"] = addAfterTrigger,
+                ["deletingLastRuleRestoredEmpty"] = emptyAfterDelete,
+                ["emptyAfterReload"] = emptyAfterRestart,
+                ["ruleVisibleBeforeDelete"] = ruleVisible
+            };
+            AtomicJsonStore.WriteUtf8NoBom(Path.Combine(paths.DataDirectory,
+                    "m15-empty-state-smoke.json"),
+                evidence.ToJsonString(JsonDefaults.Options) + Environment.NewLine);
+            Shutdown(0);
+        }
+        catch (Exception exception)
+        {
+            AtomicJsonStore.WriteUtf8NoBom(Path.Combine(paths.DataDirectory,
+                    "m15-empty-state-smoke-failed.txt"),
+                exception + Environment.NewLine);
+            Shutdown(3);
         }
     }
 

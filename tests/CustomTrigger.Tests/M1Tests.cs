@@ -274,6 +274,81 @@ internal static partial class Program
         return Task.CompletedTask;
     }
 
+    private static Task TestM15A01Async()
+    {
+        using TestArea area = new("m15-a01");
+        RuleRepository repository = new(area.Paths);
+        RuleLoadResult loaded = repository.Load();
+
+        Equal(0, loaded.Document.Rules.Count);
+        True(File.Exists(area.Paths.RulesFile), "Fresh initialization must persist an empty rules file.");
+        using JsonDocument json = JsonDocument.Parse(File.ReadAllText(area.Paths.RulesFile));
+        Equal(0, json.RootElement.GetProperty("rules").GetArrayLength());
+        True(!loaded.Migrated && loaded.Notice is null,
+            "A fresh data directory must not create migration or recovery notices.");
+        return Task.CompletedTask;
+    }
+
+    private static Task TestM15A21Async()
+    {
+        using TestArea area = new("m15-a21");
+        RuleRepository repository = new(area.Paths);
+        repository.Save(RuleRepository.CreateDefaultDocument());
+        RulesDocument document = repository.Load().Document;
+        RuleExecutionService execution = NewExecution(area, ImmediateRunner());
+        TrayIconService tray = new();
+        TriggerRouter router = new(() => document.Rules, execution);
+        TriggerCoordinator triggers = new(() => document.Rules, router, execution, area.LogStore);
+        try
+        {
+            using AppController controller = new(area.Paths, document, area.Settings, repository,
+                new SettingsRepository(area.Paths), execution, triggers, tray);
+            controller.AddRule(MinimalRule("r_m15_last"));
+            Equal(1, controller.Rules.Count);
+            controller.DeleteRule("r_m15_last");
+            Equal(0, controller.Rules.Count);
+
+            RuleLoadResult reloaded = new RuleRepository(area.Paths).Load();
+            Equal(0, reloaded.Document.Rules.Count);
+        }
+        finally
+        {
+            tray.Dispose();
+        }
+        return Task.CompletedTask;
+    }
+
+    private static Task TestM15A25Async()
+    {
+        Rule blank = TemplateFactory.NewBlankRule();
+        Equal("未命名捷徑", blank.Name);
+        Equal(RuleTypes.None, blank.Trigger.Type);
+        Equal(0, blank.Trigger.Params.Count);
+        Equal(0, blank.Blocks.Count);
+
+        string xaml = File.ReadAllText(Path.Combine(FindProjectRoot(), "src", "CustomTrigger",
+            "RuleEditorWindow.xaml"));
+        const string hint = "先選觸發器，再依序加入要做的事。";
+        Equal(1, xaml.Split('\n').Count(line => line.Contains(hint, StringComparison.Ordinal)));
+        True(xaml.Contains("TextWrapping=\"NoWrap\"", StringComparison.Ordinal),
+            "The blank-editor instruction must remain one line.");
+        True(xaml.Contains("Content=\"＋ 加入積木\"", StringComparison.Ordinal) &&
+             xaml.Contains("IsEnabled=\"False\"", StringComparison.Ordinal),
+            "The blank editor must provide a disabled bottom add row.");
+        return Task.CompletedTask;
+    }
+
+    private static Task TestM15GatingAsync()
+    {
+        Rule blank = TemplateFactory.NewBlankRule();
+        True(!RuleEditorWindow.CanSaveOrRunRule(blank),
+            "A rule without a trigger must not be saveable or runnable.");
+        blank.Trigger.Type = RuleTypes.Usb;
+        True(RuleEditorWindow.CanSaveOrRunRule(blank),
+            "Selecting a trigger must allow save and run validation.");
+        return Task.CompletedTask;
+    }
+
     private static async Task TestV014Async()
     {
         string root = Path.Combine(Path.GetTempPath(), "CustomTrigger.Tests",

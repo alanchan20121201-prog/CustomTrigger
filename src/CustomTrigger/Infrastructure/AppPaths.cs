@@ -12,6 +12,7 @@ public sealed class AppPaths
     public bool IsTrayExitSmokeTest { get; init; }
     public bool IsOldRuleSmokeTest { get; init; }
     public bool IsDragAcceptanceTest { get; init; }
+    public bool IsEmptyStateSmokeTest { get; init; }
 
     public static AppPaths FromArgs(string[] args, string baseDirectory)
     {
@@ -22,6 +23,7 @@ public sealed class AppPaths
         bool trayExitSmoke = false;
         bool oldRuleSmoke = false;
         bool dragAcceptance = false;
+        bool emptyStateSmoke = false;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -59,6 +61,10 @@ public sealed class AppPaths
             {
                 dragAcceptance = true;
             }
+            else if (args[i].Equals("--empty-state-smoke-test", StringComparison.OrdinalIgnoreCase))
+            {
+                emptyStateSmoke = true;
+            }
         }
 
         Directory.CreateDirectory(dataDirectory);
@@ -78,7 +84,8 @@ public sealed class AppPaths
             IsSmokeTest = smoke,
             IsTrayExitSmokeTest = trayExitSmoke,
             IsOldRuleSmokeTest = oldRuleSmoke,
-            IsDragAcceptanceTest = dragAcceptance
+            IsDragAcceptanceTest = dragAcceptance,
+            IsEmptyStateSmokeTest = emptyStateSmoke
         };
     }
 

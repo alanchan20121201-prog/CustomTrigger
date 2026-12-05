@@ -59,6 +59,11 @@ public partial class RuleEditorWindow : Window
         _model = new BlockEditorModel(rule.Clone());
         InitializeComponent();
         NameTextBox.Text = _model.Rule.Name;
+        TriggerTypeCombo.Items.Add(new ComboBoxItem
+        {
+            Content = "先選擇觸發器",
+            Tag = RuleTypes.None
+        });
         foreach (string type in RuleTypes.TriggerTypes)
         {
             TriggerTypeCombo.Items.Add(new ComboBoxItem
@@ -68,8 +73,8 @@ public partial class RuleEditorWindow : Window
             });
         }
         _suppressModelChanged = true;
-        TriggerTypeCombo.SelectedIndex = Math.Max(0,
-            Array.IndexOf(RuleTypes.TriggerTypes, _model.Rule.Trigger.Type));
+        int triggerIndex = Array.IndexOf(RuleTypes.TriggerTypes, _model.Rule.Trigger.Type);
+        TriggerTypeCombo.SelectedIndex = triggerIndex < 0 ? 0 : triggerIndex + 1;
         _suppressModelChanged = false;
         _model.Changed += Model_Changed;
         PreviewMouseMove += Window_PreviewMouseMove;
@@ -81,7 +86,25 @@ public partial class RuleEditorWindow : Window
     }
 
     public Rule DraftRule => _model.Rule.Clone();
+    public bool HasSelectedTrigger => !string.IsNullOrWhiteSpace(_model.Rule.Trigger.Type);
+    public bool IsBlankCanvas => !HasSelectedTrigger && _model.Rule.Blocks.Count == 0;
+    public bool CanSaveOrRun => CanSaveOrRunRule(_model.Rule);
+    public bool IsBlankCanvasHintVisible => BlankCanvasHintText.Visibility == Visibility.Visible;
+    public bool IsBottomAddRowEnabled => AddBlockButton.IsEnabled;
+    public bool IsSaveEnabled => SaveButton.IsEnabled;
+    public bool IsTestEnabled => TestButton.IsEnabled;
     public event EventHandler<BlockDragTrace>? DragTrace;
+
+    public static bool CanSaveOrRunRule(Rule rule) =>
+        !string.IsNullOrWhiteSpace(rule.Trigger.Type);
+
+    internal void SelectTriggerForSmoke(string type)
+    {
+        ComboBoxItem selected = TriggerTypeCombo.Items.OfType<ComboBoxItem>()
+            .Single(item => item.Tag is string candidate &&
+                            candidate.Equals(type, StringComparison.OrdinalIgnoreCase));
+        TriggerTypeCombo.SelectedItem = selected;
+    }
 
     public bool SmokeInsertAndMove()
     {
@@ -118,6 +141,16 @@ public partial class RuleEditorWindow : Window
         {
             return;
         }
+        if (type == RuleTypes.None)
+        {
+            _model.Rule.Trigger.Type = RuleTypes.None;
+            _model.Rule.Trigger.Params = new JsonObject();
+            _model.Rule.Trigger.CooldownSeconds = 30;
+            BuildTriggerEditor();
+            BuildPalette();
+            UpdateEditorState();
+            return;
+        }
         if (_model.Rule.Trigger.Type == type && TriggerParamsPanel.Children.Count > 0)
         {
             return;
@@ -132,11 +165,17 @@ public partial class RuleEditorWindow : Window
             _ => 60
         };
         BuildTriggerEditor();
+        BuildPalette();
+        UpdateEditorState();
     }
 
     private void BuildTriggerEditor()
     {
         TriggerParamsPanel.Children.Clear();
+        if (!HasSelectedTrigger)
+        {
+            return;
+        }
         JsonObject parameters = _model.Rule.Trigger.Params;
         switch (_model.Rule.Trigger.Type)
         {
@@ -254,14 +293,16 @@ public partial class RuleEditorWindow : Window
                 Button button = new()
                 {
                     Content = $"{item.Name}  ·  {item.EnglishName}",
-                    ToolTip = item.IsAvailable ? item.Description : item.DisabledReason,
+                    ToolTip = !HasSelectedTrigger ? "先選擇觸發器" :
+                        item.IsAvailable ? item.Description : item.DisabledReason,
                     Tag = item,
-                    IsEnabled = item.IsAvailable,
+                    IsEnabled = HasSelectedTrigger && item.IsAvailable,
                     HorizontalContentAlignment = HorizontalAlignment.Left,
                     Margin = new Thickness(0, 2, 0, 2)
                 };
-                AutomationProperties.SetName(button,
-                    item.IsAvailable ? item.Name : $"{item.Name}（已停用：{item.DisabledReason}）");
+                AutomationProperties.SetName(button, !HasSelectedTrigger
+                    ? $"{item.Name}（先選擇觸發器）"
+                    : item.IsAvailable ? item.Name : $"{item.Name}（已停用：{item.DisabledReason}）");
                 if (!item.IsAvailable)
                 {
                     button.Foreground = Brushes.Gray;
@@ -275,7 +316,9 @@ public partial class RuleEditorWindow : Window
         }
 
         BlockCatalogItem? script = BlockCatalog.Find("script");
-        PaletteSummaryText.Text = script is { IsAvailable: false }
+        PaletteSummaryText.Text = !HasSelectedTrigger
+            ? "先選擇觸發器，再加入積木。"
+            : script is { IsAvailable: false }
             ? $"{_model.BlockCount}/100 塊。腳本分類灰色停用：{script.DisabledReason}"
             : $"{_model.BlockCount}/100 塊。";
     }
@@ -287,6 +330,11 @@ public partial class RuleEditorWindow : Window
     {
         if (sender is Button { Tag: BlockCatalogItem item })
         {
+            if (!HasSelectedTrigger)
+            {
+                ShowValidationMessage("先選擇觸發器，再加入積木。", isError: true);
+                return;
+            }
             if (!item.IsAvailable)
             {
                 ShowValidationMessage(item.DisabledReason ?? "此積木已停用。", isError: true);
@@ -325,7 +373,31 @@ public partial class RuleEditorWindow : Window
         {
             ShowValidation(_lastValidation);
         }
+        UpdateEditorState();
         BuildPalette();
+    }
+
+    private void UpdateEditorState()
+    {
+        bool hasTrigger = HasSelectedTrigger;
+        BlankCanvasHintText.Visibility = hasTrigger ? Visibility.Collapsed : Visibility.Visible;
+        ValidationSummaryPanel.Visibility = hasTrigger ? Visibility.Visible : Visibility.Collapsed;
+        AddBlockButton.IsEnabled = hasTrigger;
+        SaveButton.IsEnabled = CanSaveOrRun;
+        TestButton.IsEnabled = CanSaveOrRun;
+    }
+
+    private void AddBlockButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!HasSelectedTrigger)
+        {
+            ShowValidationMessage("先選擇觸發器，再加入積木。", isError: true);
+            return;
+        }
+        _model.SetInsertionTarget(BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count));
+        PaletteSearchTextBox.Focus();
+        PaletteSearchTextBox.SelectAll();
+        ShowValidationMessage("已設定插入到最後；從積木庫按一下即可加入。", isError: false);
     }
 
     private void BuildSequence(StackPanel panel, IReadOnlyList<StepDefinition> blocks,
@@ -1498,6 +1570,11 @@ public partial class RuleEditorWindow : Window
 
     private void Validate_Click(object sender, RoutedEventArgs e)
     {
+        if (!HasSelectedTrigger)
+        {
+            ShowValidationMessage("先選擇觸發器，再檢查捷徑。", isError: true);
+            return;
+        }
         ValidationResult result = ValidateDraft(checkFileSystem: true);
         if (result.IsValid)
         {
@@ -1510,6 +1587,11 @@ public partial class RuleEditorWindow : Window
 
     private async void Test_Click(object sender, RoutedEventArgs e)
     {
+        if (!CanSaveOrRun)
+        {
+            ShowValidationMessage("先選擇觸發器，再試跑。", isError: true);
+            return;
+        }
         if (!ValidateDraft(checkFileSystem: true).IsValid)
         {
             return;
@@ -1525,6 +1607,11 @@ public partial class RuleEditorWindow : Window
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
+        if (!CanSaveOrRun)
+        {
+            ShowValidationMessage("先選擇觸發器，再儲存。", isError: true);
+            return;
+        }
         ValidationResult result = ValidateDraft(checkFileSystem: true);
         if (!result.IsValid)
         {

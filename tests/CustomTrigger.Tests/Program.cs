@@ -42,6 +42,11 @@ internal static partial class Program
         await RunAsync("hotkey canonical matching", TestHotkeyRouterAsync);
         await RunAsync("tray End exits and releases global hotkey", TestTrayEndAsync);
         await RunAsync("template count and requirements", TestTemplatesAsync);
+        await RunAsync("M15-A01 fresh data functional empty state", TestM15A01Async);
+        await RunAsync("M15-A21 delete last rule returns to empty state", TestM15A21Async);
+        await RunAsync("M15-A25 blank editor guidance", TestM15A25Async);
+        await RunAsync("M15 regression save/run gating before trigger", TestM15GatingAsync);
+        await RunAsync("M15 empty-state WPF smoke", TestM15UiSmokeAsync);
         await RunAsync("no network/telemetry source paths", TestNoNetworkCodeAsync);
         await RunAsync("V-001 drag insertion", TestV001Async);
         await RunAsync("V-002 drag into container", TestV002Async);
@@ -656,6 +661,74 @@ internal static partial class Program
         Rule hotkey = TemplateFactory.CloneTemplate("hotkey");
         Equal(RuleTypes.LockScreen, hotkey.Steps.Single().Type);
         Equal("Ctrl+Alt+L", PrivacyMasker.GetString(hotkey.Trigger.Params, "combination"));
+        return Task.CompletedTask;
+    }
+
+    private static Task TestM15UiSmokeAsync()
+    {
+        using TestArea area = new("m15-ui-smoke");
+        string appPath = Path.Combine(AppContext.BaseDirectory, "CustomTrigger.exe");
+        True(File.Exists(appPath), "The real WPF application must be present beside the test executable.");
+
+        ProcessStartInfo startInfo = new(appPath)
+        {
+            UseShellExecute = false,
+            WorkingDirectory = AppContext.BaseDirectory
+        };
+        startInfo.ArgumentList.Add("--empty-state-smoke-test");
+        startInfo.ArgumentList.Add("--config");
+        startInfo.ArgumentList.Add(area.Paths.DataDirectory);
+
+        using Process process = Process.Start(startInfo) ??
+                                throw new InvalidOperationException("The empty-state smoke process did not start.");
+        if (!process.WaitForExit(15000))
+        {
+            process.Kill(entireProcessTree: true);
+            throw new InvalidOperationException("The empty-state smoke process did not exit within 15 seconds.");
+        }
+
+        string failurePath = Path.Combine(area.Paths.DataDirectory,
+            "m15-empty-state-smoke-failed.txt");
+        if (File.Exists(failurePath))
+        {
+            throw new InvalidOperationException(File.ReadAllText(failurePath).Trim());
+        }
+        Equal(0, process.ExitCode);
+
+        string markerPath = Path.Combine(area.Paths.DataDirectory, "m15-empty-state-smoke.json");
+        True(File.Exists(markerPath), "The WPF empty-state smoke did not write its evidence marker.");
+        using JsonDocument evidence = JsonDocument.Parse(File.ReadAllText(markerPath));
+        JsonElement root = evidence.RootElement;
+        Equal(0, root.GetProperty("freshRuleCount").GetInt32());
+        Equal(1, root.GetProperty("startupWindowCount").GetInt32());
+        True(!root.GetProperty("autoEditorOpened").GetBoolean(),
+            "First launch must not open an editor automatically.");
+        True(root.GetProperty("functionalEmptyState").GetBoolean(),
+            "The title, explanation, and primary action must be visible.");
+        True(root.GetProperty("existingTemplateEntryCount").GetInt32() > 0,
+            "The existing template entry must remain present.");
+        True(root.GetProperty("blankTriggerSelected").GetBoolean(),
+            "New rules must start without a trigger.");
+        Equal(0, root.GetProperty("blankBlockCount").GetInt32());
+        True(root.GetProperty("blankHintVisible").GetBoolean(),
+            "The blank editor must show its one-line hint.");
+        True(!root.GetProperty("saveEnabledBeforeTrigger").GetBoolean(),
+            "Save must be disabled before trigger selection.");
+        True(!root.GetProperty("testEnabledBeforeTrigger").GetBoolean(),
+            "Run must be disabled before trigger selection.");
+        True(!root.GetProperty("addEnabledBeforeTrigger").GetBoolean(),
+            "The bottom add row must be disabled before trigger selection.");
+        True(root.GetProperty("saveEnabledAfterTrigger").GetBoolean() &&
+             root.GetProperty("testEnabledAfterTrigger").GetBoolean() &&
+             root.GetProperty("addEnabledAfterTrigger").GetBoolean(),
+            "Selecting a trigger must enable save, run, and add.");
+        True(root.GetProperty("deletingLastRuleRestoredEmpty").GetBoolean(),
+            "Deleting the final rule must restore the functional empty state.");
+        True(root.GetProperty("emptyAfterReload").GetBoolean(),
+            "The empty state must survive a repository reload.");
+        Console.WriteLine(
+            $"      WPF fresh=0; autoEditor=false; templates={root.GetProperty("existingTemplateEntryCount").GetInt32()}; " +
+            "gating=false/false/false before and true/true/true after; delete-last restored empty");
         return Task.CompletedTask;
     }
 

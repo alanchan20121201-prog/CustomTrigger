@@ -207,6 +207,7 @@ public sealed class TriggerEvent
 
 public static class RuleTypes
 {
+    public const string None = "";
     public const string Usb = "usb";
     public const string Wifi = "wifi";
     public const string Time = "time";

@@ -47,9 +47,13 @@
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="28">
                 <StackPanel x:Name="EmptyPanel" Visibility="Collapsed">
-                    <TextBlock Text="從一個可靠的範本開始" FontSize="22" FontWeight="SemiBold" />
-                    <TextBlock Text="套用後就是一般捷徑，可以自由修改。所有資料都留在這個資料夾。"
+                    <TextBlock x:Name="EmptyTitleText" Text="還沒有捷徑" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock x:Name="EmptyExplanationText"
+                               Text="選一個觸發器，再依序加入動作，就能建立第一個捷徑。"
                                Foreground="{StaticResource MutedBrush}" Margin="0,6,0,20" />
+                    <Button x:Name="EmptyNewButton" Content="＋ 新建捷徑"
+                            Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left"
+                            Margin="0,0,0,20" Click="NewButton_Click" />
                     <WrapPanel x:Name="TemplatePanel" />
                 </StackPanel>
 

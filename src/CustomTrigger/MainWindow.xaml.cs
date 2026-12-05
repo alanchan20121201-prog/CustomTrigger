@@ -27,6 +27,16 @@ public partial class MainWindow : Window
 
     public void AllowClose() => _allowClose = true;
 
+    public bool IsFunctionalEmptyState =>
+        _controller.Rules.Count == 0 &&
+        EmptyPanel.Visibility == Visibility.Visible &&
+        RulesPanel.Visibility == Visibility.Collapsed &&
+        EmptyTitleText.Text == "還沒有捷徑" &&
+        EmptyExplanationText.Text == "選一個觸發器，再依序加入動作，就能建立第一個捷徑。" &&
+        EmptyNewButton.Content?.ToString() == "＋ 新建捷徑";
+
+    public int ExistingTemplateEntryCount => TemplatePanel.Children.Count;
+
     public void Refresh()
     {
         BuildTemplateCards();
@@ -297,30 +307,7 @@ public partial class MainWindow : Window
 
     private void NewButton_Click(object sender, RoutedEventArgs e)
     {
-        Rule blank = new()
-        {
-            Id = TemplateFactory.NewRuleId(),
-            Name = "新捷徑",
-            Icon = "bolt",
-            Enabled = false,
-            Trigger = new TriggerDefinition
-            {
-                Type = RuleTypes.Usb,
-                CooldownSeconds = 30,
-                Params = new JsonObject { ["volumeLabel"] = "", ["driveLetter"] = "" }
-            },
-            Steps =
-            [
-                new StepDefinition
-                {
-                    Id = TemplateFactory.NewStepId(),
-                    Type = RuleTypes.Notify,
-                    OnError = OnErrorPolicies.Stop,
-                    Params = new JsonObject { ["title"] = "CustomTrigger", ["body"] = "捷徑已執行" }
-                }
-            ]
-        };
-        OpenEditor(blank);
+        OpenEditor(TemplateFactory.NewBlankRule());
     }
 
     private void ApplyTemplate_Click(object sender, RoutedEventArgs e)
