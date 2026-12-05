@@ -150,17 +150,13 @@ PerMonitorV2 admission verification on 2026-12-06 (Asia/Shanghai):
   `<dpiAwareness>PerMonitorV2</dpiAwareness>`.
 - `scripts/verify-m15-static.ps1`: 0 failed checks; evidence is written to
   `evidence/m15-static-verification.txt`.
-- The admission candidate is `dist/CustomTrigger-m15-rc2`; its
-  `CustomTrigger.exe` and `CustomTrigger.dll` match the Release build outputs
-  byte for byte.
-- Candidate EXE SHA-256:
+- At the admission head, the `dist/CustomTrigger-m15-rc2` EXE matched the
+  Release build output byte for byte. Its EXE SHA-256 is:
   `64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346`.
-- Candidate managed DLL SHA-256:
-  `fc18626bbe68aaab03a7097ea489f202a3278d81491941017f256cd6091e1f5a`.
-- Candidate `package-manifest.sha256` SHA-256:
-  `a32c0d11e35383f34a0fdb3e3d81eee5852320e814cea07d869c6cedf0331f43`
-  (479 sorted entries; 481 package files including the manifest and
-  `SHA256SUMS.txt`).
+- The managed DLL and package-manifest hashes are not embedded here because
+  this report is itself packaged and a final package-manifest hash would be
+  self-referential. Published final candidate hashes are recorded in the
+  package's `SHA256SUMS.txt` and the delivery summary.
 
 ## Deferred Reviewer checks
 
