@@ -148,8 +148,10 @@ Engineer 若提供 CHANGELOG 草稿，以他的為準，只補「Download / 驗�
 $zip  = "CustomTrigger-v1.0.0-win-x64.zip"
 $exe  = "CustomTrigger\CustomTrigger.exe"
 $lines = @()
+$dll  = "CustomTrigger\CustomTrigger.dll"
 $lines += ((Get-FileHash ".\$zip" -Algorithm SHA256).Hash.ToLower() + "  " + $zip)
 $lines += ((Get-FileHash ".\$exe" -Algorithm SHA256).Hash.ToLower() + "  `"$exe`"")
+$lines += ((Get-FileHash ".\$dll" -Algorithm SHA256).Hash.ToLower() + "  `"$dll`"")
 Set-Content -Path SHA256SUMS.txt -Value $lines -Encoding ASCII
 Get-Content SHA256SUMS.txt
 ```
@@ -174,7 +176,7 @@ Linux/macOS/Git Bash：`sha256sum -c SHA256SUMS.txt`。
 | `CustomTrigger-v1.0.0-win-x64.zip` | 整個 `dist\CustomTrigger\` 資料夾壓縮 | 打包產物 |
 | `README.md` | 單獨提供，讓不下载 zip 的人也能先看 | 專案根 |
 | `CHANGELOG.md` | 版本變更 | 專案根 |
-| `LICENSE` | 若 Engineer 沒提供：**標為待定**，Release 說明寫「本版未附授權條款，預設保留所有著作權利；使用者僅可個人非商業使用」。不要自己選一個授權硬放上去。 | 專案根 |
+| `LICENSE` | MIT License 全文，隨 Release 一併提供 | 專案根 |
 | `SHA256SUMS.txt` | zip 與 exe 的雜湊 | 打包後產生 |
 
 ### Release 正文（body）骨架
@@ -196,6 +198,9 @@ Linux/macOS/Git Bash：`sha256sum -c SHA256SUMS.txt`。
 
 ### 已知限制
 （貼 CHANGELOG 的「已知限制」段）
+
+### 授權
+本專案以 MIT License 授權，完整條款見隨附的 `LICENSE` 檔案。
 
 ### 原始碼
 https://github.com/alanchan20121201-prog/CustomTrigger
@@ -240,12 +245,26 @@ gh release create v1.0.0 `
 
 ---
 
-## 10. 實測記錄（首次 publish 後回填）
+## 10. 實測記錄（2026-12-05，G3 打包已執行）
+
+前提：commit **f1afdaf**，`dotnet publish` 參數同 §1，輸出 `dist\CustomTrigger\`。
 
 | 項目 | 結果 |
 |---|---|
-| 實際體積 | 待填 |
-| 換乾淨資料夾能啟動 | 待填 |
-| 中文路徑能啟動 | 待填 |
-| Defender 掃描結果 | 待填 |
-| publish 耗時 | 待填 |
+| publish | 成功（還原 → 編譯 → 輸出 `dist\CustomTrigger\`），dotnet SDK 10.0.401 |
+| 產物 | 271 個檔／**155.6 MB** 資料夾（超過原估 70–110 MB）；ZIP **65.0 MB**（Deflate） |
+| 為何變大 | self-contained WPF 含 `System.Windows.Forms.Design`、`PresentationFramework.Fluent` 等；已刪掉 12 個非所需語系資料夾，只留 `zh-Hant`（約省 16 MB） |
+| exe 版本 | 檔案版本 1.0.0／產品版本 1.0.0／產品名稱 CustomTrigger ✔ |
+| 乾淨資料夾啟動 | ✔ 複製到 `%TEMP%\ct-smoke` 雙擊，視窗標題 `CustomTrigger`，首次啟動自動建立 `data\{rules.json, settings.json, logs\, backups\}` |
+| 關窗行為 | ✔ 按關閉後程序仍在（縮到系統匣，符合設計）；需從匣「結束」才停 |
+| 中文＋空白路徑 | ✔ `%TEMP%\ct-中文 測試\` 能啟動、能建立 `data\`、settings.json 正常寫入 |
+| Defender 掃描 | ✔ 對 `dist\` 做 `Start-MpScan` 完成，`Get-MpThreatDetection` 對 CustomTrigger 路徑 **0 筆** |
+| SHA-256 | zip `5ca3bcba762225c543bf270c5b53e86adf1c45b49985927098f83be41be863e6`；exe `e5c64a1aaf514a1b14a7144e1cc3daef5e184d06cfcafbb8c42c60c4cdbf0aab` |
+| 煙霧測試範圍 | 只開視窗／關窗到匣，未建立任何規則，未觸發鎖屏、靜音、執行程式 |
+
+### 待辦／已知事項
+
+1. **體積超估**：README 若寫了體積請改成「約 155 MB（解壓後）／65 MB（ZIP）」，或由 Engineer 評估是否安全地裁掉 `PresentationFramework.Fluent`、`System.Windows.Forms.Design` 等（WPF 開 trimming 不行，只能逐檔移除，風險要 Reviewer 判）。
+2. `dist\` 已在 `.gitignore`（第 5 行），不會進 repo。
+3. 已依主人決定採用 MIT License；打包與 Release 時一併附上根目錄的 `LICENSE`。
+4. 未建 repo、未 push、未發 Release（等 G5）。

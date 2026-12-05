@@ -113,6 +113,10 @@ dotnet run --project tests/CustomTrigger.Tests/CustomTrigger.Tests.csproj -c Rel
 
 本次交付不執行最終 publish、不產生最終 EXE 或 ZIP；由 Releaser 依 `BUILD.md` 的 self-contained onedir 草稿處理。
 
+## 授權
+
+CustomTrigger 以 MIT License 授權。完整條款見專案根目錄的 `LICENSE` 檔案。
+
 ## 已知限制
 
 見 `KNOWN_LIMITATIONS.md`。正式 Acceptance 由 Reviewer 執行；本文件不宣稱驗收通過。
