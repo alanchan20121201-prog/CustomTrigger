@@ -1,0 +1,181 @@
+﻿[    189.8 ms] DPI: SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2); GetDpiForWindow supports live per-window scale.
+[    215.7 ms] EXE: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\dist\CustomTrigger-m1-rc\CustomTrigger.exe
+[    216.1 ms] fixture: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification.rules.json
+[    303.3 ms] exe_sha256: E6EECCFB00ED682333352310A714B4C5B9DB60082282F4A6D4A6C5FB0983BF1B
+[    305.6 ms] fixture_sha256: 0734943026520207E2A86AFA14C75FDC996E8BE053C5F924527C9CBFDB7DA85D
+[    316.7 ms] conflicting_processes: none; PASS
+[    363.8 ms] isolated_config: C:\Users\alanc\AppData\Local\Temp\verify-drag-d31e43f4e0ed4e10a769aa512c8e2785
+[    364.0 ms] rules_path: C:\Users\alanc\AppData\Local\Temp\verify-drag-d31e43f4e0ed4e10a769aa512c8e2785\rules.json
+[    409.5 ms] STATE before_action_A: {"RuleId":"r_drag_verification","RootIds":["drag_first","drag_second","drag_container"],"RootTypes":["notify","wait","repeat"],"RepeatBodyIds":[],"RepeatBodyTypes":[]}
+[    410.7 ms] STATE before_action_A: rules_path=C:\Users\alanc\AppData\Local\Temp\verify-drag-d31e43f4e0ed4e10a769aa512c8e2785\rules.json; rules[0].id=r_drag_verification
+[    415.9 ms] STATE before_action_A: rules[0].blocks[0].id=drag_first; type=notify
+[    416.5 ms] STATE before_action_A: rules[0].blocks[1].id=drag_second; type=wait
+[    416.6 ms] STATE before_action_A: rules[0].blocks[2].id=drag_container; type=repeat
+[    424.7 ms] launch: foreground candidate pid pending; args=--config 'C:\Users\alanc\AppData\Local\Temp\verify-drag-d31e43f4e0ed4e10a769aa512c8e2785'
+[    564.4 ms] launch: pid=31440; process='CustomTrigger'
+[    569.5 ms] wait begin: main window 'CustomTrigger' for candidate pid (timeout 30s)
+[  1,991.6 ms] wait end: main window 'CustomTrigger' for candidate pid; PASS
+[  2,047.5 ms] main: hwnd=0xA00BCA; title='CustomTrigger'; dpi=96; scale=1.0000
+[  2,052.5 ms] main.window_rect: left=400,top=220,right=1520,bottom=980,w=1120,h=760
+[  2,055.3 ms] main.client_rect: left=0,top=0,right=1104,bottom=721,w=1104,h=721; origin=(408,251); size=1104x721
+[  2,056.9 ms] main.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[  2,057.3 ms] process: pid=31440; title='CustomTrigger'; hwnd=0xA00BCA
+[  2,916.9 ms] wait begin: main-window RulesItems control (timeout 30s)
+[  2,954.2 ms] wait end: main-window RulesItems control; PASS
+[  2,955.7 ms] wait begin: rule title 'Drag verification' in RulesItems (timeout 30s)
+[  2,972.0 ms] wait end: rule title 'Drag verification' in RulesItems; PASS
+[  2,996.2 ms] rule_title_target: type=ControlType.Text; name='Drag verification'; automation_id=''; class='TextBlock'; offscreen=False; rect=x=455.0,y=475.0,w=292.0,h=24.0
+[  3,052.1 ms] rule_overflow_button: type=ControlType.Button; name='⋯'; automation_id=''; class='Button'; offscreen=False; rect=x=706.0,y=573.0,w=37.0,h=33.0
+[  3,097.3 ms] wait begin: rule context menu open (250 ms)
+[  3,349.7 ms] wait end: rule context menu open
+[  3,350.0 ms] wait begin: candidate-owned rule context menu (timeout 30s)
+[  4,253.4 ms] wait end: candidate-owned rule context menu; PASS
+[  4,256.8 ms] rule_edit_menu: type=ControlType.MenuItem; name='編輯'; automation_id=''; class='MenuItem'; offscreen=False; rect=x=221.0,y=1,104.0,w=109.0,h=22.0
+[  4,282.1 ms] wait begin: editor transition after rule edit menu (300 ms)
+[  4,597.4 ms] wait end: editor transition after rule edit menu
+[  4,597.6 ms] wait begin: rule editor window (timeout 30s)
+[  5,577.3 ms] wait end: rule editor window; PASS
+[  5,577.7 ms] wait begin: editor CanvasScroller (timeout 30s)
+[  5,661.9 ms] wait end: editor CanvasScroller; PASS
+[  5,685.2 ms] wait begin: maximize editor for stable live geometry (250 ms)
+[  5,941.4 ms] wait end: maximize editor for stable live geometry
+[  5,950.2 ms] editor: hwnd=0x7B0EC8; title='編輯積木捷徑'; dpi=96; scale=1.0000
+[  5,950.4 ms] editor.window_rect: left=-8,top=-8,right=1928,bottom=1208,w=1936,h=1216
+[  5,950.7 ms] editor.client_rect: left=0,top=0,right=1920,bottom=1177,w=1920,h=1177; origin=(0,23); size=1920x1177
+[  5,951.1 ms] editor.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[  5,951.6 ms] editor process: pid=31440; title='編輯積木捷徑'; hwnd=0x7B0EC8
+[  6,041.2 ms] canvas_scroller: type=ControlType.Pane; name=''; automation_id='CanvasScroller'; class='ScrollViewer'; offscreen=False; rect=x=334.0,y=422.0,w=1,551.0,h=647.0
+[  6,060.3 ms] wait begin: scroll editor canvas to top (150 ms)
+[  6,224.2 ms] wait end: scroll editor canvas to top
+[  6,774.4 ms] collapse block 0: summary: type=ControlType.Button; name='參數摘要：通知：First block'; automation_id=''; class='Button'; offscreen=False; rect=x=350.0,y=483.0,w=111.0,h=25.0
+[  6,783.7 ms] wait begin: block 0 collapse and canvas rebuild (250 ms)
+[  7,041.4 ms] wait end: block 0 collapse and canvas rebuild
+[  7,492.4 ms] collapse block 1: summary: type=ControlType.Button; name='參數摘要：等待 2 秒'; automation_id=''; class='Button'; offscreen=False; rect=x=349.0,y=582.0,w=67.0,h=26.0
+[  7,539.4 ms] wait begin: block 1 collapse and canvas rebuild (250 ms)
+[  7,801.0 ms] wait end: block 1 collapse and canvas rebuild
+[  8,103.5 ms] grip[0]: type=ControlType.Button; name='拖曳 系統匣通知'; automation_id=''; class='Button'; offscreen=False; rect=x=353.0,y=452.0,w=27.0,h=19.0
+[  8,106.5 ms] grip[1]: type=ControlType.Button; name='拖曳 等待'; automation_id=''; class='Button'; offscreen=False; rect=x=354.0,y=551.0,w=27.0,h=19.0
+[  8,109.6 ms] grip[2]: type=ControlType.Button; name='拖曳 重複'; automation_id=''; class='Button'; offscreen=False; rect=x=353.0,y=651.0,w=27.0,h=19.0
+[  8,401.6 ms] DRAG A: block 2 upward to slot 1: source: type=ControlType.Button; name='拖曳 等待'; automation_id=''; class='Button'; offscreen=False; rect=x=354.0,y=551.0,w=27.0,h=19.0
+[  8,405.0 ms] DRAG A: block 2 upward to slot 1: target: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=338.0,y=427.0,w=20.0,h=14.0
+[  8,590.2 ms] foreground: drag A: block 2 upward to slot 1; hwnd=0x7B0EC8; PASS
+[  8,640.1 ms] mouse_hover: target=A: block 2 upward to slot 1; screen=(367.5,560.5); client_offset_px=(367.5,537.5); client_offset_dip=(367.50,537.50); absolute=(12550,30636); flags=0xC001; cursor=(367,560)
+[  8,645.8 ms] wait begin: hover settle before grab (150 ms)
+[  8,811.0 ms] wait end: hover settle before grab
+[  8,815.9 ms] mouse_down: target=A: block 2 upward to slot 1; screen=(367.5,560.5); client_offset_px=(367.5,537.5); client_offset_dip=(367.50,537.50); absolute=(12550,30636); flags=0xC003; cursor=(367,560)
+[  8,816.4 ms] wait begin: drag press settle (80 ms)
+[  8,920.7 ms] wait end: drag press settle
+[  8,926.5 ms] mouse_move: target=A: block 2 upward to slot 1; screen=(373.5,562.5); client_offset_px=(373.5,539.5); client_offset_dip=(373.50,539.50); absolute=(12755,30745); flags=0xC001; cursor=(373,562)
+[  8,926.6 ms] wait begin: drag threshold settle (100 ms)
+[  9,046.1 ms] wait end: drag threshold settle
+[  9,055.2 ms] wait begin: current root insertion marker after grab (timeout 30s)
+[  9,190.5 ms] wait end: current root insertion marker after grab; PASS
+[  9,192.8 ms] DRAG A: block 2 upward to slot 1: target_after_grab: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=338.0,y=427.0,w=20.0,h=14.0
+[  9,194.0 ms] DRAG A: block 2 upward to slot 1: source_client_dip=(367.50,537.50); target_client_dip=(348.00,411.00); target_client_delta_dip=(-19.50,-126.50)
+[  9,197.2 ms] mouse_move: target=A: block 2 upward to slot 1; screen=(367.1,530.4); client_offset_px=(367.1,507.4); client_offset_dip=(367.13,507.38); absolute=(12538,28989); flags=0xC001; cursor=(367,530)
+[  9,197.5 ms] wait begin: drag path 25% settle (85 ms)
+[  9,298.5 ms] wait end: drag path 25% settle
+[  9,300.4 ms] mouse_move: target=A: block 2 upward to slot 1; screen=(360.8,498.3); client_offset_px=(360.8,475.3); client_offset_dip=(360.75,475.25); absolute=(12320,27233); flags=0xC001; cursor=(360,498)
+[  9,300.8 ms] wait begin: drag path 50% settle (85 ms)
+[  9,407.8 ms] wait end: drag path 50% settle
+[  9,409.9 ms] mouse_move: target=A: block 2 upward to slot 1; screen=(354.4,466.1); client_offset_px=(354.4,443.1); client_offset_dip=(354.38,443.13); absolute=(12102,25477); flags=0xC001; cursor=(354,466)
+[  9,410.2 ms] wait begin: drag path 75% settle (85 ms)
+[  9,502.9 ms] wait end: drag path 75% settle
+[  9,504.6 ms] mouse_move: target=A: block 2 upward to slot 1; screen=(348.0,434.0); client_offset_px=(348.0,411.0); client_offset_dip=(348.00,411.00); absolute=(11884,23722); flags=0xC001; cursor=(348,434)
+[  9,504.7 ms] wait begin: drop target settle (140 ms)
+[  9,660.0 ms] wait end: drop target settle
+[  9,662.5 ms] mouse_up: target=A: block 2 upward to slot 1; screen=(348.0,434.0); client_offset_px=(348.0,411.0); client_offset_dip=(348.00,411.00); absolute=(11884,23722); flags=0xC005; cursor=(348,434)
+[  9,662.9 ms] wait begin: drop commit settle (300 ms)
+[  9,975.5 ms] wait end: drop commit settle
+[ 10,506.9 ms] save_button: type=ControlType.Button; name='儲存並啟用'; automation_id='SaveButton'; class='Button'; offscreen=False; rect=x=1,808.0,y=1,145.0,w=90.0,h=33.0
+[ 10,511.1 ms] wait begin: save validation and atomic rules.json write (500 ms)
+[ 11,020.4 ms] wait end: save validation and atomic rules.json write
+[ 11,768.5 ms] STATE after_action_A: {"RuleId":"r_drag_verification","RootIds":["drag_second","drag_first","drag_container"],"RootTypes":["wait","notify","repeat"],"RepeatBodyIds":[],"RepeatBodyTypes":[]}
+[ 11,768.6 ms] STATE after_action_A: rules_path=C:\Users\alanc\AppData\Local\Temp\verify-drag-d31e43f4e0ed4e10a769aa512c8e2785\rules.json; rules[0].id=r_drag_verification
+[ 11,768.6 ms] STATE after_action_A: rules[0].blocks[0].id=drag_second; type=wait
+[ 11,768.7 ms] STATE after_action_A: rules[0].blocks[1].id=drag_first; type=notify
+[ 11,768.7 ms] STATE after_action_A: rules[0].blocks[2].id=drag_container; type=repeat
+[ 11,768.8 ms] ACTION A: PASS; expected_root=drag_second,drag_first,drag_container; actual_root=drag_second,drag_first,drag_container; repeat_body=[]
+[ 11,769.0 ms] wait begin: main window after action A save (timeout 30s)
+[ 11,782.1 ms] wait end: main window after action A save; PASS
+[ 12,507.7 ms] wait begin: main-window RulesItems control (timeout 30s)
+[ 12,528.8 ms] wait end: main-window RulesItems control; PASS
+[ 12,529.2 ms] wait begin: rule title 'Drag verification' in RulesItems (timeout 30s)
+[ 12,535.1 ms] wait end: rule title 'Drag verification' in RulesItems; PASS
+[ 12,537.8 ms] rule_title_target: type=ControlType.Text; name='Drag verification'; automation_id=''; class='TextBlock'; offscreen=False; rect=x=455.0,y=475.0,w=292.0,h=24.0
+[ 12,579.7 ms] rule_overflow_button: type=ControlType.Button; name='⋯'; automation_id=''; class='Button'; offscreen=False; rect=x=706.0,y=573.0,w=37.0,h=33.0
+[ 12,584.2 ms] wait begin: rule context menu open (250 ms)
+[ 12,839.4 ms] wait end: rule context menu open
+[ 12,839.6 ms] wait begin: candidate-owned rule context menu (timeout 30s)
+[ 13,676.1 ms] wait end: candidate-owned rule context menu; PASS
+[ 13,678.9 ms] rule_edit_menu: type=ControlType.MenuItem; name='編輯'; automation_id=''; class='MenuItem'; offscreen=False; rect=x=352.0,y=437.0,w=109.0,h=22.0
+[ 13,688.8 ms] wait begin: editor transition after rule edit menu (300 ms)
+[ 14,002.5 ms] wait end: editor transition after rule edit menu
+[ 14,003.1 ms] wait begin: rule editor window (timeout 30s)
+[ 15,043.3 ms] wait end: rule editor window; PASS
+[ 15,043.5 ms] wait begin: editor CanvasScroller (timeout 30s)
+[ 15,088.7 ms] wait end: editor CanvasScroller; PASS
+[ 15,100.0 ms] wait begin: maximize editor for stable live geometry (250 ms)
+[ 15,352.3 ms] wait end: maximize editor for stable live geometry
+[ 15,354.5 ms] editor_action_B: hwnd=0x860EC8; title='編輯積木捷徑'; dpi=96; scale=1.0000
+[ 15,354.9 ms] editor_action_B.window_rect: left=-8,top=-8,right=1928,bottom=1208,w=1936,h=1216
+[ 15,355.2 ms] editor_action_B.client_rect: left=0,top=0,right=1920,bottom=1177,w=1920,h=1177; origin=(0,23); size=1920x1177
+[ 15,355.6 ms] editor_action_B.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[ 15,418.1 ms] wait begin: scroll editor canvas to top (150 ms)
+[ 15,571.3 ms] wait end: scroll editor canvas to top
+[ 15,928.2 ms] collapse block 0: summary: type=ControlType.Button; name='參數摘要：等待 2 秒'; automation_id=''; class='Button'; offscreen=False; rect=x=350.0,y=483.0,w=67.0,h=25.0
+[ 15,934.8 ms] wait begin: block 0 collapse and canvas rebuild (250 ms)
+[ 16,188.0 ms] wait end: block 0 collapse and canvas rebuild
+[ 16,570.2 ms] collapse block 1: summary: type=ControlType.Button; name='參數摘要：通知：First block'; automation_id=''; class='Button'; offscreen=False; rect=x=349.0,y=582.0,w=111.0,h=26.0
+[ 16,613.6 ms] wait begin: block 1 collapse and canvas rebuild (250 ms)
+[ 16,879.2 ms] wait end: block 1 collapse and canvas rebuild
+[ 16,879.9 ms] STATE before_action_B: {"RuleId":"r_drag_verification","RootIds":["drag_second","drag_first","drag_container"],"RootTypes":["wait","notify","repeat"],"RepeatBodyIds":[],"RepeatBodyTypes":[]}
+[ 16,880.1 ms] STATE before_action_B: rules_path=C:\Users\alanc\AppData\Local\Temp\verify-drag-d31e43f4e0ed4e10a769aa512c8e2785\rules.json; rules[0].id=r_drag_verification
+[ 16,880.2 ms] STATE before_action_B: rules[0].blocks[0].id=drag_second; type=wait
+[ 16,880.3 ms] STATE before_action_B: rules[0].blocks[1].id=drag_first; type=notify
+[ 16,880.4 ms] STATE before_action_B: rules[0].blocks[2].id=drag_container; type=repeat
+[ 17,184.0 ms] repeat_body_label_target: type=ControlType.Text; name='子序列（拖入這裡）'; automation_id=''; class='TextBlock'; offscreen=False; rect=x=367.0,y=834.0,w=1,507.0,h=15.0
+[ 17,336.4 ms] repeat_body_insertion_target: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=371.0,y=857.0,w=20.0,h=14.0
+[ 17,339.2 ms] DRAG B: notification into Repeat.Body: source: type=ControlType.Button; name='拖曳 系統匣通知'; automation_id=''; class='Button'; offscreen=False; rect=x=354.0,y=551.0,w=27.0,h=19.0
+[ 17,341.5 ms] DRAG B: notification into Repeat.Body: target: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=371.0,y=857.0,w=20.0,h=14.0
+[ 17,506.4 ms] foreground: drag B: notification into Repeat.Body; hwnd=0x860EC8; PASS
+[ 17,508.1 ms] mouse_hover: target=B: notification into Repeat.Body; screen=(367.5,560.5); client_offset_px=(367.5,537.5); client_offset_dip=(367.50,537.50); absolute=(12550,30636); flags=0xC001; cursor=(367,560)
+[ 17,508.3 ms] wait begin: hover settle before grab (150 ms)
+[ 17,664.9 ms] wait end: hover settle before grab
+[ 17,670.2 ms] mouse_down: target=B: notification into Repeat.Body; screen=(367.5,560.5); client_offset_px=(367.5,537.5); client_offset_dip=(367.50,537.50); absolute=(12550,30636); flags=0xC003; cursor=(367,560)
+[ 17,670.3 ms] wait begin: drag press settle (80 ms)
+[ 17,760.5 ms] wait end: drag press settle
+[ 17,762.4 ms] mouse_move: target=B: notification into Repeat.Body; screen=(373.5,562.5); client_offset_px=(373.5,539.5); client_offset_dip=(373.50,539.50); absolute=(12755,30745); flags=0xC001; cursor=(373,562)
+[ 17,762.8 ms] wait begin: drag threshold settle (100 ms)
+[ 17,869.5 ms] wait end: drag threshold settle
+[ 17,871.2 ms] wait begin: current Repeat.Body target after grab (timeout 30s)
+[ 18,061.9 ms] wait end: current Repeat.Body target after grab; PASS
+[ 18,064.3 ms] DRAG B: notification into Repeat.Body: target_after_grab: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=371.0,y=857.0,w=20.0,h=14.0
+[ 18,065.4 ms] DRAG B: notification into Repeat.Body: source_client_dip=(367.50,537.50); target_client_dip=(381.00,841.00); target_client_delta_dip=(13.50,303.50)
+[ 18,067.1 ms] mouse_move: target=B: notification into Repeat.Body; screen=(375.4,637.9); client_offset_px=(375.4,614.9); client_offset_dip=(375.38,614.88); absolute=(12819,34865); flags=0xC001; cursor=(375,638)
+[ 18,067.5 ms] wait begin: drag path 25% settle (85 ms)
+[ 18,170.1 ms] wait end: drag path 25% settle
+[ 18,172.2 ms] mouse_move: target=B: notification into Repeat.Body; screen=(377.3,713.3); client_offset_px=(377.3,690.3); client_offset_dip=(377.25,690.25); absolute=(12883,38985); flags=0xC001; cursor=(377,713)
+[ 18,172.5 ms] wait begin: drag path 50% settle (85 ms)
+[ 18,265.2 ms] wait end: drag path 50% settle
+[ 18,267.2 ms] mouse_move: target=B: notification into Repeat.Body; screen=(379.1,788.6); client_offset_px=(379.1,765.6); client_offset_dip=(379.13,765.63); absolute=(12947,43105); flags=0xC001; cursor=(379,789)
+[ 18,267.5 ms] wait begin: drag path 75% settle (85 ms)
+[ 18,374.6 ms] wait end: drag path 75% settle
+[ 18,377.6 ms] mouse_move: target=B: notification into Repeat.Body; screen=(381.0,864.0); client_offset_px=(381.0,841.0); client_offset_dip=(381.00,841.00); absolute=(13011,47225); flags=0xC001; cursor=(381,864)
+[ 18,378.1 ms] wait begin: drop target settle (140 ms)
+[ 18,530.6 ms] wait end: drop target settle
+[ 18,532.8 ms] mouse_up: target=B: notification into Repeat.Body; screen=(381.0,864.0); client_offset_px=(381.0,841.0); client_offset_dip=(381.00,841.00); absolute=(13011,47225); flags=0xC005; cursor=(381,864)
+[ 18,533.2 ms] wait begin: drop commit settle (300 ms)
+[ 18,846.1 ms] wait end: drop commit settle
+[ 18,907.6 ms] save_button: type=ControlType.Button; name='儲存並啟用'; automation_id='SaveButton'; class='Button'; offscreen=False; rect=x=1,808.0,y=1,145.0,w=90.0,h=33.0
+[ 18,910.9 ms] wait begin: save validation and atomic rules.json write (500 ms)
+[ 19,413.7 ms] wait end: save validation and atomic rules.json write
+[ 20,104.7 ms] STATE after_action_B: {"RuleId":"r_drag_verification","RootIds":["drag_second","drag_container"],"RootTypes":["wait","repeat"],"RepeatBodyIds":["drag_first"],"RepeatBodyTypes":["notify"]}
+[ 20,104.8 ms] STATE after_action_B: rules_path=C:\Users\alanc\AppData\Local\Temp\verify-drag-d31e43f4e0ed4e10a769aa512c8e2785\rules.json; rules[0].id=r_drag_verification
+[ 20,105.0 ms] STATE after_action_B: rules[0].blocks[0].id=drag_second; type=wait
+[ 20,105.1 ms] STATE after_action_B: rules[0].blocks[1].id=drag_container; type=repeat
+[ 20,106.6 ms] STATE after_action_B: rules[0].blocks[drag_container].body[0].id=drag_first; type=notify
+[ 20,106.9 ms] ACTION B: PASS; expected_root=drag_second,drag_container; actual_root=drag_second,drag_container; expected_repeat_body=drag_first; actual_repeat_body=drag_first
+[ 20,107.1 ms] RESULT: PASS; action_A=PASS; action_B=PASS; elapsed=20,107.0 ms; exit_code=0; standalone=UI-Automation+SendInput
+[ 20,112.3 ms] cleanup: stopping owned app pid=31440
+[ 20,240.3 ms] cleanup: removed owned config directory C:\Users\alanc\AppData\Local\Temp\verify-drag-d31e43f4e0ed4e10a769aa512c8e2785

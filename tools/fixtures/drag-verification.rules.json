@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 3,
+  "version": 3,
+  "rules": [
+    {
+      "id": "r_drag_verification",
+      "name": "Drag verification",
+      "icon": "bolt",
+      "enabled": true,
+      "trigger": {
+        "type": "usb",
+        "params": {
+          "volumeLabel": "",
+          "driveLetter": ""
+        },
+        "cooldownSeconds": 30
+      },
+      "blocks": [
+        {
+          "id": "drag_first",
+          "type": "notify",
+          "params": {
+            "title": "First block",
+            "body": "payload-first"
+          },
+          "onError": "stop",
+          "confirm": null,
+          "body": [],
+          "then": [],
+          "elseIf": [],
+          "else": [],
+          "branches": []
+        },
+        {
+          "id": "drag_second",
+          "type": "wait",
+          "params": {
+            "seconds": 2
+          },
+          "onError": "stop",
+          "confirm": null,
+          "body": [],
+          "then": [],
+          "elseIf": [],
+          "else": [],
+          "branches": []
+        },
+        {
+          "id": "drag_container",
+          "type": "repeat",
+          "params": {
+            "count": 2
+          },
+          "onError": "stop",
+          "confirm": null,
+          "body": [],
+          "then": [],
+          "elseIf": [],
+          "else": [],
+          "branches": []
+        }
+      ],
+      "createdAt": "2026-12-06T00:00:00+08:00",
+      "updatedAt": "2026-12-06T00:00:00+08:00",
+      "lastRunAt": null,
+      "lastResult": null
+    }
+  ]
+}
