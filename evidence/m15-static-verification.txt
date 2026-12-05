@@ -1,6 +1,6 @@
 ﻿CustomTrigger M1.5 rc3 static verification
-HEAD: 112a7a278f4899917614bb8f55e3c9227ef83069
-master: d8e7c33bac1701c3c3ccec87684c97e03495351e
+HEAD: 9dd361ddf528d05e5edf25db60386d75643c1df5
+master: 7ed9f91668aba864f2bec0ef74015fcd7e047fc2
 v1.0.0: 0ade5979421b1d6f3a563d0c78b052a4cd1ec831
 frozen-design: a88cf67f6cfff098a1a1901076fd80294a70601e
 protected-baseline: cf2922abd1704b574632f78360e6db4a329c4c94

@@ -1,0 +1,57 @@
+RUN_TIMESTAMP: 2026-12-06T02:41:24.3033373+08:00
+scope: single Tech-Lead-approved focused confirmation run; stopped immediately after first failed checkpoint; no retry
+fixture D-M15-03: tools/fixtures/card-editor-verification.rules.json; sha256=C3031C0F6241EA5B10F1133B771F31FD2A1819D8741D3F6563A5E15E5C69485E
+fixture V001: tools/fixtures/drag-verification.rules.json; sha256=0734943026520207E2A86AFA14C75FDC996E8BE053C5F924527C9CBFDB7DA85D
+fixture V002: tools/fixtures/drag-verification-v002.rules.json; sha256=2048BF974915D4425111FEED2114C32438E649D2803769530C487EBB629A6616
+EXE: src/CustomTrigger/bin/Release/net10.0-windows/win-x64/CustomTrigger.exe
+exe_sha256: 64410F9193EB1A2AE3E0C0034323DF2D8E0546952ACF71C4C7FF1143FBC82346
+conflicting_processes: none; PASS
+CHECK ORDER: D-M15-03,V-001,V-002,V-003,V-004-delete,V-004-escape,V-010
+
+[    326.7 ms] D-M15-03: BEGIN whole-card editor activation
+[  1,593.1 ms] rule_card_target: type=ControlType.DataItem; name='D-M15-03 long rule card，當我插上 任何 USB 磁碟，等待中'; automation_id='RuleCard.r_long'; class='ItemsControlItem'; offscreen=False; rect=x=440.0,y=439.0,w=335.0,h=146.0
+[  2,374.1 ms] wait begin: editor transition after M1.5 rule-card click (300 ms)
+[  2,767.9 ms] wait end: rule editor window; PASS
+[  2,778.0 ms] wait end: editor CanvasScroller; PASS
+[  3,067.1 ms] D-M15-03 center click: PASS; editor=center_editor: type=ControlType.Window; name='編輯捷徑'; class='Window'; rect=x=-8.0,y=-8.0,w=1,936.0,h=1,216.0
+[  3,558.7 ms] wait end: D-M15-03 top-left card; PASS
+[  3,986.4 ms] wait begin: offset click release settle (250 ms)
+[  4,248.7 ms] wait end: offset click release settle
+[  4,253.5 ms] D-M15-03 top-left click point: screen=(490.0,479.0); offset_dip=(50.0,40.0)
+[  4,335.2 ms] wait end: D-M15-03 top-left editor; PASS
+[  4,343.4 ms] D-M15-03 top-left click: PASS; editor=editor: type=ControlType.Window; name='編輯捷徑'; class='Window'; rect=x=370.0,y=220.0,w=1,180.0,h=760.0
+[  4,708.9 ms] wait begin: D-M15-03 bottom-right card (timeout 30s)
+[  4,717.2 ms] wait end: D-M15-03 bottom-right card; PASS
+[  4,891.0 ms] foreground: click target D-M15-03 bottom-right card click; hwnd=0xBC088A; PASS
+[  4,903.8 ms] D-M15-03: FAIL; System.Management.Automation.RuntimeException: Click offset is outside the target rectangle: target='D-M15-03 bottom-right card click', offset=(-12.00,-12.00), rect=x=440.0,y=439.0,w=335.0,h=146.0
+[  4,910.4 ms] mouse_up_recovery: cursor=(490,479); sent=1; flags=0xC005
+[  4,959.9 ms] D-M15-03: FAIL diagnostics could not read editor rectangle: GetWindowRect failed for HWND 3281788.
+[  4,968.0 ms] D-M15-03: FAIL; elapsed=4,641.3 ms
+[  4,973.1 ms] cleanup: stopping owned app pid=2852
+
+[  5,081.6 ms] V-001: BEGIN foreground drag reorder
+[  6,272.3 ms] foreground: click target M1.5 rule card 'Drag verification'; hwnd=0xED0EA8; PASS
+[  7,197.7 ms] wait end: rule editor window; PASS
+[  7,511.5 ms] scroll top unavailable; already at deterministic top
+[  8,526.8 ms] wait end: V-001 root slot 1 stable marker; PASS
+[  8,538.6 ms] DRAG V-001 target: type=ControlType.Group; name='拖放位置 2'; automation_id='Editor.Sequence.Root.1'; class=''; offscreen=False; rect=x=500.0,y=541.0,w=920.0,h=4.0
+[  9,136.1 ms] wait end: V-001 current root marker after grab; PASS
+[  9,905.5 ms] wait end: drop commit settle
+[  9,932.6 ms] wait end: Editor.Save after editor interaction; PASS
+[  9,935.6 ms] save_button: type=ControlType.Button; name='儲存並啟用'; automation_id='Editor.Save'; class='Button'; offscreen=False; rect=x=1,792.0,y=37.0,w=104.0,h=36.0
+[ 10,441.5 ms] wait end: save validation and atomic rules.json write
+[ 10,495.3 ms] V-001 before: root=[drag_first,drag_second,drag_container]; block_count=3
+[ 10,495.7 ms] V-001 after: root=[drag_first,drag_second,drag_container]; block_count=3; expected=[drag_second,drag_first,drag_container]
+[ 10,495.9 ms] V-001: FAIL; elapsed=5,414.5 ms
+[ 10,496.5 ms] cleanup: stopping owned app pid=20352
+
+[ 10,580.6 ms] V-002: BEGIN foreground drag into Repeat.Body
+[ 10,591.4 ms] SESSION V002: isolated_config=C:\Users\alanc\AppData\Local\Temp\verify-drag-79d63cb85061452c87824da2ab223d4e
+[ 10,622.0 ms] launch V002: pid=30132; process='CustomTrigger'
+[ 11,262.1 ms] wait end: main window 'CustomTrigger' for V002; PASS
+[ 11,437.2 ms] wait begin: main-window RulesItems control (timeout 30s)
+confirmation aborted here under the instruction to stop immediately after the first failure; no additional foreground input was sent
+
+CONFIRMATION RESULT: FAIL
+remaining foreground checks: D-M15-03 bottom-right and keyboard after verifier offset repair; V-001 reorder contract; V-002 through V-010 affected drag scenarios
+residual_process_check: PASS; no CustomTrigger processes remained
