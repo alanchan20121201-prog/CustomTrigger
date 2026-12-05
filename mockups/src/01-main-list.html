@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>CustomTrigger — 我的捷徑</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="win">
+<!--SPRITE-->
+<div class="app win">
+  <header class="topbar">
+    <div class="topbar-left" style="display:flex;align-items:baseline;">
+      <span class="app-name">CustomTrigger</span>
+      <span class="app-sub">本機自動化</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="search-field"><svg class="ic s"><use href="#i-search"/></svg>搜尋捷徑</div>
+    <button class="icon-btn" aria-label="設定"><svg class="ic"><use href="#i-settings"/></svg></button>
+    <div class="divider-v"></div>
+    <button class="btn primary"><svg class="ic s"><use href="#i-plus"/></svg>新建捷徑</button>
+  </header>
+
+  <main class="content">
+    <div class="page">
+      <div class="page-head">
+        <div>
+          <h1>我的捷徑</h1>
+          <p class="sub">6 個捷徑 · 5 個已啟用</p>
+        </div>
+        <div class="head-actions"></div>
+      </div>
+
+      <section class="rule-grid">
+        <div class="rule-card">
+          <div class="card-top">
+            <div class="tile trigger"><svg class="ic"><use href="#i-usb"/></svg></div>
+            <div class="rule-name">插上 USB 就開工作資料夾</div>
+            <svg class="ic chev"><use href="#i-chevron-right"/></svg>
+          </div>
+          <div class="rule-sub">USB 插入 · 2 個動作</div>
+          <div class="card-foot">
+            <span class="time">今天 09:41</span>
+            <span class="pill success"><svg class="ic"><use href="#i-check"/></svg>成功</span>
+          </div>
+        </div>
+
+        <div class="rule-card">
+          <div class="card-top">
+            <div class="tile trigger"><svg class="ic"><use href="#i-wifi"/></svg></div>
+            <div class="rule-name">連上公司 Wi-Fi 就靜音</div>
+            <svg class="ic chev"><use href="#i-chevron-right"/></svg>
+          </div>
+          <div class="rule-sub">Wi-Fi · 3 個動作</div>
+          <div class="card-foot">
+            <span class="time">昨天 18:02</span>
+            <span class="pill success"><svg class="ic"><use href="#i-check"/></svg>成功</span>
+          </div>
+        </div>
+
+        <div class="rule-card paused">
+          <div class="card-top">
+            <div class="tile trigger"><svg class="ic"><use href="#i-clock"/></svg></div>
+            <div class="rule-name">每週五下班提醒</div>
+            <svg class="ic chev"><use href="#i-chevron-right"/></svg>
+          </div>
+          <div class="rule-sub">時間 · 每週五 18:00 · 2 個動作</div>
+          <div class="card-foot">
+            <span class="time">尚未執行</span>
+            <span class="pill neutral">已暫停</span>
+          </div>
+        </div>
+        <div class="rule-card">
+          <div class="card-top">
+            <div class="tile trigger"><svg class="ic"><use href="#i-keyboard"/></svg></div>
+            <div class="rule-name">按下快捷鍵就鎖屏</div>
+            <svg class="ic chev"><use href="#i-chevron-right"/></svg>
+          </div>
+          <div class="rule-sub">快捷鍵 Ctrl+Alt+L · 1 個動作</div>
+          <div class="card-foot">
+            <span class="time">昨天 22:10</span>
+            <span class="pill success"><svg class="ic"><use href="#i-check"/></svg>成功</span>
+          </div>
+        </div>
+
+        <div class="rule-card">
+          <div class="card-top">
+            <div class="tile trigger"><svg class="ic"><use href="#i-clock"/></svg></div>
+            <div class="rule-name">每晚備份工作文件</div>
+            <svg class="ic chev"><use href="#i-chevron-right"/></svg>
+          </div>
+          <div class="rule-sub">時間 · 每天 23:00 · 3 個動作</div>
+          <div class="card-foot">
+            <span class="time">今天 23:00</span>
+            <span class="pill warning"><svg class="ic"><use href="#i-timer"/></svg>等待中</span>
+          </div>
+        </div>
+
+        <div class="rule-card">
+          <div class="card-top">
+            <div class="tile trigger"><svg class="ic"><use href="#i-app-window"/></svg></div>
+            <div class="rule-name">開啟編輯器就切換專注模式</div>
+            <svg class="ic chev"><use href="#i-chevron-right"/></svg>
+          </div>
+          <div class="rule-sub">程式 · 2 個動作</div>
+          <div class="card-foot">
+            <span class="time">今天 08:30</span>
+            <span class="pill success"><svg class="ic"><use href="#i-check"/></svg>成功</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="statusbar">
+    <span class="dot"></span>
+    <span>已儲存</span>
+    <span class="sep"></span>
+    <span>6 個捷徑</span>
+    <span class="right">規則檔：data\rules.json</span>
+  </footer>
+</div>
+</body>
+</html>

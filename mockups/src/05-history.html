@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>CustomTrigger — 執行歷史</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="win">
+<!--SPRITE-->
+<div class="app win">
+  <header class="topbar editor-bar">
+    <div class="bar-left">
+      <button class="back-link"><svg class="ic s"><use href="#i-chevron-left"/></svg>我的捷徑</button>
+    </div>
+    <div class="bar-center"></div>
+    <div class="bar-right">
+      <button class="btn"><svg class="ic s"><use href="#i-search"/></svg>搜尋</button>
+      <button class="icon-btn" aria-label="設定"><svg class="ic"><use href="#i-settings"/></svg></button>
+    </div>
+  </header>
+
+  <main class="content">
+    <div class="page history-page">
+      <div class="page-head">
+        <div>
+          <h1>執行歷史</h1>
+          <p class="sub">今天 12 次 · 11 成功 · 1 失敗</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn ghost">清除紀錄</button>
+        </div>
+      </div>
+
+      <div class="filter-row">
+        <div class="segmented" style="margin-top:0;">
+          <button class="active">全部</button>
+          <button>成功</button>
+          <button>失敗</button>
+          <button>等待中</button>
+        </div>
+        <div class="right">
+          <button class="btn small">最近 7 天<svg class="ic xs"><use href="#i-chevron-down"/></svg></button>
+        </div>
+      </div>
+
+      <div class="day-label">今天</div>
+      <div class="run-card">
+        <div class="run-row">
+          <div class="tile success"><svg class="ic"><use href="#i-check"/></svg></div>
+          <div class="run-main">
+            <div class="run-name">插上 USB 就開工作資料夾</div>
+            <div class="run-sub">USB · 手動執行 · 3 步</div>
+          </div>
+          <div class="run-meta">
+            <span class="run-dur">6.0 秒</span>
+            <span class="run-time">09:41</span>
+            <span class="pill success"><svg class="ic"><use href="#i-check"/></svg>成功</span>
+          </div>
+          <svg class="ic chev"><use href="#i-chevron-right"/></svg>
+        </div>
+
+        <div class="run-detail">
+          <div class="step">
+            <span class="step-icon ok"><svg class="ic"><use href="#i-check"/></svg></span>
+            <span class="step-line"></span>
+            <span class="step-name">打開資料夾</span><span class="step-sub">C:\Users\alanc\Documents</span>
+            <span class="step-time">12 ms</span>
+          </div>
+          <div class="step">
+            <span class="step-icon ok"><svg class="ic"><use href="#i-check"/></svg></span>
+            <span class="step-line"></span>
+            <span class="step-name">通知</span><span class="step-sub">工作資料夾已開啟</span>
+            <span class="step-time">0.9 秒</span>
+          </div>
+          <div class="step">
+            <span class="step-icon ok"><svg class="ic"><use href="#i-check"/></svg></span>
+            <span class="step-name">等待</span><span class="step-sub">5 秒</span>
+            <span class="step-time">5.0 秒</span>
+          </div>
+          <div class="run-detail-foot">
+            <span>總耗時 <strong>6.0 秒</strong></span>
+            <span>3/3 成功</span>
+            <span>來源 <strong>Manual</strong></span>
+          </div>
+        </div>
+
+        <div class="run-row">
+          <div class="tile success"><svg class="ic"><use href="#i-check"/></svg></div>
+          <div class="run-main">
+            <div class="run-name">連上公司 Wi-Fi 就靜音</div>
+            <div class="run-sub">Wi-Fi · 自動觸發 · 2 步</div>
+          </div>
+          <div class="run-meta">
+            <span class="run-dur">2.1 秒</span>
+            <span class="run-time">09:02</span>
+            <span class="pill success"><svg class="ic"><use href="#i-check"/></svg>成功</span>
+          </div>
+          <svg class="ic chev"><use href="#i-chevron-right"/></svg>
+        </div>
+      </div>
+
+      <div class="day-label" style="margin-top:22px;">昨天</div>
+      <div class="run-card">
+        <div class="run-row">
+          <div class="tile danger"><svg class="ic"><use href="#i-x"/></svg></div>
+          <div class="run-main">
+            <div class="run-name">每週五下班提醒</div>
+            <div class="run-sub">時間 · 自動觸發 · 2 步</div>
+          </div>
+          <div class="run-meta">
+            <span class="run-dur">1.2 秒</span>
+            <span class="run-time">18:00</span>
+            <span class="pill danger"><svg class="ic"><use href="#i-x"/></svg>失敗</span>
+          </div>
+          <svg class="ic chev"><use href="#i-chevron-right"/></svg>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="statusbar">
+    <span>共 12 筆 · 保留 90 天</span>
+    <span class="right">日誌：data\logs\2026-12.jsonl</span>
+  </footer>
+</div>
+</body>
+</html>

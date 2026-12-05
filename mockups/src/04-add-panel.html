@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>CustomTrigger — 新增積木</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="win">
+<!--SPRITE-->
+<div class="app win">
+  <header class="topbar editor-bar">
+    <div class="bar-left">
+      <button class="back-link"><svg class="ic s"><use href="#i-chevron-left"/></svg>我的捷徑</button>
+    </div>
+    <div class="bar-center">插上 USB 就開工作資料夾</div>
+    <div class="bar-right">
+      <button class="btn">檢查</button>
+      <button class="btn"><svg class="ic s"><use href="#i-play"/></svg>試跑</button>
+      <button class="btn primary">儲存並啟用</button>
+    </div>
+  </header>
+
+  <div class="editor-page">
+    <div class="canvas-wrap">
+      <div class="canvas">
+        <div class="section-label">觸發器</div>
+        <div class="trigger-card">
+          <div class="tile trigger"><svg class="ic"><use href="#i-usb"/></svg></div>
+          <span class="trigger-name">USB 插入</span>
+          <span class="chip">任何磁碟</span>
+          <span class="right">更改<svg class="ic xs"><use href="#i-chevron-right"/></svg></span>
+        </div>
+        <div class="section-label" style="margin-top:26px;">動作 <span class="count">4 個</span></div>
+        <div class="blocks">
+          <div class="block action">
+            <div class="block-head">
+              <span class="tile action"><svg class="ic"><use href="#i-timer"/></svg></span>
+              <span class="block-name">等待</span>
+              <span class="chips"><span class="chip key">5 秒</span></span>
+            </div>
+          </div>
+          <div class="block control container">
+            <div class="block-head container-head">
+              <span class="tile control"><svg class="ic"><use href="#i-repeat"/></svg></span>
+              <span class="block-name">重複</span>
+              <span class="chips"><span class="chip key">3 次</span></span>
+              <span class="muted-count">2 個積木</span>
+              <svg class="ic s chevron"><use href="#i-chevron-down"/></svg>
+            </div>
+            <div class="children">
+              <div class="block action">
+                <div class="block-head">
+                  <span class="tile action"><svg class="ic"><use href="#i-bell"/></svg></span>
+                  <span class="block-name">通知</span>
+                  <span class="chips"><span class="chip">休息一下</span></span>
+                </div>
+              </div>
+              <div class="block action">
+                <div class="block-head">
+                  <span class="tile action"><svg class="ic"><use href="#i-timer"/></svg></span>
+                  <span class="block-name">等待</span>
+                  <span class="chips"><span class="chip key">30 秒</span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="block action">
+            <div class="block-head">
+              <span class="tile action"><svg class="ic"><use href="#i-folder-open"/></svg></span>
+              <span class="block-name">打開資料夾</span>
+              <span class="chips"><span class="chip">文件</span></span>
+            </div>
+          </div>
+        </div>
+        <button class="add-row"><svg class="ic s"><use href="#i-plus"/></svg>加入積木</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="statusbar">
+    <span class="dot"></span>
+    <span>已儲存</span>
+    <span class="sep"></span>
+    <span>4 塊 · 2 層</span>
+    <span class="right">觸發器：USB · 任何磁碟</span>
+  </footer>
+</div>
+
+<div class="scrim"></div>
+<div class="panel" role="dialog" aria-label="新增積木">
+  <div class="panel-head">
+    <div class="panel-title-row">
+      <h2 class="panel-title">新增積木</h2>
+      <button class="icon-btn panel-close" aria-label="關閉"><svg class="ic s"><use href="#i-x"/></svg></button>
+    </div>
+    <p class="panel-target">插入到「重複」內，最後</p>
+    <div class="panel-search">
+      <svg class="ic"><use href="#i-search"/></svg>
+      搜尋積木（中文或英文）
+      <span class="kbd">Ctrl F</span>
+    </div>
+    <div class="segmented">
+      <button>觸發器</button>
+      <button class="active">積木</button>
+      <button>範本</button>
+    </div>
+  </div>
+
+  <div class="panel-list">
+    <div class="group-label">動作</div>
+    <div class="panel-item selected">
+      <span class="tile action"><svg class="ic"><use href="#i-bell"/></svg></span>
+      <span class="name">通知</span><span class="en">notify</span>
+    </div>
+    <div class="panel-item">
+      <span class="tile action"><svg class="ic"><use href="#i-folder-open"/></svg></span>
+      <span class="name">打開資料夾</span><span class="en">folder-open</span>
+    </div>
+    <div class="panel-item">
+      <span class="tile action"><svg class="ic"><use href="#i-copy"/></svg></span>
+      <span class="name">複製檔案</span><span class="en">copy</span>
+    </div>
+    <div class="panel-item">
+      <span class="tile action"><svg class="ic"><use href="#i-terminal"/></svg></span>
+      <span class="name">執行程式</span><span class="en">run</span>
+    </div>
+    <div class="group-label">控制流</div>
+    <div class="panel-item">
+      <span class="tile control"><svg class="ic"><use href="#i-timer"/></svg></span>
+      <span class="name">等待</span><span class="en">wait</span>
+    </div>
+    <div class="panel-item">
+      <span class="tile control"><svg class="ic"><use href="#i-repeat"/></svg></span>
+      <span class="name">重複</span><span class="en">repeat</span>
+    </div>
+    <div class="panel-item">
+      <span class="tile control"><svg class="ic"><use href="#i-git-branch"/></svg></span>
+      <span class="name">若</span><span class="en">if</span>
+    </div>
+    <div class="panel-item">
+      <span class="tile control"><svg class="ic"><use href="#i-list-ordered"/></svg></span>
+      <span class="name">從選單選擇</span><span class="en">choose</span>
+    </div>
+  </div>
+
+  <div class="panel-foot">
+    <span>↑↓ 選擇 · Enter 插入 · Esc 取消</span>
+    <span class="hint">中英文皆可搜尋</span>
+  </div>
+</div>
+</body>
+</html>
