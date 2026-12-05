@@ -62,7 +62,7 @@ $metadataDocument = [ordered]@{
     buildCommit = $BuildCommit
     captureCount = $captures.Count
     captureMode = "offscreen-render-target-bitmap"
-    generatedAtUtc = [DateTimeOffset]::UtcNow.ToString("O")
+    generatedAtUtc = (Get-Item -LiteralPath $captureOk).LastWriteTimeUtc.ToString("O")
     captures = $captureRows
 }
 [IO.File]::WriteAllText((Join-Path $PackageRoot "capture-metadata.json"),
