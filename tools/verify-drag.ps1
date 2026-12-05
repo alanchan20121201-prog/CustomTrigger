@@ -7,7 +7,8 @@ param(
     [string]$OutputPath = "",
     [ValidateSet("V-001", "V-002", "V-003", "V-004-delete", "V-004-escape", "V-010")]
     [string]$OnlyCheck = "",
-    [switch]$SelfTestOnly
+    [switch]$SelfTestOnly,
+    [switch]$StaticCheck
 )
 
 $ErrorActionPreference = "Stop"
@@ -90,6 +91,173 @@ function Test-True {
     if (-not $Condition) {
         throw $Message
     }
+}
+
+function Get-RuleCardAutomationId {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$RuleId
+    )
+
+    if ([string]::IsNullOrWhiteSpace($RuleId)) {
+        throw "The fixture rule id is empty; the M1.5 rule-card selector cannot be built."
+    }
+    return "RuleCard.$RuleId"
+}
+
+function Assert-StaticSourceContains {
+    param(
+        [string]$Path,
+        [string]$Fragment,
+        [string]$Description
+    )
+
+    if (-not [IO.File]::Exists($Path)) {
+        throw "Static-check source file does not exist: $Path"
+    }
+    $text = [IO.File]::ReadAllText($Path)
+    if ($text.IndexOf($Fragment, [StringComparison]::Ordinal) -lt 0) {
+        throw ("M1.5 static check failed: {0}; expected fragment was not found in {1}: {2}" -f
+            $Description, $Path, $Fragment)
+    }
+    Write-Log ("STATIC metadata: PASS; {0}; source={1}" -f $Description, $Path)
+}
+
+function Assert-StaticXamlName {
+    param(
+        [string]$Path,
+        [string]$Name
+    )
+
+    if (-not [IO.File]::Exists($Path)) {
+        throw "Static-check XAML file does not exist: $Path"
+    }
+    [xml]$document = $null
+    try {
+        $document = [xml][IO.File]::ReadAllText($Path)
+    }
+    catch {
+        throw "Static-check XAML is not parseable: $Path; $($_.Exception.Message)"
+    }
+
+    foreach ($element in $document.SelectNodes("//*")) {
+        foreach ($attribute in $element.Attributes) {
+            if ($attribute.LocalName -eq "Name" -and $attribute.Value -eq $Name) {
+                Write-Log ("STATIC XAML control: PASS; x:Name='{0}'; element='{1}'; source={2}" -f
+                    $Name, $element.LocalName, $Path)
+                return
+            }
+        }
+    }
+    throw "M1.5 static check failed: XAML control x:Name='$Name' was not found in $Path."
+}
+
+function Invoke-StaticRuleEntryCheck {
+    $mainXaml = Join-Path $repoRoot "src/CustomTrigger/MainWindow.xaml"
+    $mainCode = Join-Path $repoRoot "src/CustomTrigger/MainWindow.xaml.cs"
+    $editorXaml = Join-Path $repoRoot "src/CustomTrigger/RuleEditorWindow.xaml"
+
+    Write-Log "STATIC ENTRY PATH: RulesItems > Border[AutomationId='RuleCard.<fixture-rule-id>'] > TextBlock[Name='<fixture-rule-name>'] > foreground SendInput click via MouseLeftButtonUp"
+    Assert-StaticXamlName $mainXaml "RulesItems"
+    Assert-StaticXamlName $editorXaml "CanvasScroller"
+    Assert-StaticXamlName $editorXaml "SaveButton"
+
+    $automationIdFragment =
+        'AutomationProperties.SetAutomationId(card, $"RuleCard.{rule.Id}");'
+    Assert-StaticSourceContains $mainCode $automationIdFragment `
+        "the product exposes RuleCard.<rule.Id> as the card AutomationId"
+
+    $code = [IO.File]::ReadAllText($mainCode)
+    $namePattern = 'AutomationProperties\.SetName\(card,\s*\$"\{rule\.Name\}'
+    if (-not [regex]::IsMatch($code, $namePattern)) {
+        throw ("M1.5 static check failed: the rule-card UIA Name does not include " +
+            "rule.Name in $mainCode.")
+    }
+    Write-Log "STATIC metadata: PASS; rule-card UIA Name includes the fixture title"
+
+    $clickPattern =
+        '(?s)card\.MouseLeftButtonUp\s*\+=\s*\(_,\s*args\)\s*=>\s*\{\s*' +
+        'OpenEditor\(rule\.Clone\(\)\);\s*args\.Handled\s*=\s*true;\s*\}'
+    if (-not [regex]::IsMatch($code, $clickPattern)) {
+        throw ("M1.5 static check failed: the card MouseLeftButtonUp handler does not " +
+            "open the rule editor in $mainCode.")
+    }
+    Write-Log "STATIC metadata: PASS; actual rule-card single-click handler opens the editor"
+
+    $expectedRules = [ordered]@{
+        "drag-verification.rules.json" = [pscustomobject]@{
+            RuleId = "r_drag_verification"
+            RuleName = "Drag verification"
+        }
+        "drag-verification-v002.rules.json" = [pscustomobject]@{
+            RuleId = "r_drag_v002"
+            RuleName = "Drag verification V002"
+        }
+        "drag-verification-v003.rules.json" = [pscustomobject]@{
+            RuleId = "r_drag_v003"
+            RuleName = "Drag verification V003"
+        }
+        "drag-verification-v004.rules.json" = [pscustomobject]@{
+            RuleId = "r_drag_v004"
+            RuleName = "Drag verification V004"
+        }
+        "drag-verification-v010.rules.json" = [pscustomobject]@{
+            RuleId = "r_drag_v010"
+            RuleName = "Drag verification V010"
+        }
+    }
+
+    foreach ($entry in $expectedRules.GetEnumerator()) {
+        $fixturePath = Join-Path $PSScriptRoot ("fixtures/" + $entry.Key)
+        if (-not [IO.File]::Exists($fixturePath)) {
+            throw "Static-check fixture does not exist: $fixturePath"
+        }
+        try {
+            $document = [IO.File]::ReadAllText($fixturePath) | ConvertFrom-Json
+        }
+        catch {
+            throw "Static-check fixture is not valid JSON: $fixturePath; $($_.Exception.Message)"
+        }
+        $rules = @($document.rules)
+        if ($rules.Count -ne 1) {
+            throw "Static-check fixture must contain exactly one rule: $fixturePath"
+        }
+        $actualRuleId = [string]$rules[0].id
+        $actualRuleName = [string]$rules[0].name
+        Test-True ($actualRuleId -ceq $entry.Value.RuleId) `
+            ("Static-check fixture '{0}' rule id changed: expected='{1}', actual='{2}'." -f
+                $entry.Key, $entry.Value.RuleId, $actualRuleId)
+        Test-True ($actualRuleName -ceq $entry.Value.RuleName) `
+            ("Static-check fixture '{0}' title changed: expected='{1}', actual='{2}'." -f
+                $entry.Key, $entry.Value.RuleName, $actualRuleName)
+
+        $selector = Get-RuleCardAutomationId $actualRuleId
+        Test-True ($selector -cmatch '^RuleCard\.[A-Za-z0-9_.-]+$') `
+            "Static-check rule-card selector is not a stable UIA AutomationId: '$selector'."
+        $fixtureLine = ("STATIC fixture selector: PASS; fixture={0}; expected_title='{1}'; " +
+            "automation_id='{2}'; path=RulesItems > {2} > title TextBlock") -f
+            $entry.Key, $actualRuleName, $selector
+        Write-Log $fixtureLine
+    }
+
+    Write-Log (("STATIC CHECK RESULT: PASS; selector_count={0}; candidate_started=False; " +
+        "input_sent=False; windows_opened=False") -f $expectedRules.Count)
+}
+
+if ($StaticCheck) {
+    $staticExitCode = 1
+    try {
+        Write-Log ("STATIC RUN_TIMESTAMP: {0:o}" -f [DateTimeOffset]::Now)
+        Invoke-StaticRuleEntryCheck
+        $staticExitCode = 0
+    }
+    catch {
+        Write-Log ("STATIC CHECK RESULT: FAIL; {0}" -f $_.Exception.ToString())
+    }
+    finally {
+        Write-TranscriptFile
+    }
+    exit $staticExitCode
 }
 
 if (-not ("CustomTriggerVerifyNative" -as [type])) {
@@ -1805,6 +1973,7 @@ function Open-RuleEditor {
     param(
         [int]$ProcessId,
         [object]$MainWindow,
+        [string]$RuleId,
         [string]$RuleName
     )
 
@@ -1820,28 +1989,26 @@ function Open-RuleEditor {
         }
         return $list
     }
-    $ruleText = Wait-Until "rule title '$RuleName' in RulesItems" {
-        Find-ByName $rulesList $RuleName $ControlType::Text
-    }
-    Write-Log (Get-ElementDetails $ruleText "rule_title_target")
-    $moreButton = Find-ByName $MainWindow ([string][char]0x22EF) $ControlType::Button
-    if ($null -eq $moreButton) {
-        throw "The rule overflow button was not found."
-    }
-    Write-Log (Get-ElementDetails $moreButton "rule_overflow_button")
-    Invoke-UiPattern $moreButton ([Windows.Automation.InvokePattern]::Pattern)
-    Wait-WithLog "rule context menu open" 250
-
-    $editMenu = Wait-Until "candidate-owned rule context menu" {
-        $items = Find-ProcessMenuItems $ProcessId
-        if ($items.Count -eq 0) {
+    $ruleCardAutomationId = Get-RuleCardAutomationId $RuleId
+    $ruleCard = Wait-Until "M1.5 rule card '$ruleCardAutomationId' in RulesItems" {
+        $card = Find-ById $rulesList $ruleCardAutomationId
+        if ($null -eq $card) {
             return $null
         }
-        return $items[0]
+        return $card
     }
-    Write-Log (Get-ElementDetails $editMenu "rule_edit_menu")
-    Invoke-UiPattern $editMenu ([Windows.Automation.InvokePattern]::Pattern)
-    Wait-WithLog "editor transition after rule edit menu" 300
+    Write-Log (Get-ElementDetails $ruleCard "rule_card_target")
+    $ruleText = Wait-Until "rule title '$RuleName' in RulesItems" {
+        Find-ByName $ruleCard $RuleName $ControlType::Text
+    }
+    Write-Log (Get-ElementDetails $ruleText "rule_title_target")
+    Write-Log (("rule_entry_path: M1.5 RulesItems > {0} > title '{1}'; " +
+        "action=foreground SendInput single click (MouseLeftButtonUp)") -f
+        $ruleCardAutomationId, $RuleName)
+    $mainHwnd = [IntPtr]$MainWindow.Current.NativeWindowHandle
+    $mainMetrics = Get-WindowMetrics $mainHwnd "rule_card_click"
+    Invoke-SendClick $ruleCard $mainMetrics "M1.5 rule card '$RuleName'"
+    Wait-WithLog "editor transition after M1.5 rule-card click" 300
 
     $editor = Wait-Until "rule editor window" {
         foreach ($window in (Get-AppWindows $ProcessId)) {
@@ -1931,7 +2098,8 @@ function Start-IsolatedEditorSession {
         (Get-WindowText $mainHwnd),
         $mainHwnd.ToInt64())
 
-    $script:editor = Open-RuleEditor $script:appProcess.Id $script:mainWindow $RuleName
+    $script:editor = Open-RuleEditor `
+        $script:appProcess.Id $script:mainWindow $state.RuleId $RuleName
     $editorHwnd = [IntPtr]$script:editor.Current.NativeWindowHandle
     Maximize-TestWindow $editorHwnd
     $metrics = Write-WindowDiagnostics $editorHwnd ("editor_" + $Label)
