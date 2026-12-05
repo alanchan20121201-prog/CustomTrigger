@@ -96,6 +96,24 @@ the rule.
 - Established `Editor.Save`, `Editor.Validate`, `Editor.Test`, and
   `Editor.Trigger` IDs remain unchanged.
 
+#### UIA / AutomationId reference
+
+| AutomationId | Product element / use |
+|---|---|
+| `RulesItems` | Main rule-card list |
+| `RuleCard.<ruleId>` | Whole rule-card activation/focus target |
+| `Main.Search`, `Main.History`, `Main.Settings`, `Main.About`, `Main.New` | Main toolbar/search controls |
+| `Editor.Save`, `Editor.Validate`, `Editor.Test`, `Editor.Trigger` | Stable editor actions/trigger row |
+| `Editor.AddBlock` | Root tail insertion action |
+| `Block.<blockId>` | Whole editor block summary/invoke target |
+| `Block.<blockId>.Grip` | Drag grip; unchanged |
+| `Block.<blockId>.Add` | Insert-after action for a block |
+| `Block.<blockId>.<kind>.Add` | Insert-tail action for a child sequence |
+| `Editor.Sequence.Root` | Root sequence body |
+| `Editor.Sequence.Root.<index>` | Root drop marker |
+| `Editor.Sequence.Block.<blockId>.<kind>` | Container sequence body; `<kind>` is `Body`, `Then`, `Else`, `ElseIf.<n>`, or `MenuBranch.<n>` |
+| `Editor.Sequence.Block.<blockId>.<kind>.<index>` | Child-sequence drop marker |
+
 ### A47-A57: rc3 polish and microinteractions
 
 - Shared hover/pressed/focus/disabled tokens match `VISUAL-DESIGN` §4.3.

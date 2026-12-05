@@ -14,6 +14,8 @@ public static class M15DesignSystem
     public const double ChipMaxWidth = 240;
     public const double FieldHeight = 32;
     public const double FieldMaxHeight = 96;
+    public const double TriggerParameterWideWidth = 248;
+    public const double TriggerParameterNarrowWidth = 126;
     public const double ParamsMaxHeight = 360;
     public const double BlockMaxHeight = 424;
     public const double IndentStep = 16;

@@ -135,12 +135,13 @@ internal static partial class Program
              editorCode.Contains("SaveStateText.Text", StringComparison.Ordinal) &&
              editorCode.Contains("BlockCountText.Text", StringComparison.Ordinal),
             "Editor status bar still duplicates the save state instead of left state/right trigger summary.");
-        True(editorCode.Contains("UniformGrid", StringComparison.Ordinal) &&
-             editorCode.Contains("Columns = 2", StringComparison.Ordinal) &&
+        True(editorCode.Contains("TriggerParameterWideWidth", StringComparison.Ordinal) &&
+             editorCode.Contains("TriggerParameterNarrowWidth", StringComparison.Ordinal) &&
+             editorCode.Contains("Grid fields = new()", StringComparison.Ordinal) &&
              editorCode.Contains("LucideIcons.TriggerIcon", StringComparison.Ordinal) &&
              editorCode.Contains("LucideIcons.BlockIcon", StringComparison.Ordinal) &&
              editorCode.Contains("Editor.Trigger.Change", StringComparison.Ordinal),
-            "Two-column trigger parameters, Lucide editor icons, or trigger-change affordance are incomplete.");
+            "248/126 trigger parameters, Lucide editor icons, or trigger-change affordance are incomplete.");
         True(tokens.Contains("TargetType=\"ComboBox\"", StringComparison.Ordinal) &&
              tokens.Contains("CornerRadius=\"{StaticResource RadiusSm}\"",
                  StringComparison.Ordinal) &&
@@ -163,10 +164,10 @@ internal static partial class Program
 
         string capture = File.ReadAllText(IoPath.Combine(root, "src", "CustomTrigger", "UI",
             "VisualCaptureService.cs"));
-        True(capture.Contains("Id = \"rc4-v1\"", StringComparison.Ordinal) &&
+        True(capture.Contains("Id = \"rc5-v1\"", StringComparison.Ordinal) &&
              capture.Contains("mode=offscreen-render-target-bitmap", StringComparison.Ordinal) &&
              CountOccurrences(capture, "Render(") >= 8,
-            "The eight-pair offscreen rc4 capture contract is incomplete.");
+            "The eight-pair offscreen rc5 capture contract is incomplete.");
 
         RunOnSta(() =>
         {
@@ -235,9 +236,12 @@ internal static partial class Program
                  VisualDescendants<TextBlock>(editorRoot)
                     .Any(text => text.Text == "動作"),
                 "Editor section labels are not rendered.");
-            True(VisualDescendants<UniformGrid>(editor.TriggerParamsContentPanel)
-                    .Any(panel => panel.Columns == 2),
-                "Trigger parameters must render in the audited two-column grid.");
+            Grid triggerGrid = editor.TriggerParameterGrid
+                ?? throw new InvalidOperationException("Trigger parameter grid was not built.");
+            Equal(248d, triggerGrid.ColumnDefinitions[0].Width.Value);
+            Equal(126d, triggerGrid.ColumnDefinitions[1].Width.Value);
+            Approximate(248d, triggerGrid.ColumnDefinitions[0].ActualWidth, 0.5);
+            Approximate(126d, triggerGrid.ColumnDefinitions[1].ActualWidth, 0.5);
             Rect titleBounds = editor.NameTextBox.TransformToAncestor(editorRoot)
                 .TransformBounds(new WpfRect(0, 0, editor.NameTextBox.ActualWidth,
                     editor.NameTextBox.ActualHeight));

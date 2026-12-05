@@ -1151,7 +1151,12 @@ public sealed class BlockEditorModel
         RuleTypes.OpenFolder => new JsonObject { ["path"] = "" },
         RuleTypes.OpenFile => new JsonObject { ["path"] = "" },
         RuleTypes.RunProgram => new JsonObject { ["path"] = "", ["args"] = "", ["workingDir"] = "" },
-        RuleTypes.Notify => new JsonObject { ["title"] = "CustomTrigger", ["body"] = "捷徑已執行" },
+        RuleTypes.Notify => new JsonObject
+        {
+            ["title"] = "CustomTrigger",
+            ["body"] = "捷徑已執行",
+            ["sound"] = "default"
+        },
         RuleTypes.Mute => new JsonObject { ["mode"] = "muteFor", ["muteFor"] = 30 },
         RuleTypes.Power => new JsonObject { ["mode"] = "shutdown", ["delaySeconds"] = 30 },
         RuleTypes.FileOp => new JsonObject

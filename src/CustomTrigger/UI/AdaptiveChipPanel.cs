@@ -30,18 +30,24 @@ public sealed class AdaptiveChipPanel : System.Windows.Controls.Panel
         double firstLineX = titleWidth + TitleChipGap;
         double secondLineX = 0;
         bool secondLine = false;
+        int firstLineChips = 0;
         int visibleChips = 0;
         for (int index = 1; index < InternalChildren.Count; index++)
         {
             UIElement chip = InternalChildren[index];
             chip.Measure(new System.Windows.Size(M15DesignSystem.ChipMaxWidth, RowHeight));
             double chipWidth = Math.Min(M15DesignSystem.ChipMaxWidth, chip.DesiredSize.Width);
+            if (!secondLine && firstLineChips >= 2)
+            {
+                secondLine = true;
+            }
             double x = secondLine ? secondLineX : firstLineX;
             if (x + chipWidth <= width)
             {
                 if (!secondLine)
                 {
                     firstLineX = x + chipWidth + 4;
+                    firstLineChips++;
                 }
                 else
                 {
@@ -89,6 +95,7 @@ public sealed class AdaptiveChipPanel : System.Windows.Controls.Panel
         double firstLineX = titleWidth + TitleChipGap;
         double secondLineX = 0;
         bool secondLine = false;
+        int firstLineChips = 0;
         foreach (UIElement chip in InternalChildren.Cast<UIElement>().Skip(1))
         {
             if (chip.Visibility != Visibility.Visible)
@@ -99,6 +106,10 @@ public sealed class AdaptiveChipPanel : System.Windows.Controls.Panel
 
             double chipWidth = Math.Min(M15DesignSystem.ChipMaxWidth,
                 Math.Max(0, chip.DesiredSize.Width));
+            if (!secondLine && firstLineChips >= 2)
+            {
+                secondLine = true;
+            }
             double x = secondLine ? secondLineX : firstLineX;
             if (x + chipWidth > width && !secondLine)
             {
@@ -115,6 +126,7 @@ public sealed class AdaptiveChipPanel : System.Windows.Controls.Panel
             else
             {
                 firstLineX = x + chipWidth + 4;
+                firstLineChips++;
             }
         }
         return finalSize;

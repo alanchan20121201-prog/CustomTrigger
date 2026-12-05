@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 3,
+  "version": 3,
+  "rules": [
+    {
+      "id": "r_long",
+      "name": "D-M15-03 long rule card",
+      "icon": "bolt",
+      "enabled": true,
+      "trigger": {
+        "type": "usb",
+        "params": {
+          "volumeLabel": "",
+          "driveLetter": ""
+        },
+        "cooldownSeconds": 30
+      },
+      "blocks": [
+        {
+          "id": "editor_target",
+          "type": "notify",
+          "params": {
+            "title": "Whole card activation",
+            "body": "The card must open from every surface point.",
+            "sound": "default"
+          },
+          "onError": "stop",
+          "confirm": null,
+          "body": [],
+          "then": [],
+          "elseIf": [],
+          "else": [],
+          "branches": []
+        }
+      ],
+      "createdAt": "2026-12-06T00:00:00+08:00",
+      "updatedAt": "2026-12-06T00:00:00+08:00",
+      "lastRunAt": null,
+      "lastResult": null
+    },
+    {
+      "id": "r_other_1",
+      "name": "Secondary card",
+      "icon": "usb",
+      "enabled": true,
+      "trigger": {
+        "type": "usb",
+        "params": {
+          "volumeLabel": "",
+          "driveLetter": ""
+        },
+        "cooldownSeconds": 30
+      },
+      "blocks": [],
+      "createdAt": "2026-12-06T00:00:00+08:00",
+      "updatedAt": "2026-12-06T00:00:00+08:00",
+      "lastRunAt": null,
+      "lastResult": null
+    },
+    {
+      "id": "r_other_2",
+      "name": "Third card",
+      "icon": "wifi",
+      "enabled": true,
+      "trigger": {
+        "type": "wifi",
+        "params": {
+          "ssids": ""
+        },
+        "cooldownSeconds": 60
+      },
+      "blocks": [],
+      "createdAt": "2026-12-06T00:00:00+08:00",
+      "updatedAt": "2026-12-06T00:00:00+08:00",
+      "lastRunAt": null,
+      "lastResult": null
+    }
+  ]
+}

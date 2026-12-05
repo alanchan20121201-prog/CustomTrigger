@@ -40,6 +40,7 @@
                         <Grid Grid.Column="2" MinWidth="120" MaxWidth="520"
                               HorizontalAlignment="Stretch">
                             <TextBox x:Name="NameTextBox" Height="40" MinWidth="120"
+                                     Style="{StaticResource EditorTitleTextBox}"
                                      Padding="10,0"
                                      FontSize="{StaticResource TypeWindow}"
                                      FontWeight="SemiBold"

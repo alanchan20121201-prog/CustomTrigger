@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly AppController _controller;
     private readonly List<ScrollableCard> _ruleCards = [];
     private bool _allowClose;
+    private bool _openingEditor;
 
     public MainWindow(AppController controller)
     {
@@ -47,6 +48,7 @@ public partial class MainWindow : Window
     public int RenderedRuleCount => _ruleCards.Count;
     internal IReadOnlyList<ScrollableCard> RuleCardsSnapshot => _ruleCards;
     internal string SearchPlaceholder => RuleSearchTextBox.Tag?.ToString() ?? "";
+    internal Func<Rule, PlusPanelTab?, RuleEditorWindow?>? EditorFactory { get; set; }
 
     public void Refresh()
     {
@@ -175,6 +177,7 @@ public partial class MainWindow : Window
         };
         card.PreviewMouseLeftButtonDown += (_, _) =>
         {
+            card.Focus();
             MotionPreferences.AnimateTranslate(card, 0, MotionPreferences.Timings.Press);
             card.Effect = new DropShadowEffect
             {
@@ -185,9 +188,13 @@ public partial class MainWindow : Window
                 Opacity = 0.04
             };
         };
-        card.PreviewMouseLeftButtonUp += (_, _) =>
+        card.PreviewMouseLeftButtonUp += (_, args) =>
+        {
             MotionPreferences.AnimateTranslate(card, -1, MotionPreferences.Timings.Release);
+            args.Handled = TryOpenRuleCardEditor(card);
+        };
         Grid grid = new();
+        grid.Background = Brushes.Transparent;
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -316,16 +323,19 @@ public partial class MainWindow : Window
         menu.Items.Add(copy);
         menu.Items.Add(delete);
         card.ContextMenu = menu;
-        card.Child = grid;
+        Grid hitRoot = new();
+        hitRoot.Children.Add(new System.Windows.Shapes.Rectangle
+        {
+            Fill = Brushes.Transparent,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch
+        });
+        hitRoot.Children.Add(grid);
+        card.Child = hitRoot;
         card.InvokeRequested += (_, _) => OpenEditor(rule.Clone());
         AutomationProperties.SetName(card,
             $"{rule.Name}，{TriggerSentence(rule)}，{statusText}");
         AutomationProperties.SetAutomationId(card, $"RuleCard.{rule.Id}");
-        card.MouseLeftButtonUp += (_, args) =>
-        {
-            OpenEditor(rule.Clone());
-            args.Handled = true;
-        };
         card.KeyDown += (_, args) =>
         {
             int index = _ruleCards.IndexOf(card);
@@ -342,8 +352,7 @@ public partial class MainWindow : Window
             };
             if (args.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)
             {
-                OpenEditor(rule.Clone());
-                args.Handled = true;
+                args.Handled = TryOpenRuleCardFromKeyboard(card, args.Key);
             }
             else if (destination != index && destination >= 0 &&
                      destination < _ruleCards.Count)
@@ -365,6 +374,52 @@ public partial class MainWindow : Window
         ScrollableCard card = _ruleCards[index];
         card.BringIntoView();
         card.Focus();
+    }
+
+    private void RulesItems_PreviewKeyDown(object sender,
+        System.Windows.Input.KeyEventArgs e)
+    {
+        if (System.Windows.Input.Keyboard.FocusedElement is DependencyObject focused &&
+            TryOpenRuleCardFromKeyboard(focused, e.Key))
+        {
+            e.Handled = true;
+        }
+    }
+
+    internal bool TryOpenRuleCardFromKeyboard(DependencyObject? focused,
+        System.Windows.Input.Key key)
+    {
+        if (key is not (System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) ||
+            focused is null || FindRuleCard(focused) is not ScrollableCard card)
+        {
+            return false;
+        }
+        return TryOpenRuleCardEditor(card);
+    }
+
+    internal bool TryOpenRuleCardEditor(ScrollableCard card)
+    {
+        if (card.Tag is not string id ||
+            _controller.FindRule(id) is not Rule rule)
+        {
+            return false;
+        }
+        OpenEditor(rule.Clone());
+        return true;
+    }
+
+    private static ScrollableCard? FindRuleCard(DependencyObject source)
+    {
+        DependencyObject? current = source;
+        while (current is not null)
+        {
+            if (current is ScrollableCard card)
+            {
+                return card;
+            }
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return null;
     }
 
     private void RuleSearch_TextChanged(object sender, TextChangedEventArgs e)
@@ -429,8 +484,25 @@ public partial class MainWindow : Window
 
     private void OpenEditor(Rule rule, PlusPanelTab? initialTab = null)
     {
-        RuleEditorWindow editor = new(_controller, rule, initialTab) { Owner = this };
-        editor.ShowDialog();
+        if (_openingEditor)
+        {
+            return;
+        }
+        _openingEditor = true;
+        try
+        {
+            if (EditorFactory is not null)
+            {
+                _ = EditorFactory(rule.Clone(), initialTab);
+                return;
+            }
+            RuleEditorWindow editor = new(_controller, rule, initialTab) { Owner = this };
+            editor.ShowDialog();
+        }
+        finally
+        {
+            _openingEditor = false;
+        }
     }
 
     private void EditRule_Click(object sender, RoutedEventArgs e)

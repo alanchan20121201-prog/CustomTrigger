@@ -5,7 +5,7 @@ param(
     [int]$TimeoutSeconds = 30,
     [string]$ConfigPath = "",
     [string]$OutputPath = "",
-    [ValidateSet("V-001", "V-002", "V-003", "V-004-delete", "V-004-escape", "V-010")]
+    [ValidateSet("D-M15-03", "V-001", "V-002", "V-003", "V-004-delete", "V-004-escape", "V-010")]
     [string]$OnlyCheck = "",
     [switch]$SelfTestOnly,
     [switch]$StaticCheck
@@ -26,6 +26,8 @@ $script:editor = $null
 $script:mainWindow = $null
 $script:blockGripAutomationIdPrefix = "Block."
 $script:blockGripAutomationIdSuffix = ".Grip"
+$script:lastMissingSelectorRoot = $null
+$script:lastMissingSelectorId = $null
 
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 if ([string]::IsNullOrWhiteSpace($ExePath)) {
@@ -179,8 +181,16 @@ function Invoke-StaticRuleEntryCheck {
         "nested child markers expose a stable block/sequence AutomationId"
     Assert-StaticSourceContains $editorCode '$"Block.{block.Id}.{kind}.Add"' `
         "nested child marker AutomationId uses the block and sequence identity"
+    Assert-StaticSourceContains $editorCode "DropTargetAutomationId(target)" `
+        "every drag marker exposes a target-local stable AutomationId"
+    Assert-StaticSourceContains $editorCode "SequenceAutomationId(address)" `
+        "every container body exposes a sequence-local stable AutomationId"
+    Assert-StaticSourceContains `
+        (Join-Path $repoRoot "src/CustomTrigger/UI/DropTargetMarker.cs") `
+        "IsControlElementCore() => true" `
+        "drop-target markers are exposed in the UIA control view"
     Write-Log ("STATIC selector: PASS; block_grips=ControlType.Button+AutomationId('Block.*.Grip'); " +
-        "source=RuleEditorWindow.xaml.cs")
+        "drop_targets=AutomationId('Editor.Sequence.*'); source=RuleEditorWindow.xaml.cs")
 
     $scrollableCard = Join-Path $repoRoot "src/CustomTrigger/UI/ScrollableCard.cs"
     Assert-StaticSourceContains $scrollableCard "IInvokeProvider" `
@@ -191,7 +201,7 @@ function Invoke-StaticRuleEntryCheck {
     Assert-StaticSourceContains ([IO.Path]::GetFullPath($PSCommandPath)) $summaryLookupFragment `
         "the block summary lookup derives the adjacent summary AutomationId from the grip"
     Assert-StaticSourceContains ([IO.Path]::GetFullPath($PSCommandPath)) `
-        '"Block.depth_5.Body.Add"' `
+        '"Editor.Sequence.Block.depth_5.Body.0"' `
         "V-003 resolves the audited deepest child marker by stable AutomationId"
 
     $automationIdFragment =
@@ -208,13 +218,27 @@ function Invoke-StaticRuleEntryCheck {
     Write-Log "STATIC metadata: PASS; rule-card UIA Name includes the fixture title"
 
     $clickPattern =
-        '(?s)card\.MouseLeftButtonUp\s*\+=\s*\(_,\s*args\)\s*=>\s*\{\s*' +
-        'OpenEditor\(rule\.Clone\(\)\);\s*args\.Handled\s*=\s*true;\s*\}'
+        '(?s)card\.PreviewMouseLeftButtonUp\s*\+=\s*\(_,\s*args\)\s*=>\s*\{\s*' +
+        'MotionPreferences\.AnimateTranslate\(card,\s*-1,[^;]+;\s*' +
+        'args\.Handled\s*=\s*TryOpenRuleCardEditor\(card\);\s*\}'
     if (-not [regex]::IsMatch($code, $clickPattern)) {
         throw ("M1.5 static check failed: the card MouseLeftButtonUp handler does not " +
             "open the rule editor in $mainCode.")
     }
     Write-Log "STATIC metadata: PASS; actual rule-card single-click handler opens the editor"
+    Assert-StaticSourceContains $mainCode "grid.Background = Brushes.Transparent" `
+        "the rule-card content area has a transparent full-surface hit background"
+    Assert-StaticSourceContains $mainCode "TryOpenRuleCardFromKeyboard" `
+        "the rule-card item wrapper routes Enter/Space to the editor"
+    Assert-StaticSourceContains ([IO.Path]::GetFullPath($PSCommandPath)) `
+        'FromRight = $true' `
+        "D-M15-03 computes the bottom-right probe inward from the right card edge"
+    Assert-StaticSourceContains ([IO.Path]::GetFullPath($PSCommandPath)) `
+        'FromBottom = $true' `
+        "D-M15-03 computes the bottom-right probe inward from the card edges"
+    Assert-StaticSourceContains ([IO.Path]::GetFullPath($PSCommandPath)) `
+        '"Editor.Sequence.Root.0"' `
+        "V-001 moves the second block to the marker before the first block"
 
     $expectedRules = [ordered]@{
         "drag-verification.rules.json" = [pscustomobject]@{
@@ -309,6 +333,7 @@ public static class CustomTriggerVerifyNative
     public const uint MOUSEEVENTF_VIRTUALDESK = 0x4000;
     public const uint KEYEVENTF_KEYUP = 0x0002;
     public const ushort VK_ESCAPE = 0x001B;
+    public const ushort VK_RETURN = 0x000D;
     public const uint CURSOR_SHOWING = 0x00000001;
     public static readonly IntPtr IDC_NO = new IntPtr(32648);
     public const int SM_XVIRTUALSCREEN = 76;
@@ -761,6 +786,35 @@ function Wait-WithLog {
     Write-Log ("wait end: {0}" -f $Reason)
 }
 
+function Write-UiaSelectorDiagnostics {
+    param(
+        [object]$Root,
+        [string]$Selector
+    )
+
+    Write-Log ("UIA selector diagnostics: missing='{0}'; fragment_limit=30" -f $Selector)
+    if ($null -eq $Root) {
+        Write-Log "UIA selector diagnostics: root=<null>"
+        return
+    }
+    $walker = [Windows.Automation.TreeWalker]::RawViewWalker
+    $pending = New-Object 'System.Collections.Generic.Queue[object]'
+    $pending.Enqueue($Root)
+    for ($index = 0; $index -lt 30 -and $pending.Count -gt 0; $index++) {
+        $current = $pending.Dequeue()
+        Write-Log ("UIA[{0}]: {1}" -f $index, (Get-ElementDetails $current "node"))
+        try {
+            for ($child = $walker.GetFirstChild($current);
+                 $null -ne $child;
+                 $child = $walker.GetNextSibling($child)) {
+                $pending.Enqueue($child)
+            }
+        }
+        catch {
+        }
+    }
+}
+
 function Wait-Until {
     param(
         [string]$Reason,
@@ -772,6 +826,8 @@ function Wait-Until {
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     $lastError = $null
     while ([DateTime]::UtcNow -lt $deadline) {
+        $script:lastMissingSelectorRoot = $null
+        $script:lastMissingSelectorId = $null
         try {
             $value = & $Probe
             if ($null -ne $value) {
@@ -785,6 +841,11 @@ function Wait-Until {
         Start-Sleep -Milliseconds 100
     }
     Write-Log ("wait end: {0}; FAIL" -f $Reason)
+    if ($null -ne $script:lastMissingSelectorRoot -and
+        -not [string]::IsNullOrWhiteSpace($script:lastMissingSelectorId)) {
+        Write-UiaSelectorDiagnostics `
+            $script:lastMissingSelectorRoot $script:lastMissingSelectorId
+    }
     if ($null -ne $lastError) {
         throw ("Timed out waiting for {0}. Last error: {1}" -f
             $Reason, $lastError.Message)
@@ -842,10 +903,15 @@ function Find-ById {
         [string]$Id
     )
 
-    return $Root.FindFirst(
+    $found = $Root.FindFirst(
         $TreeScope::Descendants,
         (New-Object Windows.Automation.PropertyCondition(
             $AutomationElement::AutomationIdProperty, $Id)))
+    if ($null -eq $found) {
+        $script:lastMissingSelectorRoot = $Root
+        $script:lastMissingSelectorId = $Id
+    }
+    return $found
 }
 
 function Find-ByControlType {
@@ -1200,6 +1266,84 @@ function Invoke-SendClick {
         ($moveFlags -bor [CustomTriggerVerifyNative]::MOUSEEVENTF_LEFTUP) `
         "mouse_up" $Target $Metrics
     Wait-WithLog "click release settle" 250
+}
+
+function Invoke-SendClickAtOffset {
+    param(
+        [object]$Element,
+        [object]$Metrics,
+        [double]$OffsetXDip,
+        [double]$OffsetYDip,
+        [string]$Target,
+        [switch]$FromRight,
+        [switch]$FromBottom
+    )
+
+    Set-ForegroundWindow $Metrics.Hwnd "click target $Target"
+    $rect = $Element.Current.BoundingRectangle
+    if ($rect.IsEmpty -or $rect.Width -le 0 -or $rect.Height -le 0) {
+        throw "Click target has an empty rectangle: $Target"
+    }
+    $resolvedXDip = if ($FromRight) {
+        ($rect.Width / $Metrics.Scale) - $OffsetXDip
+    }
+    else {
+        $OffsetXDip
+    }
+    $resolvedYDip = if ($FromBottom) {
+        ($rect.Height / $Metrics.Scale) - $OffsetYDip
+    }
+    else {
+        $OffsetYDip
+    }
+    $screenX = $rect.X + ($resolvedXDip * $Metrics.Scale)
+    $screenY = $rect.Y + ($resolvedYDip * $Metrics.Scale)
+    if ($screenX -lt $rect.X -or $screenX -gt $rect.Right -or
+        $screenY -lt $rect.Y -or $screenY -gt $rect.Bottom) {
+        throw ("Click offset is outside the target rectangle: target='{0}', " +
+            "offset=({1:N2},{2:N2}), rect={3}") -f
+            $Target, $OffsetXDip, $OffsetYDip, (Format-Rect $rect)
+    }
+    $moveFlags = [CustomTriggerVerifyNative]::MOUSEEVENTF_MOVE -bor
+                 [CustomTriggerVerifyNative]::MOUSEEVENTF_ABSOLUTE -bor
+                 [CustomTriggerVerifyNative]::MOUSEEVENTF_VIRTUALDESK
+    Send-MouseInput $screenX $screenY $moveFlags "mouse_hover" $Target $Metrics
+    Wait-WithLog "hover settle before offset click" 120
+    Send-MouseInput $screenX $screenY `
+        ($moveFlags -bor [CustomTriggerVerifyNative]::MOUSEEVENTF_LEFTDOWN) `
+        "mouse_down" $Target $Metrics
+    Wait-WithLog "offset click press settle" 80
+    Send-MouseInput $screenX $screenY `
+        ($moveFlags -bor [CustomTriggerVerifyNative]::MOUSEEVENTF_LEFTUP) `
+        "mouse_up" $Target $Metrics
+    Wait-WithLog "offset click release settle" 250
+    return [pscustomobject]@{
+        ScreenX = $screenX
+        ScreenY = $screenY
+        OffsetXDip = $OffsetXDip
+        OffsetYDip = $OffsetYDip
+    }
+}
+
+function Close-EditorWindow {
+    param(
+        [object]$Editor,
+        [string]$Label
+    )
+
+    $handle = [int64]$Editor.Current.NativeWindowHandle
+    $windowPattern = [Windows.Automation.WindowPattern]$Editor.GetCurrentPattern(
+        [Windows.Automation.WindowPattern]::Pattern)
+    $windowPattern.Close()
+    [void](Wait-Until "$Label editor close" {
+        foreach ($window in (Get-AppWindows $script:appProcess.Id)) {
+            if ([int64]$window.Current.NativeWindowHandle -eq $handle) {
+                return $null
+            }
+        }
+        return $true
+    })
+    Wait-WithLog "$Label editor close settle" 250
 }
 
 function Get-BlockGrips {
@@ -1979,9 +2123,8 @@ function Save-EditorAndReadState {
         [string]$RulesPath
     )
 
-    $save = Find-ById $Editor "SaveButton"
-    if ($null -eq $save) {
-        throw "SaveButton was not found."
+    $save = Wait-Until "Editor.Save after editor interaction" {
+        Find-ById $Editor "Editor.Save"
     }
     Write-Log (Get-ElementDetails $save "save_button")
     Invoke-UiPattern $save ([Windows.Automation.InvokePattern]::Pattern)
@@ -2275,6 +2418,117 @@ function Write-CheckFailure {
     }
 }
 
+function Invoke-CheckDm1503 {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $session = $null
+    Write-Log "D-M15-03: BEGIN whole-card editor activation"
+    try {
+        $session = Start-IsolatedEditorSession `
+            (Join-Path $PSScriptRoot "fixtures\card-editor-verification.rules.json") `
+            "D-M15-03 long rule card" "D_M15_03"
+        $ruleId = "r_long"
+        $cardId = Get-RuleCardAutomationId $ruleId
+        $passes = New-Object System.Collections.Generic.List[bool]
+
+        $centerDetails = Get-ElementDetails $session.Editor "center_editor"
+        Write-Log ("D-M15-03 center click: PASS; editor={0}" -f $centerDetails)
+        $passes.Add($true)
+        Close-EditorWindow $session.Editor "D-M15-03 center"
+
+        foreach ($point in @(
+            [pscustomobject]@{ Name = "top-left"; X = 50; Y = 40 },
+            [pscustomobject]@{
+                Name = "bottom-right";
+                X = 12;
+                Y = 12;
+                FromRight = $true;
+                FromBottom = $true
+            }
+        )) {
+            $previousHandles = @{}
+            foreach ($window in (Get-AppWindows $script:appProcess.Id)) {
+                $previousHandles[[int64]$window.Current.NativeWindowHandle] = $true
+            }
+            $card = Wait-Until "D-M15-03 $($point.Name) card" {
+                Find-ById $session.MainWindow $cardId
+            }
+            $mainMetrics = Get-WindowMetrics `
+                ([IntPtr]$session.MainWindow.Current.NativeWindowHandle) `
+                ("D_M15_03_" + $point.Name)
+            $click = Invoke-SendClickAtOffset $card $mainMetrics `
+                ([double]$point.X) ([double]$point.Y) `
+                ("D-M15-03 $($point.Name) card click") `
+                -FromRight:([bool]$point.FromRight) `
+                -FromBottom:([bool]$point.FromBottom)
+            Write-Log (("D-M15-03 {0} click point: screen=({1:N1},{2:N1}); " +
+                "offset_dip=({3:N1},{4:N1})") -f
+                $point.Name, $click.ScreenX, $click.ScreenY,
+                $click.OffsetXDip, $click.OffsetYDip)
+            $editor = Wait-Until "D-M15-03 $($point.Name) editor" {
+                foreach ($window in (Get-AppWindows $script:appProcess.Id)) {
+                    $handle = [int64]$window.Current.NativeWindowHandle
+                    if (-not $previousHandles.ContainsKey($handle)) {
+                        return $window
+                    }
+                }
+                return $null
+            }
+            $scroller = Find-ById $editor "CanvasScroller"
+            $pointPassed = $null -ne $scroller
+            $passes.Add([bool]$pointPassed)
+            Write-Log ("D-M15-03 {0} click: {1}; editor={2}" -f
+                $point.Name, $(if ($pointPassed) { "PASS" } else { "FAIL" }),
+                (Get-ElementDetails $editor "editor"))
+            Close-EditorWindow $editor ("D-M15-03 " + $point.Name)
+        }
+
+        $previousHandles = @{}
+        foreach ($window in (Get-AppWindows $script:appProcess.Id)) {
+            $previousHandles[[int64]$window.Current.NativeWindowHandle] = $true
+        }
+        $keyboardCard = Wait-Until "D-M15-03 keyboard card" {
+            Find-ById $session.MainWindow $cardId
+        }
+        Set-ForegroundWindow `
+            ([IntPtr]$session.MainWindow.Current.NativeWindowHandle) `
+            "D-M15-03 keyboard activation"
+        $keyboardCard.SetFocus()
+        Write-Log (Get-ElementDetails $keyboardCard "D-M15-03 keyboard focus target")
+        Send-KeyInput ([CustomTriggerVerifyNative]::VK_RETURN) "Enter" `
+            "D-M15-03 focused rule card"
+        $keyboardEditor = Wait-Until "D-M15-03 SetFocus+Enter editor" {
+            foreach ($window in (Get-AppWindows $script:appProcess.Id)) {
+                $handle = [int64]$window.Current.NativeWindowHandle
+                if (-not $previousHandles.ContainsKey($handle)) {
+                    return $window
+                }
+            }
+            return $null
+        }
+        $keyboardPassed = $null -ne (Find-ById $keyboardEditor "CanvasScroller")
+        $passes.Add([bool]$keyboardPassed)
+        Write-Log ("D-M15-03 SetFocus+Enter: {0}; editor={1}" -f
+            $(if ($keyboardPassed) { "PASS" } else { "FAIL" }),
+            (Get-ElementDetails $keyboardEditor "editor"))
+        Close-EditorWindow $keyboardEditor "D-M15-03 keyboard"
+
+        $passed = -not ($passes -contains $false)
+        Write-Log ("D-M15-03: {0}; positions={1}; elapsed={2:N1} ms" -f
+            $(if ($passed) { "PASS" } else { "FAIL" }), $passes.Count,
+            $timer.Elapsed.TotalMilliseconds)
+        return $passed
+    }
+    catch {
+        Write-CheckFailure "D-M15-03" $_.Exception $session ""
+        Write-Log ("D-M15-03: FAIL; elapsed={0:N1} ms" -f
+            $timer.Elapsed.TotalMilliseconds)
+        return $false
+    }
+    finally {
+        Close-CurrentAppSession
+    }
+}
+
 function Invoke-CheckV001 {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $session = $null
@@ -2295,18 +2549,18 @@ function Invoke-CheckV001 {
             throw "V-001 expected three visible root grips; found $($grips.Count)."
         }
         $source = $grips[1]
-        $target = Get-VisibleInsertionMarker `
-            $session.Editor $session.Scroller ([string][char]0xFF0B)
+        $target = Wait-Until "V-001 root front stable marker" {
+            Find-ById $session.Editor "Editor.Sequence.Root.0"
+        }
         if ($null -eq $target) {
             throw "V-001 did not find the root insertion marker."
         }
 
         Perform-Drag -SourceElement $source -TargetElement $target `
-            -Metrics $session.Metrics -Name "V-001: wait upward to root slot 1" `
+            -Metrics $session.Metrics -Name "V-001: wait above first block" `
             -AfterGrab {
-                Wait-Until "V-001 current root marker after grab" {
-                    Get-VisibleInsertionMarker `
-                        $session.Editor $session.Scroller ([string][char]0xFF0B)
+                Wait-Until "V-001 current root front marker after grab" {
+                    Find-ById $session.Editor "Editor.Sequence.Root.0"
                 }
             }
         $after = Save-EditorAndReadState $session.Editor $rulesPath
@@ -2347,18 +2601,8 @@ function Invoke-CheckV002 {
         Collapse-BlockAtIndex $session.Editor 0 $session.Metrics.Scale
         Collapse-BlockAtIndex $session.Editor 2 $session.Metrics.Scale
 
-        $bodyLabel = -join @(
-            [char]0x5B50, [char]0x5E8F, [char]0x5217, [char]0xFF08,
-            [char]0x62D6, [char]0x5165, [char]0x9019, [char]0x88E1,
-            [char]0xFF09)
-        $target = Find-ByName $session.Editor $bodyLabel $ControlType::Text
-        if ($null -eq $target) {
-            throw "V-002 repeat body label was not found."
-        }
-        $target = Get-RepeatBodyMarker `
-            $session.Editor $target ([string][char]0xFF0B) $session.Metrics.Scale
-        if ($null -eq $target) {
-            throw "V-002 repeat body insertion marker was not found."
+        $target = Wait-Until "V-002 Repeat.Body stable marker" {
+            Find-ById $session.Editor "Editor.Sequence.Block.drag_container.Body.0"
         }
         $grips = Get-VisibleBlockGrips `
             $session.Editor $session.Scroller
@@ -2370,13 +2614,7 @@ function Invoke-CheckV002 {
             -Metrics $session.Metrics -Name "V-002: notification into Repeat.Body" `
             -AfterGrab {
                 Wait-Until "V-002 current Repeat.Body marker after grab" {
-                    $currentLabel = Find-ByName `
-                        $session.Editor $bodyLabel $ControlType::Text
-                    if ($null -eq $currentLabel) {
-                        return $null
-                    }
-                    Get-RepeatBodyMarker $session.Editor $currentLabel `
-                        ([string][char]0xFF0B) $session.Metrics.Scale
+                    Find-ById $session.Editor "Editor.Sequence.Block.drag_container.Body.0"
                 }
             }
         $after = Save-EditorAndReadState $session.Editor $rulesPath
@@ -2440,7 +2678,7 @@ function Invoke-CheckV003 {
             -Name "V-003: candidate to depth_5.body" `
             -ResolveTarget {
                 Wait-Until "V-003 deepest visible child marker after grab" {
-                    Find-ById $session.Editor "Block.depth_5.Body.Add"
+                    Find-ById $session.Editor "Editor.Sequence.Block.depth_5.Body.0"
                 }
             } `
             -InspectAtTarget {
@@ -2616,8 +2854,7 @@ function Invoke-CheckV004Escape {
             -Name "V-004: Escape before drop" `
             -ResolveTarget {
                 Wait-Until "V-004 Esc root marker after grab" {
-                    Get-VisibleInsertionMarker `
-                        $session.Editor $session.Scroller ([string][char]0xFF0B)
+                    Find-ById $session.Editor "Editor.Sequence.Root.0"
                 }
             } `
             -InspectAtTarget {
@@ -2690,21 +2927,11 @@ function Invoke-CheckV010 {
             throw "V-010 expected two visible root grips; found $($grips.Count)."
         }
         $source = $grips[1]
-        $bodyLabel = -join @(
-            [char]0x5B50, [char]0x5E8F, [char]0x5217, [char]0xFF08,
-            [char]0x62D6, [char]0x5165, [char]0x9019, [char]0x88E1,
-            [char]0xFF09)
         $invalidFragment = -join @(
             [char]0x4E0D, [char]0x80FD, [char]0x62D6,
             [char]0x9032, [char]0x5BB9, [char]0x5668)
-        $targetLabel = Find-ByName $session.Editor $bodyLabel $ControlType::Text
-        if ($null -eq $targetLabel) {
-            throw "V-010 repeat body label was not found."
-        }
-        $target = Get-RepeatBodyMarker `
-            $session.Editor $targetLabel ([string][char]0xFF0B) $session.Metrics.Scale
-        if ($null -eq $target) {
-            throw "V-010 invalid container insertion target was not found."
+        $target = Wait-Until "V-010 Repeat.Body stable target" {
+            Find-ById $session.Editor "Editor.Sequence.Block.drag_container.Body.0"
         }
 
         $dragResult = Invoke-ForegroundDrag `
@@ -2713,13 +2940,7 @@ function Invoke-CheckV010 {
             -Name "V-010: terminal action into Repeat.Body" `
             -ResolveTarget {
                 Wait-Until "V-010 current illegal target after grab" {
-                    $currentLabel = Find-ByName `
-                        $session.Editor $bodyLabel $ControlType::Text
-                    if ($null -eq $currentLabel) {
-                        return $null
-                    }
-                    Get-RepeatBodyMarker $session.Editor $currentLabel `
-                        ([string][char]0xFF0B) $session.Metrics.Scale
+                    Find-ById $session.Editor "Editor.Sequence.Block.drag_container.Body.0"
                 }
             } `
             -InspectAtTarget {
@@ -2784,6 +3005,7 @@ try {
         throw "Candidate EXE does not exist: $ExePath"
     }
     $fixturePaths = [ordered]@{
+        "D-M15-03" = Join-Path $PSScriptRoot "fixtures\card-editor-verification.rules.json"
         V001 = Join-Path $PSScriptRoot "fixtures\drag-verification.rules.json"
         V002 = Join-Path $PSScriptRoot "fixtures\drag-verification-v002.rules.json"
         V003 = Join-Path $PSScriptRoot "fixtures\drag-verification-v003.rules.json"
@@ -2836,7 +3058,7 @@ try {
     }
 
     $checkOrder = if ([string]::IsNullOrWhiteSpace($OnlyCheck)) {
-        "V-001,V-002,V-003,V-004-delete,V-004-escape,V-010"
+        "D-M15-03,V-001,V-002,V-003,V-004-delete,V-004-escape,V-010"
     }
     else {
         $OnlyCheck
@@ -2844,6 +3066,7 @@ try {
     Write-Log ("CHECK ORDER: {0}" -f $checkOrder)
     $results = [ordered]@{}
     if ([string]::IsNullOrWhiteSpace($OnlyCheck)) {
+        $results["D-M15-03"] = [bool](Invoke-CheckDm1503)
         $results["V-001"] = [bool](Invoke-CheckV001)
         $results["V-002"] = [bool](Invoke-CheckV002)
         $results["V-003"] = [bool](Invoke-CheckV003)
@@ -2854,6 +3077,7 @@ try {
     else {
         $singleResult = $false
         switch ($OnlyCheck) {
+            "D-M15-03" { $singleResult = Invoke-CheckDm1503; break }
             "V-001" { $singleResult = Invoke-CheckV001; break }
             "V-002" { $singleResult = Invoke-CheckV002; break }
             "V-003" { $singleResult = Invoke-CheckV003; break }

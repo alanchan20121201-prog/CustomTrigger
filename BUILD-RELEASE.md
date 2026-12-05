@@ -286,6 +286,39 @@ two new sibling directories, then compare `CustomTrigger.exe`,
 `CustomTrigger.dll`, and the sorted `PACKAGE-MANIFEST.sha256`. Never reuse a
 previous publish directory.
 
+## rc5 reproducible clean build
+
+rc5 retains the pinned **10.0.401** SDK, deterministic build controls, and
+fresh `bin`/`obj` requirement defined for rc4. It publishes only the new
+directory `dist\CustomTrigger-m15-rc5`; rc4 and every protected package remain
+untouched.
+
+```powershell
+$repo = (Resolve-Path '.').Path
+$out = Join-Path $repo 'dist\CustomTrigger-m15-rc5'
+if (Test-Path -LiteralPath $out) {
+    throw "Refusing to overwrite $out"
+}
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+    -File (Join-Path $repo 'scripts\clean-rc5-build.ps1') `
+    -RepositoryRoot $repo
+dotnet publish (Join-Path $repo 'src\CustomTrigger\CustomTrigger.csproj') `
+    -c Release -r win-x64 --self-contained true `
+    -p:PublishSingleFile=false -p:PublishTrimmed=false `
+    -p:DebugType=None -p:DebugSymbols=false `
+    -p:Deterministic=true -p:ContinuousIntegrationBuild=true `
+    -p:DeterministicSourcePaths=true -p:EnableSourceLink=false `
+    -p:PublishRepositoryUrl=false `
+    -p:IncludeSourceRevisionInInformationalVersion=false `
+    -p:InformationalVersion=1.1.0 `
+    -p:PathMap="$repo=/source" `
+    -o $out
+```
+
+Run that complete clean sequence independently into temporary comparison
+directories, then once into `dist\CustomTrigger-m15-rc5`. Compare
+`CustomTrigger.exe`, `CustomTrigger.dll`, and the sorted package manifest.
+
 ---
 
 ## 10. 實測記錄（2026-12-05，G3 打包已執行）

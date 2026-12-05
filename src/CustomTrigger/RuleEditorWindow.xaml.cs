@@ -63,6 +63,7 @@ public partial class RuleEditorWindow : Window
     private string? _dragBlockId;
     private Button? _dragHandle;
     private Border? _dragSourceCard;
+    private Grid? _triggerParameterGrid;
     private BlockDropTarget? _dragTarget;
     private BlockDropTarget? _lastTraceTarget;
     private string? _lastTraceDetail;
@@ -116,6 +117,7 @@ public partial class RuleEditorWindow : Window
     public bool IsPlusPanelOpen => ModalLayer.Visibility == Visibility.Visible;
     public PlusPanelTab CurrentPlusPanelTab => SelectedPanelTab;
     public int RenderedBlockCount => _blockCards.Count;
+    internal Grid? TriggerParameterGrid => _triggerParameterGrid;
     public event EventHandler<BlockDragTrace>? DragTrace;
 
     public static bool CanSaveOrRunRule(Rule rule) =>
@@ -245,15 +247,24 @@ public partial class RuleEditorWindow : Window
     private void BuildTriggerEditor()
     {
         TriggerParamsContentPanel.Children.Clear();
+        _triggerParameterGrid = null;
         if (!HasSelectedTrigger)
         {
             return;
         }
-        UniformGrid fields = new()
+        Grid fields = new()
         {
-            Columns = 2,
-            HorizontalAlignment = HorizontalAlignment.Stretch
+            HorizontalAlignment = HorizontalAlignment.Left
         };
+        fields.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(M15DesignSystem.TriggerParameterWideWidth)
+        });
+        fields.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(M15DesignSystem.TriggerParameterNarrowWidth)
+        });
+        _triggerParameterGrid = fields;
         JsonObject parameters = _model.Rule.Trigger.Params;
         switch (_model.Rule.Trigger.Type)
         {
@@ -282,6 +293,42 @@ public partial class RuleEditorWindow : Window
             getOverride: () => _model.Rule.Trigger.CooldownSeconds.ToString(),
             setOverride: value => _model.Rule.Trigger.CooldownSeconds =
                 int.TryParse(value, out int parsed) ? Math.Max(1, parsed) : 1));
+        for (int index = 0; index < fields.Children.Count; index++)
+        {
+            if (fields.Children[index] is not FrameworkElement field)
+            {
+                continue;
+            }
+            int column = index == 0 ? 0 : 1;
+            int fieldRow = index switch
+            {
+                0 => 0,
+                1 => 0,
+                _ => 1
+            };
+            while (fields.RowDefinitions.Count <= fieldRow)
+            {
+                fields.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
+            double width = column == 0
+                ? M15DesignSystem.TriggerParameterWideWidth
+                : M15DesignSystem.TriggerParameterNarrowWidth;
+            field.Width = width;
+            field.HorizontalAlignment = HorizontalAlignment.Left;
+            if (field is StackPanel wrapper &&
+                wrapper.Children.OfType<TextBox>().SingleOrDefault() is TextBox textBox)
+            {
+                textBox.Width = width;
+                textBox.HorizontalAlignment = HorizontalAlignment.Left;
+            }
+            else if (field is StackPanel hotkeyWrapper &&
+                     hotkeyWrapper.Children.OfType<DockPanel>().SingleOrDefault() is DockPanel panel)
+            {
+                panel.Width = width;
+            }
+            Grid.SetColumn(field, column);
+            Grid.SetRow(field, fieldRow);
+        }
         TriggerParamsContentPanel.Children.Add(fields);
     }
 
@@ -318,7 +365,7 @@ public partial class RuleEditorWindow : Window
         };
         StackPanel wrapper = new()
         {
-            Margin = new Thickness(0, 0, 14, 10),
+            Margin = new Thickness(0, 0, 0, 10),
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         wrapper.Children.Add(new TextBlock
@@ -355,7 +402,7 @@ public partial class RuleEditorWindow : Window
         panel.Children.Add(record);
         StackPanel wrapper = new()
         {
-            Margin = new Thickness(0, 0, 14, 10),
+            Margin = new Thickness(0, 0, 0, 10),
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         wrapper.Children.Add(new TextBlock
@@ -1279,13 +1326,15 @@ public partial class RuleEditorWindow : Window
 
     private Border CreateMarker(BlockDropTarget target)
     {
-        Border marker = new()
+        DropTargetMarker marker = new()
         {
-            Height = 0,
+            Height = 4,
             Background = Brushes.Transparent,
             Tag = target,
-            Margin = new Thickness(0)
+            Margin = new Thickness(0, -2, 0, -2)
         };
+        AutomationProperties.SetAutomationId(marker, DropTargetAutomationId(target));
+        AutomationProperties.SetName(marker, $"拖放位置 {target.Index + 1}");
         Grid content = new();
         content.Children.Add(new WpfRectangle
         {
@@ -1771,7 +1820,7 @@ public partial class RuleEditorWindow : Window
         content.Children.Add(childPanel);
         Grid.SetColumn(content, 1);
         outer.Children.Add(content);
-        return new Border
+        DropTargetMarker bodyMarker = new()
         {
             Child = outer,
             Tag = address,
@@ -1779,6 +1828,9 @@ public partial class RuleEditorWindow : Window
             Padding = new Thickness(0),
             Margin = new Thickness(0, 4, 0, 0)
         };
+        AutomationProperties.SetAutomationId(bodyMarker, SequenceAutomationId(address));
+        AutomationProperties.SetName(bodyMarker, label);
+        return bodyMarker;
     }
 
     private void BuildParameters(StackPanel panel, StepDefinition block, TextBlock summary)
@@ -1806,6 +1858,8 @@ public partial class RuleEditorWindow : Window
                     Changed, 520));
                 break;
             case RuleTypes.Notify:
+                panel.Children.Add(BlockCombo(block, "sound", "聲音",
+                    [("default", "預設")], Changed));
                 panel.Children.Add(BlockField(panel, block, "title", "通知標題", Changed, 420));
                 panel.Children.Add(BlockField(panel, block, "body", "通知內容", Changed, 520,
                     multiline: true));
@@ -3143,7 +3197,7 @@ public partial class RuleEditorWindow : Window
             [
                 Truncate(Get(p, "title"), 120),
                 Truncate(Get(p, "body"), 200),
-                $"聲音：{Get(p, "sound")}"
+                $"聲音：{SoundLabel(Get(p, "sound"))}"
             ],
             RuleTypes.Mute => new[] { Get(p, "mode") switch
             {
@@ -3191,16 +3245,48 @@ public partial class RuleEditorWindow : Window
             : root.Select(block => BlockEditorModel.DepthOfBlock(root, block) + 1).DefaultIfEmpty(1).Max();
     }
 
+    internal static string DropTargetAutomationId(BlockDropTarget target) =>
+        $"{SequenceAutomationId(target.Address)}.{target.Index}";
+
+    internal static string SequenceAutomationId(BlockSequenceAddress address)
+    {
+        if (address.ParentBlockId is null)
+        {
+            return "Editor.Sequence.Root";
+        }
+        string kind = address.Kind switch
+        {
+            BlockSequenceKind.ElseIfBody => $"ElseIf.{address.BranchIndex}",
+            BlockSequenceKind.MenuBranch => $"MenuBranch.{address.BranchIndex}",
+            _ => address.Kind.ToString()
+        };
+        return $"Editor.Sequence.Block.{address.ParentBlockId}.{kind}";
+    }
+
     private static Brush CategoryBrush(string type) => new SolidColorBrush(type switch
     {
-        _ when RuleTypes.ControlFlowTypes.Contains(type) => MediaColor.FromRgb(121, 82, 190),
+        _ when type == BlockCatalog.ControlCategory ||
+               RuleTypes.ControlFlowTypes.Contains(type) => MediaColor.FromRgb(109, 74, 216),
+        BlockCatalog.DataCategory => MediaColor.FromRgb(14, 116, 144),
+        BlockCatalog.ScriptCategory => MediaColor.FromRgb(180, 35, 24),
         _ => MediaColor.FromRgb(42, 145, 94)
     });
 
     private static Brush CategoryTintBrush(string type) => new SolidColorBrush(
-        RuleTypes.ControlFlowTypes.Contains(type)
+        type == BlockCatalog.ControlCategory || RuleTypes.ControlFlowTypes.Contains(type)
             ? MediaColor.FromRgb(241, 237, 255)
             : MediaColor.FromRgb(232, 246, 239));
+
+    private static string SoundLabel(string value) => value.Trim() switch
+    {
+        "" => "未設定",
+        "default" => "預設",
+        "information" => "提示",
+        "warning" => "警告",
+        "error" => "錯誤",
+        "file" => ".wav 檔案",
+        string other => other
+    };
 
     private static TextBox SmallTextBox(string value, double width = 210) => new()
     {

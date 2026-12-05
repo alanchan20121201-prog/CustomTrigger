@@ -194,6 +194,7 @@
                     </Grid>
                     <ItemsControl x:Name="RulesItems"
                                   AutomationProperties.AutomationId="RulesItems"
+                                  PreviewKeyDown="RulesItems_PreviewKeyDown"
                                   VirtualizingPanel.IsVirtualizing="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
