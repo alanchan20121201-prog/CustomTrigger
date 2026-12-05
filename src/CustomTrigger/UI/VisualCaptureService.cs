@@ -205,6 +205,13 @@ public static class VisualCaptureService
             toast.PrepareCaptureToast("已插入：等待");
             Render(toast, 1180, 760, outputDirectory, "08-toast",
                 buildCommit, fixtureHash);
+
+            Rule selectedRule = CaptureFixture.Rules()[0].Clone();
+            RuleEditorWindow selected = new(populated.Controller, selectedRule);
+            selected.PrepareCaptureState(selectedRule.Blocks[0].Id,
+                openTriggerParameters: false);
+            Render(selected, 1180, 760, outputDirectory, "09-selected-frame",
+                buildCommit, fixtureHash);
         }
         finally
         {

@@ -222,7 +222,9 @@ internal static partial class Program
                 double difference = childLeft - parentLeft;
                 True(Math.Abs(difference - 16) < 0.01,
                     $"Outer-frame child indentation at level {level} must be exactly " +
-                    $"16 DIP; measured {difference:F2}.");
+                    $"16 DIP; measured {difference:F2}; parent-x={parentLeft:F2}, " +
+                    $"child-x={childLeft:F2}, parent-width={parent.ActualWidth:F2}, " +
+                    $"child-width={child.ActualWidth:F2}.");
             }
             window.Close();
         });

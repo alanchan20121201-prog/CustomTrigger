@@ -468,6 +468,45 @@ captures with `--capture`, run the packaged-capture audit and
 `scripts\verify-rc9-package.ps1 -BuildCommit <commit>`, and write the package
 manifest and `SHA256SUMS.txt` only after captures exist.
 
+## rc13 reproducible clean build
+
+rc13 keeps the pinned **10.0.401** SDK and deterministic no-symbol Release
+settings. Selected `ScrollableCard` chrome now renders in a zero-layout overlay
+outside the clipped content grid, so the 2-DIP rounded Primary frame is complete
+without covering the independent category stripe. Publish only into
+`dist\CustomTrigger-m15-rc13`; rc12 and every earlier package remain immutable.
+The package requires the eight standard captures plus
+`09-selected-frame.png`.
+
+```powershell
+$repo = (Resolve-Path '.').Path
+$out = Join-Path $repo 'dist\CustomTrigger-m15-rc13'
+if (Test-Path -LiteralPath $out) {
+    throw "Refusing to overwrite $out"
+}
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+    -File (Join-Path $repo 'scripts\clean-rc13-build.ps1') `
+    -RepositoryRoot $repo
+dotnet publish (Join-Path $repo 'src\CustomTrigger\CustomTrigger.csproj') `
+    -c Release -r win-x64 --self-contained true `
+    -p:PublishSingleFile=false -p:PublishTrimmed=false `
+    -p:DebugType=None -p:DebugSymbols=false `
+    -p:Deterministic=true -p:ContinuousIntegrationBuild=true `
+    -p:DeterministicSourcePaths=true -p:EnableSourceLink=false `
+    -p:PublishRepositoryUrl=false `
+    -p:IncludeSourceRevisionInInformationalVersion=false `
+    -p:InformationalVersion=1.1.0 `
+    -p:PathMap="$repo=/source" `
+    -o $out
+```
+
+For rc13 evidence, publish independently into two temporary directories outside
+`dist` and require identical sorted manifests and file aggregates, clean and
+publish the single authorized rc13 directory, then generate all nine offscreen
+captures with `--capture --capture-commit <candidate>`. Run the packaged capture
+audit and `scripts\verify-rc13-package.ps1 -BuildCommit <candidate>`; write the
+package manifest and `SHA256SUMS.txt` only after captures exist.
+
 ## rc12 reproducible clean build
 
 rc12 keeps the pinned **10.0.401** SDK and the deterministic no-symbol Release

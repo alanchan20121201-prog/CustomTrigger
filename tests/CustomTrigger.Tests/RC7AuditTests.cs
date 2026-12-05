@@ -85,10 +85,13 @@ internal static partial class Program
             ScrollableCard selectedCard = VisualDescendants<ScrollableCard>(root)
                 .Single(card => AutomationProperties.GetAutomationId(card) ==
                                 $"Block.{rule.Blocks[1].Id}");
-            Border selectedOutline = VisualDescendants<Border>(selectedCard)
+            BlockSelectionOutline selectedOutline =
+                VisualDescendants<BlockSelectionOutline>(selectedCard)
                 .Single(candidate => Equals(candidate.Tag, "BlockCardOutline"));
-            Equal(2d, selectedOutline.BorderThickness.Left);
-            SolidColorBrush selectedBrush = (SolidColorBrush)selectedOutline.BorderBrush;
+            Equal(2d, selectedOutline.StrokeThickness);
+            SolidColorBrush selectedBrush = selectedOutline.Stroke as SolidColorBrush ??
+                                            throw new InvalidOperationException(
+                                                "The selected frame must retain a solid brush.");
             Equal(MediaColor.FromRgb(0x25, 0x63, 0xEB), selectedBrush.Color);
 
             WpfButton add = VisualDescendants<WpfButton>(root)
@@ -238,6 +241,8 @@ internal static partial class Program
         {
             int height = band.Bottom - band.Top + 1;
             if (height is < 2 or > 4 ||
+                IsCompleteSelectionFrame(bands, pixels, stride,
+                    converted.PixelWidth, converted.PixelHeight, band) ||
                 !HasMatchingBackgroundOnBothSides(
                     pixels, stride, converted.PixelWidth, converted.PixelHeight, band))
             {
@@ -251,6 +256,9 @@ internal static partial class Program
         {
             int height = band.Bottom - band.Top + 1;
             if (height is < 2 or > 4 ||
+                HasAdjacentFrameSides(pixels, stride, converted.PixelWidth,
+                    converted.PixelHeight, band.Left, band.Right,
+                    band.Top, band.Bottom) ||
                 !HasMatchingBackgroundOnBothSides(
                     pixels, stride, converted.PixelWidth, converted.PixelHeight,
                     band.Left, band.Right, band.Top, band.Bottom))
@@ -261,6 +269,129 @@ internal static partial class Program
                 string.Empty, band.Top, height, band.Left, band.Right));
         }
         return hits;
+    }
+
+    private static bool IsCompleteSelectionFrame(IEnumerable<HorizontalBand> bands,
+        byte[] pixels, int stride, int width, int height, HorizontalBand band)
+    {
+        if (HasAdjacentFrameSides(pixels, stride, width, height,
+                band.Left, band.Right, band.Top, band.Bottom))
+        {
+            return true;
+        }
+
+        foreach (HorizontalBand other in bands)
+        {
+            int top = Math.Min(band.Top, other.Top);
+            int bottom = Math.Max(band.Bottom, other.Bottom);
+            if (bottom - top < 20 ||
+                Math.Abs(band.Left - other.Left) > 16 ||
+                Math.Abs(band.Right - other.Right) > 16)
+            {
+                continue;
+            }
+
+            int firstY = top + 6;
+            int lastY = bottom - 6;
+            if (firstY < lastY &&
+                HasPrimaryVerticalSides(pixels, stride, width, height,
+                    band.Left, band.Right, firstY, lastY))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool HasAdjacentFrameSides(byte[] pixels, int stride,
+        int width, int height, int left, int right, int top, int bottom)
+    {
+        bool below = HasPrimaryVerticalSides(pixels, stride, width, height,
+            left, right, bottom + 4,
+            Math.Min(height - 1, bottom + 40));
+        bool above = HasPrimaryVerticalSides(pixels, stride, width, height,
+            left, right, Math.Max(0, top - 40), top - 4);
+        return below || above;
+    }
+
+    private static bool HasPrimaryVerticalSides(byte[] pixels, int stride,
+        int width, int height, int left, int right, int firstY, int lastY)
+    {
+        if (firstY >= lastY)
+        {
+            return false;
+        }
+        bool exact = HasPrimaryVerticalColumn(pixels, stride, width, height,
+                          left, firstY, lastY) &&
+                     HasPrimaryVerticalColumn(pixels, stride, width, height,
+                          right, firstY, lastY);
+        if (exact)
+        {
+            return true;
+        }
+
+        // Modal captures dim the selected frame without changing its blue
+        // orientation. Preserve stray-line detection while accepting that
+        // complete, dimmed rounded frame.
+        return HasDimmedPrimaryVerticalColumn(pixels, stride, width, height,
+                   left, firstY, lastY) &&
+               HasDimmedPrimaryVerticalColumn(pixels, stride, width, height,
+                   right, firstY, lastY);
+    }
+
+    private static bool HasPrimaryVerticalColumn(byte[] pixels, int stride,
+        int width, int height, int expectedX, int firstY, int lastY)
+    {
+        int required = Math.Max(1, ((lastY - firstY + 1) * 8) / 10);
+        for (int x = Math.Max(0, expectedX - 10);
+             x <= Math.Min(width - 1, expectedX + 10); x++)
+        {
+            int matches = 0;
+            for (int y = Math.Max(0, firstY); y <= Math.Min(height - 1, lastY); y++)
+            {
+                if (IsPrimarySignature(pixels, stride, x, y))
+                {
+                    matches++;
+                }
+            }
+            if (matches >= required)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool HasDimmedPrimaryVerticalColumn(byte[] pixels, int stride,
+        int width, int height, int expectedX, int firstY, int lastY)
+    {
+        int span = lastY - firstY + 1;
+        int required = Math.Max(1, span / 2);
+        for (int x = Math.Max(0, expectedX - 12);
+             x <= Math.Min(width - 1, expectedX + 12); x++)
+        {
+            int matches = 0;
+            for (int y = Math.Max(0, firstY); y <= Math.Min(height - 1, lastY); y++)
+            {
+                int offset = (y * stride) + (x * 4);
+                int blue = pixels[offset];
+                int green = pixels[offset + 1];
+                int red = pixels[offset + 2];
+                if (pixels[offset + 3] == 0xFF &&
+                    blue >= 0x78 &&
+                    blue - red >= 0x23 &&
+                    blue - green >= 0x14 &&
+                    red <= 0x80)
+                {
+                    matches++;
+                }
+            }
+            if (matches >= required)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static IEnumerable<(int Left, int Right)> PrimaryRuns(

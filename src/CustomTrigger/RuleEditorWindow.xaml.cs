@@ -48,7 +48,7 @@ public partial class RuleEditorWindow : Window
     private readonly List<MarkerInfo> _markers = [];
     private readonly Dictionary<string, ScrollableCard> _blockCards =
         new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, Border> _blockCardOutlines =
+    private readonly Dictionary<string, BlockSelectionOutline> _blockCardOutlines =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, BlockCardContext> _blockCardContexts =
         new(StringComparer.OrdinalIgnoreCase);
@@ -308,10 +308,10 @@ public partial class RuleEditorWindow : Window
 
     private void SetCardOutline(string blockId, Brush brush, double thickness)
     {
-        if (_blockCardOutlines.TryGetValue(blockId, out Border? outline))
+        if (_blockCardOutlines.TryGetValue(blockId, out BlockSelectionOutline? outline))
         {
-            outline.BorderBrush = brush;
-            outline.BorderThickness = new Thickness(thickness);
+            outline.Stroke = brush;
+            outline.StrokeThickness = thickness;
         }
     }
 
@@ -1562,10 +1562,14 @@ public partial class RuleEditorWindow : Window
         });
         outer.Children.Add(new Border
         {
+            Tag = "BlockCategoryStripe",
+            Width = 4,
+            HorizontalAlignment = HorizontalAlignment.Left,
             Background = CategoryBrush(block.Type),
             CornerRadius = new CornerRadius(10, 0, 0, 10)
         });
         Grid.SetColumn(outer.Children[1], 1);
+        System.Windows.Controls.Panel.SetZIndex(outer.Children[1], 9);
 
         StackPanel body = new();
         Grid.SetColumn(body, 2);
@@ -1860,20 +1864,21 @@ public partial class RuleEditorWindow : Window
             outer.Children.Add(outline);
             _containerOutlines[block.Id] = outline;
         }
-        Border selectionOutline = new()
+        BlockSelectionOutline selectionOutline = new()
         {
-            BorderBrush = hasError
+            Stroke = hasError
                 ? (Brush)FindResource("DangerBrush")
                 : selected ? (Brush)FindResource("PrimaryBrush") : (Brush)FindResource("BorderBrush"),
-            BorderThickness = new Thickness(hasError || selected ? 2 : 1),
-            CornerRadius = new CornerRadius(10),
-            IsHitTestVisible = false,
+            StrokeThickness = hasError || selected ? 2 : 1,
+            Radius = 10,
             Tag = "BlockCardOutline"
         };
         System.Windows.Controls.Panel.SetZIndex(selectionOutline, 11);
-        outer.Children.Add(selectionOutline);
         _blockCardOutlines[block.Id] = selectionOutline;
-        card.Child = outer;
+        Grid cardHost = new();
+        cardHost.Children.Add(outer);
+        cardHost.Children.Add(selectionOutline);
+        card.Child = cardHost;
         _blockCards[block.Id] = card;
         _blockCardContexts[block.Id] =
             new BlockCardContext(address, index, depth, body, typeName);
@@ -1984,7 +1989,10 @@ public partial class RuleEditorWindow : Window
         BlockSequenceAddress address = new(block.Id, kind, branchIndex);
         IReadOnlyList<StepDefinition>? sequence = SequenceFor(block, kind, branchIndex);
         Grid outer = new() { Tag = address, MinHeight = 34 };
-        StackPanel content = new() { Margin = new Thickness(4, 6, 0, 0) };
+        StackPanel content = new()
+        {
+            Margin = new Thickness(depth == 1 ? 6 : 4, 6, 0, 0)
+        };
         content.Children.Add(new Border
         {
             Height = 24,
