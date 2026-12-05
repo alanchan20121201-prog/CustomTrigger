@@ -1,0 +1,15 @@
+CustomTrigger M1.5 rc13 selected-frame checks
+candidate=8020a2fd58d6330cbb589afa41c22fa984adbb9f
+render=bounds=900x600,dpi=96,mode=headless-render-target-bitmap
+frame=2 DIP,Primary,#2563EB,corner-radius=10 DIP
+top=(34,194) #2563EB
+right=(876,205) #2563EB
+bottom=(34,386) #2563EB
+left=(22,205) #2563EB
+category-stripe=4 DIP
+category-center=(26,290) #2A915E
+primary-over-category-center=false
+unselected-frame=1 DIP
+rc12-panel-width=749 DIP
+nested-frame-step=16 DIP at levels 1..5
+PASS: complete four-edge Primary frame and independent category stripe

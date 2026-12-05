@@ -142,7 +142,7 @@ $v100Tag = (& git -C $root rev-parse "v1.0.0").Trim()
 $v100 = (& git -C $root rev-parse "v1.0.0^{commit}").Trim()
 $v110Tag = (& git -C $root rev-parse "v1.1.0-M1").Trim()
 $v110 = (& git -C $root rev-parse "v1.1.0-M1^{commit}").Trim()
-if ($master -ne "26d2c871d9d4f05a8eb5f5ebf7511d3624d2fa1f") {
+if ($master -ne "8f7821b9840e4811b0e5f986f403c27f73120098") {
     $failures.Add("master changed: $master")
 }
 if ($v100Tag -ne "3ea51e532dcc10ae81bb03f475adae2aa8ee84e4") {

@@ -1,0 +1,7 @@
+rc12 name x from packaged 03-editor-collapsed.png (96 DPI, image px == DIP)
+method: crop/scan x=140..340, y=204..226; first column with >=2 dark-gray pixels (max-min<=18, sum<420) skips the green icon
+rc9  = 186
+rc11 = 228
+rc12 = 186
+=> rc12 equals rc9; rc11 was +42 DIP. RC12-VERIFICATION.md reports layout x=184 (ink starts 186).
+live UIA at 900x600 DIP: name relative to card = 55.2 DIP at 125% (rc11: 96.8) and 55.0 DIP at 200% via WM_DPICHANGED; 40/64-DIP rows held.

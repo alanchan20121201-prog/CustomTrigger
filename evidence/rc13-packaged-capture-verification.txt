@@ -1,0 +1,1 @@
+PASS  packaged captures: 8 images, zero stray insertion lines

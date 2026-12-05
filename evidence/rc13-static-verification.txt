@@ -1,0 +1,15 @@
+CustomTrigger M1.5 rc13 static verification
+sdk: 10.0.401
+selected frame: zero-layout rounded overlay outside the clipped content grid
+category stripe: independent source layer at z-index 9, full card height
+pixel proof: Primary sampled on top/right/bottom/left; action stripe sampled green
+preserved: rc12 panel-width=749 DIP and rc9 16-DIP nested indentation
+source-scope: src/CustomTrigger/RuleEditorWindow.xaml.cs, src/CustomTrigger/UI/BlockSelectionOutline.cs, src/CustomTrigger/UI/VisualCaptureService.cs
+test-scope: tests/CustomTrigger.Tests/Program.cs, tests/CustomTrigger.Tests/RC13AuditTests.cs, tests/CustomTrigger.Tests/RC7AuditTests.cs, tests/CustomTrigger.Tests/RC9AuditTests.cs
+master: 8f7821b9840e4811b0e5f986f403c27f73120098
+v1.0.0 tag: 3ea51e532dcc10ae81bb03f475adae2aa8ee84e4
+v1.0.0: 0ade5979421b1d6f3a563d0c78b052a4cd1ec831
+v1.1.0-M1 tag: dd033deb8ef6e4b4b0d54fa0f2b5a0118334189a
+v1.1.0-M1: b3042f68d53acd423b693a7fcfe2af318686c8de
+checks-failed: 0
+PASS: rc13 frame, stripe, capture, scope, build-control, and protected-ref contracts
