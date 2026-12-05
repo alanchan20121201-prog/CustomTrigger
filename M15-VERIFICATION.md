@@ -133,27 +133,34 @@ dotnet run --project tests/CustomTrigger.Tests/CustomTrigger.Tests.csproj -c Rel
 ./scripts/verify-m15-static.ps1
 ```
 
-Final-head verification on 2026-12-06 (Asia/Shanghai):
+PerMonitorV2 admission verification on 2026-12-06 (Asia/Shanghai):
 
-- Verification/report head: `ed523b7ada11bef8c96ab1e3c7ca69b8533a95e4`.
-- Previous evidence head: `7a2752463b6b6bb0000be2883fc3b4dbf83a63a1`.
-- Changes from `7a27524` to the verification head are
-  `src/CustomTrigger/CustomTrigger.csproj` and
-  `tests/CustomTrigger.Tests/Program.cs`; no application `.cs` or `.xaml`
-  source changed.
+- Admission head: `9a0a3806116b3c815fc4ba4b07fc312a35944f6f`.
+- Previous evidence head: `ed523b7ada11bef8c96ab1e3c7ca69b8533a95e4`.
+- Changes from `ed523b7` to the admission head are
+  `src/CustomTrigger/CustomTrigger.csproj`, `src/CustomTrigger/app.manifest`,
+  `tests/CustomTrigger.Tests/M15ManifestTests.cs`,
+  `tests/CustomTrigger.Tests/Program.cs`, and `M15-VERIFICATION.md`; no
+  application `.cs` or `.xaml` source changed.
 - `dotnet build CustomTrigger.slnx -c Release`: 0 warnings, 0 errors.
-- Complete allowed headless/unit/DLL suite: 71 passed, 0 failed, 1 deferred
+- Complete allowed headless/unit/DLL suite: 72 passed, 0 failed, 1 deferred
   foreground WPF smoke.
+- The built-EXE `RT_MANIFEST` regression passed and observed
+  `<dpiAware>true/pm</dpiAware>` and
+  `<dpiAwareness>PerMonitorV2</dpiAwareness>`.
 - `scripts/verify-m15-static.ps1`: 0 failed checks; evidence is written to
   `evidence/m15-static-verification.txt`.
-- The published `CustomTrigger.exe` and `CustomTrigger.dll` match the Release
-  build outputs byte for byte.
+- The admission candidate is `dist/CustomTrigger-m15-rc2`; its
+  `CustomTrigger.exe` and `CustomTrigger.dll` match the Release build outputs
+  byte for byte.
 - Candidate EXE SHA-256:
-  `e6eeccfb00ed682333352310a714b4c5b9db60082282f4a6d4a6c5fb0983bf1b`.
+  `64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346`.
 - Candidate managed DLL SHA-256:
-  `935c32509d166f9cbae9d1c2f951b3cec29d2d762df455fa9084fe8cb5767033`.
-- The sorted package-manifest SHA-256 and manifest file are recorded in the
-  final verification evidence and delivery summary.
+  `fc18626bbe68aaab03a7097ea489f202a3278d81491941017f256cd6091e1f5a`.
+- Candidate `package-manifest.sha256` SHA-256:
+  `a32c0d11e35383f34a0fdb3e3d81eee5852320e814cea07d869c6cedf0331f43`
+  (479 sorted entries; 481 package files including the manifest and
+  `SHA256SUMS.txt`).
 
 ## Deferred Reviewer checks
 
