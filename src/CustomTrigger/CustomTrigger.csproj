@@ -29,6 +29,7 @@
     <None Include="..\..\CHANGELOG.md" Link="CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\KNOWN_LIMITATIONS.md" Link="KNOWN_LIMITATIONS.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\M1-VERIFICATION.md" Link="M1-VERIFICATION.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\M15-VERIFICATION.md" Link="M15-VERIFICATION.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

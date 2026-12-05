@@ -16,6 +16,7 @@ internal static partial class Program
 {
     private static int _passed;
     private static int _failed;
+    private static int _deferredForeground;
     private static readonly List<string> Failures = [];
 
     [STAThread]
@@ -60,6 +61,7 @@ internal static partial class Program
         if (headless)
         {
             Console.WriteLine("SKIP  M1 WPF smoke (--headless: foreground UI tests are deferred)");
+            _deferredForeground++;
         }
         else
         {
@@ -105,7 +107,8 @@ internal static partial class Program
         await RunAsync("V-059 sensitive log redaction", TestV059Async);
 
         Console.WriteLine();
-        Console.WriteLine($"AUTOMATED TESTS: {_passed} passed, {_failed} failed, 0 skipped");
+        Console.WriteLine($"AUTOMATED TESTS: {_passed} passed, {_failed} failed, " +
+                          $"{_deferredForeground} deferred foreground");
         foreach (string failure in Failures)
         {
             Console.WriteLine("FAILED: " + failure);
