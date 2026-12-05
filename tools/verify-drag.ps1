@@ -24,6 +24,7 @@ $script:outputFullPath = $null
 $script:failed = $false
 $script:editor = $null
 $script:mainWindow = $null
+$script:blockGripNamePrefix = -join @([char]0x62D6, [char]0x66F3, [char]0x0020)
 
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 if ([string]::IsNullOrWhiteSpace($ExePath)) {
@@ -156,11 +157,23 @@ function Invoke-StaticRuleEntryCheck {
     $mainXaml = Join-Path $repoRoot "src/CustomTrigger/MainWindow.xaml"
     $mainCode = Join-Path $repoRoot "src/CustomTrigger/MainWindow.xaml.cs"
     $editorXaml = Join-Path $repoRoot "src/CustomTrigger/RuleEditorWindow.xaml"
+    $editorCode = Join-Path $repoRoot "src/CustomTrigger/RuleEditorWindow.xaml.cs"
 
     Write-Log "STATIC ENTRY PATH: RulesItems > Border[AutomationId='RuleCard.<fixture-rule-id>'] > TextBlock[Name='<fixture-rule-name>'] > foreground SendInput click via MouseLeftButtonUp"
     Assert-StaticXamlName $mainXaml "RulesItems"
     Assert-StaticXamlName $editorXaml "CanvasScroller"
+    Assert-StaticXamlName $editorXaml "BlocksPanel"
     Assert-StaticXamlName $editorXaml "SaveButton"
+
+    $gripDeclarationFragment = "Button handle = new()"
+    Assert-StaticSourceContains $editorCode $gripDeclarationFragment `
+        "the code-built block grip is a Button"
+    $gripNameFragment = 'AutomationProperties.SetName(handle, $"' +
+        $script:blockGripNamePrefix + '{BlockCatalog.Find(block.Type)?.Name}");'
+    Assert-StaticSourceContains $editorCode $gripNameFragment `
+        "the block grip exposes the selector name prefix U+62D6 U+66F3 U+0020"
+    Write-Log ("STATIC selector: PASS; block_grips=ControlType.Button+NamePrefix('U+62D6 U+66F3 U+0020'); " +
+        "source=RuleEditorWindow.xaml.cs")
 
     $automationIdFragment =
         'AutomationProperties.SetAutomationId(card, $"RuleCard.{rule.Id}");'
@@ -1172,17 +1185,15 @@ function Invoke-SendClick {
 
 function Get-BlockGrips {
     param(
-        [object]$Editor,
-        [string]$HandleGlyph
+        [object]$Editor
     )
 
     $result = New-Object System.Collections.Generic.List[object]
     foreach ($button in (Find-ByControlType $Editor $ControlType::Button)) {
         try {
-            $glyphCondition = New-Object Windows.Automation.PropertyCondition(
-                $AutomationElement::NameProperty, $HandleGlyph)
-            $glyph = $button.FindFirst($TreeScope::Descendants, $glyphCondition)
-            if ($null -ne $glyph) {
+            $name = [string]$button.Current.Name
+            if ($button.Current.ControlType -eq $ControlType::Button -and
+                $name.StartsWith($script:blockGripNamePrefix, [StringComparison]::Ordinal)) {
                 $result.Add($button)
             }
         }
@@ -1195,13 +1206,12 @@ function Get-BlockGrips {
 function Get-VisibleBlockGrips {
     param(
         [object]$Editor,
-        [object]$Scroller,
-        [string]$HandleGlyph
+        [object]$Scroller
     )
 
     $scrollerRect = $Scroller.Current.BoundingRectangle
     $result = New-Object System.Collections.Generic.List[object]
-    foreach ($grip in (Get-BlockGrips $Editor $HandleGlyph)) {
+    foreach ($grip in (Get-BlockGrips $Editor)) {
         try {
             $rect = $grip.Current.BoundingRectangle
             $centerX = $rect.X + ($rect.Width / 2.0)
@@ -1246,9 +1256,9 @@ function Get-NearestSummaryButton {
             if ([string]::IsNullOrWhiteSpace($button.Current.Name)) {
                 continue
             }
-            $glyphCondition = New-Object Windows.Automation.PropertyCondition(
-                $AutomationElement::NameProperty, [string][char]0x2261)
-            if ($null -ne $button.FindFirst($TreeScope::Descendants, $glyphCondition)) {
+            if ($button.Current.ControlType -eq $ControlType::Button -and
+                $button.Current.Name.StartsWith(
+                    $script:blockGripNamePrefix, [StringComparison]::Ordinal)) {
                 continue
             }
             $candidates.Add($button)
@@ -1270,7 +1280,7 @@ function Collapse-FirstTwoBlocks {
     )
 
     for ($index = 0; $index -lt 2; $index++) {
-        $grips = Get-BlockGrips $Editor ([string][char]0x2261)
+        $grips = Get-BlockGrips $Editor
         if ($grips.Count -le $index) {
             throw "Expected at least $($index + 1) block grips; found $($grips.Count)."
         }
@@ -1292,7 +1302,7 @@ function Collapse-BlockAtIndex {
         [double]$Scale
     )
 
-    $grips = Get-BlockGrips $Editor ([string][char]0x2261)
+    $grips = Get-BlockGrips $Editor
     if ($grips.Count -le $Index) {
         throw "Expected at least $($Index + 1) block grips; found $($grips.Count)."
     }
@@ -2246,7 +2256,7 @@ function Invoke-CheckV001 {
         Collapse-FirstTwoBlocks $session.Editor $session.Metrics.Scale
 
         $grips = Get-VisibleBlockGrips `
-            $session.Editor $session.Scroller ([string][char]0x2261)
+            $session.Editor $session.Scroller
         if ($grips.Count -ne 3) {
             throw "V-001 expected three visible root grips; found $($grips.Count)."
         }
@@ -2317,7 +2327,7 @@ function Invoke-CheckV002 {
             throw "V-002 repeat body insertion marker was not found."
         }
         $grips = Get-VisibleBlockGrips `
-            $session.Editor $session.Scroller ([string][char]0x2261)
+            $session.Editor $session.Scroller
         if ($grips.Count -ne 3) {
             throw "V-002 expected three visible root grips; found $($grips.Count)."
         }
@@ -2377,7 +2387,7 @@ function Invoke-CheckV003 {
         Wait-WithLog "V-003 deep canvas layout settle" 250
 
         $grips = Get-VisibleBlockGrips `
-            $session.Editor $session.Scroller ([string][char]0x2261)
+            $session.Editor $session.Scroller
         if ($grips.Count -lt 1) {
             throw "V-003 expected the visible depth-six candidate grip; found none."
         }
@@ -2463,7 +2473,7 @@ function Invoke-CheckV004Delete {
         Collapse-FirstTwoBlocks $session.Editor $session.Metrics.Scale
 
         $grips = Get-VisibleBlockGrips `
-            $session.Editor $session.Scroller ([string][char]0x2261)
+            $session.Editor $session.Scroller
         if ($grips.Count -lt 1) {
             throw "V-004 delete expected a visible source grip; found none."
         }
@@ -2559,7 +2569,7 @@ function Invoke-CheckV004Escape {
         Set-ScrollTop $session.Scroller
         Collapse-FirstTwoBlocks $session.Editor $session.Metrics.Scale
 
-        $grips = Get-BlockGrips $session.Editor ([string][char]0x2261)
+        $grips = Get-BlockGrips $session.Editor
         if ($grips.Count -lt 1) {
             throw "V-004 Esc expected a source grip; found none."
         }
@@ -2586,7 +2596,7 @@ function Invoke-CheckV004Escape {
             -CancelWithEscape
 
         $afterHash = (Get-FileHash -Algorithm SHA256 $rulesPath).Hash
-        $afterGrips = Get-BlockGrips $session.Editor ([string][char]0x2261)
+        $afterGrips = Get-BlockGrips $session.Editor
         $sourceRestored = $false
         if ($afterGrips.Count -eq 3) {
             $restoredRect = $afterGrips[0].Current.BoundingRectangle
@@ -2643,7 +2653,7 @@ function Invoke-CheckV010 {
         Collapse-BlockAtIndex $session.Editor 1 $session.Metrics.Scale
 
         $grips = Get-VisibleBlockGrips `
-            $session.Editor $session.Scroller ([string][char]0x2261)
+            $session.Editor $session.Scroller
         if ($grips.Count -ne 2) {
             throw "V-010 expected two visible root grips; found $($grips.Count)."
         }
