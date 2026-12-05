@@ -5,6 +5,8 @@
 > 純本機、不用 AI、不上傳、不聯網。
 > 設計：Designer（2026-12-05）｜實作：Engineer｜打包發佈：Releaser｜測試審查：Reviewer｜首次使用走查：UserVoice
 
+> **2026-12-05 勘誤**：以下路徑以實作為準——日誌在 `data/logs/YYYY-MM.jsonl`（滿 5 MB 輪替為同資料夾的 `trigger.1.log`），不是早期寫的 `data/trigger.log`。詳見 §7、§8.1。
+
 **v1.2 變更**（2026-12-05，依 Engineer 可行性備忘與 Tech Lead 裁定）：
 - 程式觸發改為「指定程式進入前景／出現視窗」，不做任意背景程序啟動。
 - 時間觸發**不補跑**，錯過只記 `missed`。
@@ -157,7 +159,7 @@ _internal/
 data/
   rules.json
   settings.json
-  trigger.log
+  logs/YYYY-MM.jsonl
 README.md
 CHANGELOG.md
 ```
@@ -229,18 +231,23 @@ UTF-8（無 BOM）、先寫 `.tmp` 再 rename、損毀檔改名 `.bak-<時間>` 
 
 ## 8. 執行歷史與日誌
 
-### 8.1 日誌（`data/trigger.log`，JSON Lines）
+### 8.1 日誌（`data/logs/YYYY-MM.jsonl`，JSON Lines）
+
+> **2026-12-05 勘誤**：以下路徑以實作為準。日誌實際位置是 `data/logs/YYYY-MM.jsonl`（按月一個檔），不是本文件早期版本寫的 `data/trigger.log`；滿 5 MB 時輪替為同資料夾的 `trigger.1.log`。設計決策未變，只是檔名與位置更正。
+>
+> **2026-12-05 勘誤（追加）**：`missed` 記錄附 `late=true`，表示偵測到錯過的時間點發生在預定時間之後；不影響不補跑的規則。
+
 ```json
-{"ts":"2026-12-05T20:00:03+08:00","runId":"run_20261205_200003_1","ruleId":"r_...","ruleName":"插上隨身碟就開工作資料夾","trigger":"usb","source":"usb:KINGSTON","steps":[{"id":"s1","type":"openFolder","result":"ok","durationMs":12},{"id":"s2","type":"notify","result":"ok","durationMs":3}],"result":"ok","late":false}
+{"ts":"2026-12-05T20:00:03+08:00","runId":"run_20261205_200003_1","ruleId":"r_...","ruleName":"插上隨身碟就開工作資料夾","trigger":"usb","source":"usb:KINGSTON","steps":[{"id":"s1","type":"openFolder","result":"ok","durationMs":12},{"id":"s2","type":"notify","result":"ok","durationMs":3}],"result":"ok"}
 ```
 - `source` 表示觸發來源：`usb:<label>`／`wifi:<模糊 SSID>`／`time`／`app:<exe>`／`hotkey`／`manual`（立即執行）
 - `result`：`ok` / `partial` / `failed` / `skipped`
 - **隱私（預設 `normal`，共用電腦建議一直留在這級）**：SSID 只記前三碼＋`***`；不記 USB 序號；**路徑只記最後一層資料夾名**；不記輸入內容、剪貼簿、視窗標題
 - **時間戳**：`logTimestamp=true`（預設）時每筆記完整本地時間；設為 `false` 時不寫 `ts` 欄位，只保留同日內的先後順序（同日誌檔內即為時間序）
-- **保留**：`logRetentionDays`（預設 30 天）；超過 5 MB 輪替為 `trigger.1.log`，最多 3 份
+- **保留**：`logRetentionDays`（預設 30 天）；當月檔案超過 5 MB 時輪替為同資料夾的 `trigger.1.log`，最多 3 份
 
 ### 8.2 執行歷史畫面
-- 讀 `trigger.log` 最近 `historyLimit` 筆（預設 200）
+- 讀 `data/logs/` 內最新的月份檔，取最近 `historyLimit` 筆（預設 200）
 - 每列：時間、捷徑名稱、觸發來源、步驟結果摘要（`3/3 成功`、`2/3 第 2 步失敗`）、結果色標
 - 點一列展開：每一步的型別、參數摘要、結果、耗時
 - 篩選：只看失敗、只看某條捷徑
@@ -373,3 +380,21 @@ UTF-8（無 BOM）、先寫 `.tmp` 再 rename、損毀檔改名 `.bak-<時間>` 
 - 剪貼簿、鍵盤紀錄、視窗標題監控
 - 自動更新、安裝程式、程式碼簽章
 - 多語系（v1 只做繁體中文）
+
+---
+
+## 20. v1.1 候選（G4.5 成品審，2026-12-05）
+
+> 來源：對 `dist/release-7bcfe9d` 實跑首次使用路徑後的成品審（Designer）。擋發佈的兩條已退回 Engineer 修正（手動執行日誌把觸發器記成 `time`；編輯器「移到最后」的簡體字），修正後由 Reviewer 複驗，不列在下面。以下全部列 **v1.1**，1.0.0 不做。
+
+1. **步驟確認下拉只給鎖屏與靜音**（對應 §5.4）：目前每個步驟都顯示「確認：依全域設定／總是要／不要」，對打開資料夾、通知沒有意義，也稀釋了鎖屏確認。只在 `lockScreen`／`mute` 步驟顯示。
+2. **執行歷史移除 Run ID 與步驟內部 ID**（`s_…`）：只留 §8.2 的型別、參數摘要、結果、耗時；步驟以「步驟 1／2」標示。使用者不該看到程式內部識別碼。
+3. **第一次按 X 關窗時，一次性提示**「CustomTrigger 仍在系統匣執行」：首次使用者最可能誤解成「程式關掉了、規則不會跑」。
+4. **捷徑卡片顯示「上次結果：失敗（第 2 步）」**：把「哪一步會失敗」放到第一層，不必開執行歷史才看得到。
+5. **執行歷史用中文顯示來源與觸發器**：手動／USB／Wi-Fi／時間／程式／快捷鍵，不再露 `manual`、`time` 這類內部值；成功列補「N/N 成功」。
+6. **狀態列不常駐 Wi-Fi 降級訊息**：只有存在 Wi-Fi 捷徑時才顯示；拿掉重複的「（僅連線狀態；讀不到 SSID）」，平常狀態列留給操作回饋。
+7. **設定頁把「（預設開／預設關）」從選項名稱移到說明行**：使用者一改，括號就和現況矛盾。
+8. **卡片觸發句「當我插上 任何 USB 磁碟」→「當我插上任何 USB 磁碟」**：去掉多餘空格、順語序。
+9. **動作名稱「安全執行程式」→「執行程式」**：與本文件 §4 與 README 用詞一致。
+10. **關於視窗**：「不收集 telemetry」→「不收集遙測資料」；版本號只留一處；「1–5 個動作」統一稱「步驟」。
+11. ~~「先試跑一次」改名或加第三層確認~~ — **不必做（維持現狀）**：按鈕已有明確警告框（會真的執行、沒有自動回滾），再改字只增加摩擦。
