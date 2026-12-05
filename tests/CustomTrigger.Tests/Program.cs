@@ -28,18 +28,23 @@ internal static partial class Program
         string[] arguments = Environment.GetCommandLineArgs();
         int captureAudit = Array.FindIndex(arguments, argument =>
             argument.Equals("--verify-rc7-captures", StringComparison.OrdinalIgnoreCase));
+        if (captureAudit < 0)
+        {
+            captureAudit = Array.FindIndex(arguments, argument =>
+                argument.Equals("--verify-rc8-captures", StringComparison.OrdinalIgnoreCase));
+        }
         if (captureAudit >= 0)
         {
             if (captureAudit + 1 >= arguments.Length)
             {
-                Console.WriteLine("FAIL  --verify-rc7-captures requires a directory.");
+                Console.WriteLine("FAIL  packaged capture audit requires a directory.");
                 return 1;
             }
             try
             {
                 int count = VerifyRc7CaptureDirectory(arguments[captureAudit + 1]);
                 Console.WriteLine(
-                    $"PASS  RC7 packaged captures: {count} images, zero stray insertion lines");
+                    $"PASS  packaged captures: {count} images, zero stray insertion lines");
                 return 0;
             }
             catch (Exception exception)
@@ -90,6 +95,8 @@ internal static partial class Program
         await RunAsync("RC5 visual, event-routing, and UIA contracts", TestRc5AuditContractsAsync);
         await RunAsync("RC7 insertion-marker and focus lifecycle", TestRc7InsertionMarkerLifecycleAsync);
         await RunAsync("RC7 eight-capture stray-line regression", TestRc7OffscreenCaptureRegressionAsync);
+        await RunAsync("RC8 instance isolation and deterministic expansion", TestRc8InstanceStateIsolationAsync);
+        await RunAsync("RC8 deferred expansion and marker layout", TestRc8DeferredExpansionAndLayoutAsync);
         if (headless)
         {
             Console.WriteLine("SKIP  M1 WPF smoke (--headless: foreground UI tests are deferred)");

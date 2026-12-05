@@ -47,6 +47,8 @@ public partial class RuleEditorWindow : Window
     private readonly BlockEditorModel _model;
     private readonly List<MarkerInfo> _markers = [];
     private readonly Dictionary<string, Border> _blockCards = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, BlockCardContext> _blockCardContexts =
+        new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, WpfRectangle> _containerOutlines =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Button> _panelItemButtons = [];
@@ -85,11 +87,19 @@ public partial class RuleEditorWindow : Window
         _model = new BlockEditorModel(rule.Clone());
         _pendingInsertionTarget = BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count);
         InitializeComponent();
+        foreach (string blockId in _controller.Paths.EditorExpandedBlockIds)
+        {
+            if (BlockEditorModel.FindBlock(_model.Rule.Blocks, blockId) is not null)
+            {
+                _model.SetExpanded(blockId, true);
+            }
+        }
         _suppressDirty = true;
         NameTextBox.Text = _model.Rule.Name;
         NameTextBox.ToolTip = _model.Rule.Name;
         _suppressDirty = false;
         _model.Changed += Model_Changed;
+        _model.ExpansionChanged += Model_ExpansionChanged;
         PreviewMouseMove += Window_PreviewMouseMove;
         PreviewMouseLeftButtonUp += Window_PreviewMouseLeftButtonUp;
         LostMouseCapture += Window_LostMouseCapture;
@@ -121,6 +131,8 @@ public partial class RuleEditorWindow : Window
     internal bool IsPointerDragActive => _dragActive;
     internal int VisibleInsertionMarkerCount =>
         _markers.Count(marker => marker.Line.Visibility == Visibility.Visible);
+    internal int CanvasRebuildCount { get; private set; }
+    internal string? SelectedBlockId => _model.SelectedBlockId;
     internal bool HasKeyboardFocus => IsKeyboardFocusWithin ||
         (_blockCards.Values.Any(card => card.IsKeyboardFocusWithin));
     public bool IsPlusPanelOpen => ModalLayer.Visibility == Visibility.Visible;
@@ -135,6 +147,18 @@ public partial class RuleEditorWindow : Window
     internal void SelectTriggerForSmoke(string type)
     {
         ApplyTriggerType(type, preserveParametersForSameType: true);
+    }
+
+    internal void QueueBlockExpansion(string blockId)
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+        {
+            if (BlockEditorModel.FindBlock(_model.Rule.Blocks, blockId) is null)
+            {
+                return;
+            }
+            _model.ExpandAndSelect(blockId);
+        }));
     }
 
     internal void PrepareCaptureState(string? expandedBlockId, bool openTriggerParameters)
@@ -199,6 +223,85 @@ public partial class RuleEditorWindow : Window
         }
         MarkDirty();
         RebuildCanvas();
+    }
+
+    private void Model_ExpansionChanged(string blockId)
+    {
+        if (!_blockCardContexts.TryGetValue(blockId, out BlockCardContext? context) ||
+            !_blockCards.TryGetValue(blockId, out Border? currentCard))
+        {
+            RebuildCanvas();
+            return;
+        }
+        StepDefinition? block = BlockEditorModel.FindBlock(_model.Rule.Blocks, blockId);
+        if (block is null)
+        {
+            RebuildCanvas();
+            return;
+        }
+
+        if (context.Body.Children.Count > 1)
+        {
+            UIElement oldContent = context.Body.Children[1];
+            RemoveCardRegistrations(oldContent);
+            context.Body.Children.RemoveAt(1);
+        }
+
+        bool expanded = _model.IsExpanded(blockId);
+        bool container = RuleTypes.ContainerTypes.Contains(block.Type);
+        currentCard.MaxHeight = expanded
+            ? container ? double.PositiveInfinity : M15DesignSystem.BlockMaxHeight
+            : M15DesignSystem.BlockRowMaxHeight;
+        AutomationProperties.SetName(currentCard,
+            M15DesignSystem.BlockAutomationName(block, context.Index, context.Depth, expanded));
+        if (expanded)
+        {
+            context.Body.Children.Add(BuildExpandedContent(block, context.Depth, context.Summary));
+        }
+        UpdateCardSelectionStyles();
+        UpdateEditorState();
+    }
+
+    private void RemoveCardRegistrations(DependencyObject root)
+    {
+        string[] cardIds = _blockCards
+            .Where(pair => IsWithinVisualTree(root, pair.Value))
+            .Select(pair => pair.Key)
+            .ToArray();
+        foreach (string id in cardIds)
+        {
+            _blockCards.Remove(id);
+            _blockCardContexts.Remove(id);
+            _containerOutlines.Remove(id);
+        }
+        _markers.RemoveAll(marker => IsWithinVisualTree(root, marker.Marker));
+    }
+
+    private void UpdateCardSelectionStyles()
+    {
+        foreach ((string id, Border card) in _blockCards)
+        {
+            bool selected = id.Equals(_model.SelectedBlockId,
+                StringComparison.OrdinalIgnoreCase);
+            bool hasError = _lastValidation?.Issues.Any(issue => issue.BlockId == id) == true;
+            card.BorderThickness = new Thickness(hasError || selected ? 2 : 1);
+            card.BorderBrush = hasError
+                ? (Brush)FindResource("DangerBrush")
+                : selected ? (Brush)FindResource("PrimaryBrush") : (Brush)FindResource("BorderBrush");
+        }
+    }
+
+    private static bool IsWithinVisualTree(DependencyObject root, DependencyObject candidate)
+    {
+        for (DependencyObject? current = candidate; current is not null;
+             current = VisualTreeHelper.GetParent(current))
+        {
+            if (ReferenceEquals(current, root))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void NameTextBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -1021,8 +1124,10 @@ public partial class RuleEditorWindow : Window
 
     private void RebuildCanvas()
     {
+        CanvasRebuildCount++;
         _markers.Clear();
         _blockCards.Clear();
+        _blockCardContexts.Clear();
         _containerOutlines.Clear();
         BlocksPanel.Children.Clear();
         BuildTriggerRow();
@@ -1609,39 +1714,14 @@ public partial class RuleEditorWindow : Window
             {
                 return;
             }
-            _model.Select(block.Id);
-            _model.ToggleExpanded(block.Id);
+            _model.ToggleAndSelect(block.Id);
             args.Handled = true;
         };
         body.Children.Add(header);
 
         if (expanded)
         {
-            Border parametersBorder = new()
-            {
-                BorderBrush = (Brush)FindResource("BorderSoftBrush"),
-                BorderThickness = new Thickness(0, 1, 0, 0),
-                Padding = new Thickness(12),
-                Background = (Brush)FindResource("SurfaceAltBrush"),
-                MaxHeight = container ? double.PositiveInfinity : M15DesignSystem.BlockMaxHeight
-            };
-            StackPanel parameters = new();
-            BuildParameters(parameters, block, typeName);
-            ScrollViewer parameterScroller = new()
-            {
-                MaxHeight = M15DesignSystem.ParamsMaxHeight,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Content = parameters
-            };
-            StackPanel parameterContent = new();
-            parameterContent.Children.Add(parameterScroller);
-            if (container)
-            {
-                BuildChildren(parameterContent, block, depth);
-            }
-            parametersBorder.Child = parameterContent;
-            body.Children.Add(parametersBorder);
+            body.Children.Add(BuildExpandedContent(block, depth, typeName));
         }
 
         void ShowActions()
@@ -1696,10 +1776,7 @@ public partial class RuleEditorWindow : Window
                 ? "BlockHoverBackgroundBrush"
                 : "SurfaceBrush");
         card.InvokeRequested += (_, _) =>
-        {
-            _model.Select(block.Id);
-            _model.ToggleExpanded(block.Id);
-        };
+            QueueBlockExpansion(block.Id);
 
         if (container && !expanded)
         {
@@ -1728,7 +1805,39 @@ public partial class RuleEditorWindow : Window
         }
         card.Child = outer;
         _blockCards[block.Id] = card;
+        _blockCardContexts[block.Id] =
+            new BlockCardContext(address, index, depth, body, typeName);
         return card;
+    }
+
+    private Border BuildExpandedContent(StepDefinition block, int depth, TextBlock summary)
+    {
+        bool container = RuleTypes.ContainerTypes.Contains(block.Type);
+        Border parametersBorder = new()
+        {
+            BorderBrush = (Brush)FindResource("BorderSoftBrush"),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(12),
+            Background = (Brush)FindResource("SurfaceAltBrush"),
+            MaxHeight = container ? double.PositiveInfinity : M15DesignSystem.BlockMaxHeight
+        };
+        StackPanel parameters = new();
+        BuildParameters(parameters, block, summary);
+        ScrollViewer parameterScroller = new()
+        {
+            MaxHeight = M15DesignSystem.ParamsMaxHeight,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = parameters
+        };
+        StackPanel parameterContent = new();
+        parameterContent.Children.Add(parameterScroller);
+        if (container)
+        {
+            BuildChildren(parameterContent, block, depth);
+        }
+        parametersBorder.Child = parameterContent;
+        return parametersBorder;
     }
 
     private Border ParameterChip(string text) => new()
@@ -1856,7 +1965,8 @@ public partial class RuleEditorWindow : Window
             Tag = address,
             Background = Brushes.Transparent,
             Padding = new Thickness(0),
-            Margin = new Thickness(0, 4, 0, 0)
+            Margin = new Thickness(0, 4, 0, 0),
+            MinHeight = 34
         };
         AutomationProperties.SetAutomationId(bodyMarker, SequenceAutomationId(address));
         AutomationProperties.SetName(bodyMarker, label);
@@ -3472,6 +3582,8 @@ public partial class RuleEditorWindow : Window
         value.Length <= length ? value : value[..length] + "…";
 
     private sealed record BlockVisualTag(StepDefinition Block, BlockSequenceAddress Address, int Index = 0);
+    private sealed record BlockCardContext(
+        BlockSequenceAddress Address, int Index, int Depth, StackPanel Body, TextBlock Summary);
     private sealed record MarkerInfo(
         BlockDropTarget Target, DropTargetMarker Marker, Border Line);
 }

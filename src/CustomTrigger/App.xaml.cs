@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows;
@@ -15,8 +17,9 @@ namespace CustomTrigger;
 
 public partial class App : System.Windows.Application
 {
-    private const string SingleInstanceMutexName = @"Local\CustomTrigger.1.1.0";
-    private const string ShowMainWindowEventName = @"Local\CustomTrigger.ShowMainWindow.1.1.0";
+    private const string SingleInstanceMutexPrefix = @"Local\CustomTrigger.1.1.0";
+    private const string ShowMainWindowEventPrefix =
+        @"Local\CustomTrigger.ShowMainWindow.1.1.0";
     private const int RestoreWindowCommand = 9;
 
     private EventWaitHandle? _showMainWindowEvent;
@@ -76,18 +79,34 @@ public partial class App : System.Windows.Application
             argument.Equals("--drag-acceptance-test", StringComparison.OrdinalIgnoreCase));
         bool emptyStateSmoke = e.Args.Any(argument =>
             argument.Equals("--empty-state-smoke-test", StringComparison.OrdinalIgnoreCase));
+        AppPaths paths;
+        try
+        {
+            paths = AppPaths.FromArgs(e.Args, AppContext.BaseDirectory);
+            paths.EnsureDirectories();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                "CustomTrigger 無法啟動，無法建立資料目錄。\n\n" + exception.Message,
+                "啟動失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
+
+        string instanceScope = InstanceScope(paths.DataDirectory);
         string mutexName = trayExitSmoke
-            ? $@"Local\CustomTrigger.TrayExitSmoke.{Environment.ProcessId}"
+            ? $@"Local\CustomTrigger.TrayExitSmoke.{Environment.ProcessId}.{instanceScope}"
             : oldRuleSmoke
-                ? $@"Local\CustomTrigger.OldRuleSmoke.{Environment.ProcessId}"
+                ? $@"Local\CustomTrigger.OldRuleSmoke.{Environment.ProcessId}.{instanceScope}"
                 : dragAcceptance
-                    ? $@"Local\CustomTrigger.DragAcceptance.{Environment.ProcessId}"
+                    ? $@"Local\CustomTrigger.DragAcceptance.{Environment.ProcessId}.{instanceScope}"
                     : emptyStateSmoke
-                        ? $@"Local\CustomTrigger.EmptyStateSmoke.{Environment.ProcessId}"
-                        : SingleInstanceMutexName;
+                        ? $@"Local\CustomTrigger.EmptyStateSmoke.{Environment.ProcessId}.{instanceScope}"
+                        : $"{SingleInstanceMutexPrefix}.{instanceScope}";
         string showMainWindowEventName = dragAcceptance
-            ? $@"Local\CustomTrigger.ShowDragAcceptance.{Environment.ProcessId}"
-            : ShowMainWindowEventName;
+            ? $@"Local\CustomTrigger.ShowDragAcceptance.{Environment.ProcessId}.{instanceScope}"
+            : $"{ShowMainWindowEventPrefix}.{instanceScope}";
 
         try
         {
@@ -119,8 +138,6 @@ public partial class App : System.Windows.Application
 
         try
         {
-            AppPaths paths = AppPaths.FromArgs(e.Args, AppContext.BaseDirectory);
-            paths.EnsureDirectories();
             RuleRepository ruleRepository = new(paths);
             SettingsRepository settingsRepository = new(paths);
             RuleLoadResult rulesResult = ruleRepository.Load();
@@ -683,6 +700,15 @@ public partial class App : System.Windows.Application
             }
         }
         return null;
+    }
+
+    internal static string InstanceScope(string dataDirectory)
+    {
+        string normalized = Path.GetFullPath(dataDirectory)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            .ToUpperInvariant();
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
+        return Convert.ToHexString(hash)[..16].ToLowerInvariant();
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]

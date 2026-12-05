@@ -7,6 +7,7 @@ param(
     [string]$OutputPath = "",
     [ValidateSet("D-M15-03", "V-001", "V-002", "V-003", "V-004-delete", "V-004-escape", "V-010")]
     [string]$OnlyCheck = "",
+    [string[]]$OnlyChecks = @(),
     [switch]$SelfTestOnly,
     [switch]$StaticCheck
 )
@@ -28,6 +29,18 @@ $script:blockGripAutomationIdPrefix = "Block."
 $script:blockGripAutomationIdSuffix = ".Grip"
 $script:lastMissingSelectorRoot = $null
 $script:lastMissingSelectorId = $null
+
+if ($OnlyChecks.Count -eq 1 -and $OnlyChecks[0].Contains(",")) {
+    $OnlyChecks = @($OnlyChecks[0].Split(",",
+        [StringSplitOptions]::RemoveEmptyEntries) | ForEach-Object { $_.Trim() })
+}
+$allowedChecks = @(
+    "D-M15-03", "V-001", "V-002", "V-003", "V-004-delete", "V-004-escape", "V-010")
+foreach ($checkName in $OnlyChecks) {
+    if ($allowedChecks -notcontains $checkName) {
+        throw "Unknown -OnlyChecks value: $checkName"
+    }
+}
 
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 if ([string]::IsNullOrWhiteSpace($ExePath)) {
@@ -76,6 +89,77 @@ function Format-Rect {
     }
     return ("x={0:N1},y={1:N1},w={2:N1},h={3:N1}" -f
         $Rect.X, $Rect.Y, $Rect.Width, $Rect.Height)
+}
+
+function Get-UiaRectState {
+    param([object]$Element)
+
+    if ($null -eq $Element) {
+        return "missing"
+    }
+    try {
+        $current = $Element.Current
+        $rect = $current.BoundingRectangle
+        if ($rect.IsEmpty) {
+            return "layout-empty"
+        }
+        if ([double]::IsNaN($rect.X) -or [double]::IsInfinity($rect.X) -or
+            [double]::IsNaN($rect.Y) -or [double]::IsInfinity($rect.Y) -or
+            [double]::IsNaN($rect.Width) -or [double]::IsInfinity($rect.Width) -or
+            [double]::IsNaN($rect.Height) -or [double]::IsInfinity($rect.Height)) {
+            return "layout-nonfinite"
+        }
+        if ($rect.Width -le 0 -or $rect.Height -le 0) {
+            return "layout-zero"
+        }
+        if ($current.IsOffscreen) {
+            return "offscreen-laid-out"
+        }
+        return "hittable"
+    }
+    catch {
+        return "unavailable"
+    }
+}
+
+function Wait-ForLaidOutById {
+    param(
+        [object]$Root,
+        [string]$Id,
+        [string]$Reason
+    )
+
+    return Wait-Until $Reason {
+        $candidate = Find-ById $Root $Id
+        $state = Get-UiaRectState $candidate
+        if ($state -in @("hittable", "offscreen-laid-out")) {
+            return $candidate
+        }
+        $script:lastMissingSelectorRoot = $Root
+        $script:lastMissingSelectorId = "$Id ($state)"
+        return $null
+    }
+}
+
+function Wait-ForHittableById {
+    param(
+        [object]$Root,
+        [string]$Id,
+        [string]$Reason
+    )
+
+    $candidate = Wait-Until $Reason {
+        $current = Find-ById $Root $Id
+        if ((Get-UiaRectState $current) -eq "hittable") {
+            return $current
+        }
+        $script:lastMissingSelectorRoot = $Root
+        $script:lastMissingSelectorId = "$Id ($(Get-UiaRectState $current))"
+        return $null
+    }
+    Write-Log ("laid-out peer: id='{0}'; state={1}; {2}" -f
+        $Id, (Get-UiaRectState $candidate), (Get-ElementDetails $candidate "peer"))
+    return $candidate
 }
 
 function Format-NativeRect {
@@ -177,6 +261,8 @@ function Invoke-StaticVerifierAstCheck {
         "Invoke-CheckV003" = @(
             "depth_0",
             "depth_4",
+            "depth_5",
+            "--expand-blocks",
             "Block.depth_6_candidate.Grip",
             "Editor.Sequence.Block.depth_5.Body.0")
         "Invoke-CheckV004Delete" = @("Block.delete_me.Grip")
@@ -184,6 +270,7 @@ function Invoke-StaticVerifierAstCheck {
             "Block.invalid_source.Grip",
             "Block.invalid_container",
             "Editor.Sequence.Block.invalid_container.Body.0")
+        "Expand-BlockChain" = @("Block.")
     }
     foreach ($entry in $requirements.GetEnumerator()) {
         $definition = $functions |
@@ -201,6 +288,26 @@ function Invoke-StaticVerifierAstCheck {
                 throw ("Verifier AST function '{0}' is missing stable id '{1}'." -f
                     $entry.Key, $expected)
             }
+        }
+    }
+
+    $requiredCommands = [ordered]@{
+        "Invoke-CheckV002" = "Wait-ForHittableById"
+        "Invoke-CheckV003" = "Wait-ForHittableById"
+        "Invoke-CheckV010" = "Wait-ForHittableById"
+        "Expand-BlockChain" = "Wait-ForLaidOutById"
+    }
+    foreach ($entry in $requiredCommands.GetEnumerator()) {
+        $definition = $functions |
+            Where-Object Name -eq $entry.Key |
+            Select-Object -First 1
+        $commands = @($definition.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst]
+        }, $true) | ForEach-Object { $_.GetCommandName() })
+        if ($commands -notcontains $entry.Value) {
+            throw ("Verifier AST function '{0}' must wait for {1} before hit testing." -f
+                $entry.Key, $entry.Value)
         }
     }
 
@@ -527,6 +634,16 @@ public static class CustomTriggerVerifyNative
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool ClientToScreen(IntPtr hwnd, ref POINT point);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr SendMessageTimeout(
+        IntPtr hwnd,
+        uint message,
+        UIntPtr wParam,
+        IntPtr lParam,
+        uint flags,
+        uint timeout,
+        out UIntPtr result);
 
     [DllImport("user32.dll")]
     public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
@@ -881,6 +998,23 @@ function Wait-WithLog {
     Write-Log ("wait end: {0}" -f $Reason)
 }
 
+function Wait-ForWindowResponsive {
+    param(
+        [IntPtr]$Hwnd,
+        [string]$Reason
+    )
+
+    return Wait-Until $Reason {
+        $result = [UIntPtr]::Zero
+        $sent = [CustomTriggerVerifyNative]::SendMessageTimeout(
+            $Hwnd, 0, [UIntPtr]::Zero, [IntPtr]::Zero, 0x0002, 500, [ref]$result)
+        if ($sent -ne [IntPtr]::Zero) {
+            return $true
+        }
+        return $null
+    }
+}
+
 function Write-UiaSelectorDiagnostics {
     param(
         [object]$Root,
@@ -1012,6 +1146,21 @@ function Find-ById {
         $script:lastMissingSelectorId = $Id
     }
     return $found
+}
+
+function Get-LiveEditorRoot {
+    param([object]$Editor)
+
+    try {
+        $handle = [IntPtr]$Editor.Current.NativeWindowHandle
+        if ($handle -eq [IntPtr]::Zero) {
+            throw "Editor window handle is zero."
+        }
+        return $AutomationElement::FromHandle($handle)
+    }
+    catch {
+        throw "Could not refresh the editor UIA root: $($_.Exception.Message)"
+    }
 }
 
 function Find-ByControlType {
@@ -1597,11 +1746,13 @@ function Collapse-BlockAtIndex {
 function Expand-BlockById {
     param(
         [object]$Editor,
-        [string]$BlockId
+        [string]$BlockId,
+        [object]$Metrics
     )
 
+    $liveEditor = Get-LiveEditorRoot $Editor
     $summary = Wait-Until "block '$BlockId' before stable-ID expansion" {
-        Find-ById $Editor $BlockId
+        Find-ById $liveEditor $BlockId
     }
     $collapsed = -join @([char]0x6536, [char]0x5408)
     $expanded = -join @([char]0x5C55, [char]0x958B)
@@ -1612,15 +1763,20 @@ function Expand-BlockById {
     if ($summary.Current.Name.IndexOf($collapsed, [StringComparison]::Ordinal) -lt 0) {
         throw "Block '$BlockId' does not expose a collapsed/expanded state name."
     }
-    Invoke-UiPattern $summary ([Windows.Automation.InvokePattern]::Pattern)
+    Invoke-SendClick $summary $Metrics "block '$BlockId' stable-ID expansion"
+    Wait-WithLog "block '$BlockId' realized subtree layout response" 250
+    [void](Wait-ForWindowResponsive $Metrics.Hwnd `
+        "block '$BlockId' window responsive after realized subtree layout")
+    $liveEditor = Get-LiveEditorRoot $Editor
     $expandedSummary = Wait-Until "block '$BlockId' stable-ID expansion" {
-        $candidate = Find-ById $Editor $BlockId
+        $candidate = Find-ById $liveEditor $BlockId
         if ($null -ne $candidate -and
             $candidate.Current.Name.IndexOf($expanded, [StringComparison]::Ordinal) -ge 0) {
             return $candidate
         }
         return $null
     }
+    [void](Wait-ForLaidOutById $liveEditor $BlockId "block '$BlockId' expanded laid-out peer")
     Write-Log ("stable-ID expansion: block={0}; already_expanded=false" -f $BlockId)
     return $expandedSummary
 }
@@ -1628,11 +1784,25 @@ function Expand-BlockById {
 function Expand-BlockChain {
     param(
         [object]$Editor,
-        [string[]]$BlockIds
+        [string[]]$BlockIds,
+        [object]$Metrics
     )
 
-    foreach ($blockId in $BlockIds) {
-        [void](Expand-BlockById $Editor ("Block." + $blockId))
+    $liveEditor = Get-LiveEditorRoot $Editor
+    for ($index = 0; $index -lt $BlockIds.Count; $index++) {
+        $blockId = $BlockIds[$index]
+        $automationId = "Block." + $blockId
+        [void](Wait-ForLaidOutById $liveEditor $automationId `
+            "ancestor '$automationId' realized before expansion")
+        [void](Expand-BlockById $liveEditor $automationId $Metrics)
+        $liveEditor = Get-LiveEditorRoot $liveEditor
+        if ($index + 1 -lt $BlockIds.Count) {
+            $nextId = "Block." + $BlockIds[$index + 1]
+            [void](Wait-ForLaidOutById $liveEditor $nextId `
+                "descendant '$nextId' realized after expanding '$automationId'")
+            Write-Log ("ancestor expansion: {0} -> {1}; stable-ID peer realized" -f
+                $automationId, $nextId)
+        }
     }
 }
 
@@ -2358,7 +2528,8 @@ function Start-IsolatedEditorSession {
     param(
         [string]$FixturePath,
         [string]$RuleName,
-        [string]$Label
+        [string]$Label,
+        [string[]]$ExtraArguments = @()
     )
 
     Stop-OwnedApp
@@ -2408,9 +2579,10 @@ function Start-IsolatedEditorSession {
 
     Write-Log ("launch {0}: foreground candidate; args=--config '{1}'" -f
         $Label, $script:configDirectory)
+    $launchArguments = @("--config", $script:configDirectory) + $ExtraArguments
     $script:appProcess = Start-Process `
         -FilePath $ExePath `
-        -ArgumentList @("--config", $script:configDirectory) `
+        -ArgumentList $launchArguments `
         -PassThru
     Write-Log ("launch {0}: pid={1}; process='{2}'" -f
         $Label, $script:appProcess.Id, $script:appProcess.ProcessName)
@@ -2426,6 +2598,9 @@ function Start-IsolatedEditorSession {
         $script:appProcess.Id,
         (Get-WindowText $mainHwnd),
         $mainHwnd.ToInt64())
+    $startedWindows = @(Get-AppWindows $script:appProcess.Id)
+    Write-Log ("process {0}: isolated app pid={1}; top_level_windows={2}; config='{3}'" -f
+        $Label, $script:appProcess.Id, $startedWindows.Count, $script:configDirectory)
 
     $script:editor = Open-RuleEditor `
         $script:appProcess.Id $script:mainWindow $state.RuleId $RuleName
@@ -2740,11 +2915,12 @@ function Invoke-CheckV002 {
         $rulesPath = $session.RulesPath
         $before = Get-RuleState (Read-RuleDocument $rulesPath)
         Set-ScrollTop $session.Scroller
-        [void](Expand-BlockById $session.Editor "Block.drag_container")
+        [void](Expand-BlockById $session.Editor "Block.drag_container" $session.Metrics)
+        $session.Editor = Get-LiveEditorRoot $session.Editor
 
-        $target = Wait-Until "V-002 Repeat.Body stable marker" {
-            Find-ById $session.Editor "Editor.Sequence.Block.drag_container.Body.0"
-        }
+        $target = Wait-ForHittableById $session.Editor `
+            "Editor.Sequence.Block.drag_container.Body.0" `
+            "V-002 Repeat.Body hittable stable marker"
         $grips = Get-VisibleBlockGrips `
             $session.Editor $session.Scroller
         if ($grips.Count -ne 3) {
@@ -2757,9 +2933,9 @@ function Invoke-CheckV002 {
         Perform-Drag -SourceElement $source -TargetElement $target `
             -Metrics $session.Metrics -Name "V-002: notification into Repeat.Body" `
             -AfterGrab {
-                Wait-Until "V-002 current Repeat.Body marker after grab" {
-                    Find-ById $session.Editor "Editor.Sequence.Block.drag_container.Body.0"
-                }
+                Wait-ForHittableById $session.Editor `
+                    "Editor.Sequence.Block.drag_container.Body.0" `
+                    "V-002 current Repeat.Body hittable marker after grab"
             }
         $after = Save-EditorAndReadState $session.Editor $rulesPath
         $expectedRoot = @("drag_second", "drag_container")
@@ -2796,11 +2972,17 @@ function Invoke-CheckV003 {
     try {
         $session = Start-IsolatedEditorSession `
             (Join-Path $PSScriptRoot "fixtures\drag-verification-v003.rules.json") `
-            "Drag verification V003" "V003"
+            "Drag verification V003" "V003" `
+            @("--expand-blocks", "depth_0,depth_1,depth_2,depth_3,depth_4,depth_5")
         $rulesPath = $session.RulesPath
         $before = Get-RuleState (Read-RuleDocument $rulesPath)
-        Expand-BlockChain $session.Editor @(
-            "depth_0", "depth_1", "depth_2", "depth_3", "depth_4")
+        $session.Editor = Get-LiveEditorRoot $session.Editor
+        $session.Scroller = Find-ById $session.Editor "CanvasScroller"
+        if ($null -eq $session.Scroller) {
+            throw "V-003 editor scroller is missing after stable-ID initial expansion."
+        }
+        Write-Log ("V-003 stable-ID initial expansion: {0}" -f
+            ((@("depth_0", "depth_1", "depth_2", "depth_3", "depth_4", "depth_5")) -join " > "))
         Set-ScrollBottom $session.Scroller
         Wait-WithLog "V-003 deep canvas layout settle" 250
 
@@ -2825,9 +3007,9 @@ function Invoke-CheckV003 {
             -Metrics $session.Metrics `
             -Name "V-003: candidate to depth_5.body" `
             -ResolveTarget {
-                Wait-Until "V-003 deepest visible child marker after grab" {
-                    Find-ById $session.Editor "Editor.Sequence.Block.depth_5.Body.0"
-                }
+                Wait-ForHittableById $session.Editor `
+                    "Editor.Sequence.Block.depth_5.Body.0" `
+                    "V-003 deepest hittable child marker after grab"
             } `
             -InspectAtTarget {
                 param($resolvedTarget, $targetPoint)
@@ -3080,19 +3262,20 @@ function Invoke-CheckV010 {
         $invalidFragment = -join @(
             [char]0x4E0D, [char]0x80FD, [char]0x62D6,
             [char]0x9032, [char]0x5BB9, [char]0x5668)
-        [void](Expand-BlockById $session.Editor "Block.invalid_container")
-        $target = Wait-Until "V-010 Repeat.Body stable target" {
-            Find-ById $session.Editor "Editor.Sequence.Block.invalid_container.Body.0"
-        }
+        [void](Expand-BlockById $session.Editor "Block.invalid_container" $session.Metrics)
+        $session.Editor = Get-LiveEditorRoot $session.Editor
+        $target = Wait-ForHittableById $session.Editor `
+            "Editor.Sequence.Block.invalid_container.Body.0" `
+            "V-010 Repeat.Body hittable stable target"
 
         $dragResult = Invoke-ForegroundDrag `
             -SourceElement $source `
             -Metrics $session.Metrics `
             -Name "V-010: terminal action into Repeat.Body" `
             -ResolveTarget {
-                Wait-Until "V-010 current illegal target after grab" {
-                    Find-ById $session.Editor "Editor.Sequence.Block.invalid_container.Body.0"
-                }
+                Wait-ForHittableById $session.Editor `
+                    "Editor.Sequence.Block.invalid_container.Body.0" `
+                    "V-010 current illegal hittable target after grab"
             } `
             -InspectAtTarget {
                 param($resolvedTarget, $targetPoint)
@@ -3208,7 +3391,13 @@ try {
         [IO.Directory]::CreateDirectory($script:configRoot) | Out-Null
     }
 
-    $checkOrder = if ([string]::IsNullOrWhiteSpace($OnlyCheck)) {
+    if (-not [string]::IsNullOrWhiteSpace($OnlyCheck) -and $OnlyChecks.Count -gt 0) {
+        throw "Use either -OnlyCheck or -OnlyChecks, not both."
+    }
+    $checkOrder = if ($OnlyChecks.Count -gt 0) {
+        $OnlyChecks -join ","
+    }
+    elseif ([string]::IsNullOrWhiteSpace($OnlyCheck)) {
         "D-M15-03,V-001,V-002,V-003,V-004-delete,V-004-escape,V-010"
     }
     else {
@@ -3216,7 +3405,21 @@ try {
     }
     Write-Log ("CHECK ORDER: {0}" -f $checkOrder)
     $results = [ordered]@{}
-    if ([string]::IsNullOrWhiteSpace($OnlyCheck)) {
+    if ($OnlyChecks.Count -gt 0) {
+        foreach ($checkName in $OnlyChecks) {
+            $singleResult = switch ($checkName) {
+                "D-M15-03" { Invoke-CheckDm1503; break }
+                "V-001" { Invoke-CheckV001; break }
+                "V-002" { Invoke-CheckV002; break }
+                "V-003" { Invoke-CheckV003; break }
+                "V-004-delete" { Invoke-CheckV004Delete; break }
+                "V-004-escape" { Invoke-CheckV004Escape; break }
+                "V-010" { Invoke-CheckV010; break }
+            }
+            $results[$checkName] = [bool]$singleResult
+        }
+    }
+    elseif ([string]::IsNullOrWhiteSpace($OnlyCheck)) {
         $results["D-M15-03"] = [bool](Invoke-CheckDm1503)
         $results["V-001"] = [bool](Invoke-CheckV001)
         $results["V-002"] = [bool](Invoke-CheckV002)

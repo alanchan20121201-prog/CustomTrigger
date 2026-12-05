@@ -84,6 +84,7 @@ public sealed class BlockEditorModel
     private readonly HashSet<string> _expanded = new(StringComparer.OrdinalIgnoreCase);
 
     public event EventHandler? Changed;
+    public event Action<string>? ExpansionChanged;
 
     public int BlockCount => CountBlocks(Rule.Blocks);
 
@@ -107,12 +108,39 @@ public sealed class BlockEditorModel
         {
             _expanded.Remove(blockId);
         }
-        NotifyChanged();
+        ExpansionChanged?.Invoke(blockId);
     }
 
     public void ToggleExpanded(string blockId)
     {
         SetExpanded(blockId, !_expanded.Contains(blockId));
+    }
+
+    public void ExpandAndSelect(string blockId)
+    {
+        bool selectionChanged = SelectedBlockId != blockId;
+        bool expansionChanged = _expanded.Add(blockId);
+        if (!selectionChanged && !expansionChanged)
+        {
+            return;
+        }
+        SelectedBlockId = blockId;
+        ExpansionChanged?.Invoke(blockId);
+    }
+
+    public void ToggleAndSelect(string blockId)
+    {
+        bool expanded = !_expanded.Contains(blockId);
+        if (expanded)
+        {
+            _expanded.Add(blockId);
+        }
+        else
+        {
+            _expanded.Remove(blockId);
+        }
+        SelectedBlockId = blockId;
+        ExpansionChanged?.Invoke(blockId);
     }
 
     public void CollapseAll()

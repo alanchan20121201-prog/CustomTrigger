@@ -392,6 +392,43 @@ publish the single authorized rc7 directory. Generate all eight offscreen
 captures before writing its package manifest and `SHA256SUMS.txt`; run the
 AutomationId-only drag verifier with `-StaticCheck` before the final publish.
 
+## rc8 reproducible clean build
+
+rc8 keeps the pinned **10.0.401** SDK and deterministic no-symbol publish
+settings. It scopes the application mutex and activation event to the active
+data directory, keeps expansion updates incremental, and makes the drag
+verifier wait for finite laid-out stable-ID peers. Publish only into
+`dist\CustomTrigger-m15-rc8`; rc7 and every earlier package remain immutable.
+
+```powershell
+$repo = (Resolve-Path '.').Path
+$out = Join-Path $repo 'dist\CustomTrigger-m15-rc8'
+if (Test-Path -LiteralPath $out) {
+    throw "Refusing to overwrite $out"
+}
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+    -File (Join-Path $repo 'scripts\clean-rc8-build.ps1') `
+    -RepositoryRoot $repo
+dotnet publish (Join-Path $repo 'src\CustomTrigger\CustomTrigger.csproj') `
+    -c Release -r win-x64 --self-contained true `
+    -p:PublishSingleFile=false -p:PublishTrimmed=false `
+    -p:DebugType=None -p:DebugSymbols=false `
+    -p:Deterministic=true -p:ContinuousIntegrationBuild=true `
+    -p:DeterministicSourcePaths=true -p:EnableSourceLink=false `
+    -p:PublishRepositoryUrl=false `
+    -p:IncludeSourceRevisionInInformationalVersion=false `
+    -p:InformationalVersion=1.1.0 `
+    -p:PathMap="$repo=/source" `
+    -o $out
+```
+
+For rc8 evidence, publish independently into two temporary sibling directories
+and require identical sorted manifests and file aggregates. Then clean and
+publish the single authorized rc8 directory. Generate the eight offscreen
+captures with `--capture`, run the packaged-capture audit and
+`scripts\verify-rc8-package.ps1 -BuildCommit <commit>`, and write the package
+manifest and `SHA256SUMS.txt` only after captures exist.
+
 ---
 
 ## 10. 實測記錄（2026-12-05，G3 打包已執行）

@@ -7,6 +7,7 @@ public sealed class AppPaths
     public required string SettingsFile { get; init; }
     public required string LogsDirectory { get; init; }
     public required string BackupsDirectory { get; init; }
+    public required IReadOnlyList<string> EditorExpandedBlockIds { get; init; }
     public string? LogFileOverride { get; init; }
     public bool IsSmokeTest { get; init; }
     public bool IsTrayExitSmokeTest { get; init; }
@@ -24,6 +25,7 @@ public sealed class AppPaths
         bool oldRuleSmoke = false;
         bool dragAcceptance = false;
         bool emptyStateSmoke = false;
+        List<string> expandedBlockIds = [];
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -44,6 +46,12 @@ public sealed class AppPaths
             else if (args[i].Equals("--log", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
             {
                 logsOverride = Path.GetFullPath(args[++i]);
+            }
+            else if (args[i].Equals("--expand-blocks", StringComparison.OrdinalIgnoreCase) &&
+                     i + 1 < args.Length)
+            {
+                expandedBlockIds.AddRange(args[++i].Split(",",
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
             }
             else if (args[i].Equals("--smoke-test", StringComparison.OrdinalIgnoreCase))
             {
@@ -80,6 +88,7 @@ public sealed class AppPaths
             SettingsFile = Path.Combine(dataDirectory, "settings.json"),
             LogsDirectory = logsDirectory,
             BackupsDirectory = backupsDirectory,
+            EditorExpandedBlockIds = expandedBlockIds,
             LogFileOverride = logsOverride,
             IsSmokeTest = smoke,
             IsTrayExitSmokeTest = trayExitSmoke,
