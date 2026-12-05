@@ -137,7 +137,7 @@ public partial class RuleEditorWindow : Window
         AddStepButton.IsEnabled = _draft.Steps.Count < 5;
         StepLimitText.Text = _draft.Steps.Count >= 5
             ? "已達 5 步上限；不能新增第 6 步。"
-            : $"{_draft.Steps.Count}/5 步。鎖屏會在儲存時移到最后。";
+            : $"{_draft.Steps.Count}/5 步。鎖屏會在儲存時移到最後。";
     }
 
     private Border BuildStepCard(StepDefinition step, int index)

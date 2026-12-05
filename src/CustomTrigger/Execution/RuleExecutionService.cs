@@ -66,7 +66,7 @@ public sealed class RuleExecutionService
     public Task<RunRecord> ExecuteManualAsync(Rule rule, CancellationToken cancellationToken = default)
     {
         return ExecuteAsync(rule.Clone(),
-            new TriggerEvent { TriggerType = RuleTypes.Time, Source = "manual", DeduplicationKey = "manual" },
+            new TriggerEvent { TriggerType = rule.Trigger.Type, Source = "manual", DeduplicationKey = "manual" },
             cancellationToken);
     }
 

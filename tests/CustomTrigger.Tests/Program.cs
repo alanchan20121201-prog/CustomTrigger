@@ -29,6 +29,7 @@ internal static class Program
         await RunAsync("privacy masking", TestPrivacyAsync);
         await RunAsync("argument boundary without shell", TestArgumentsAsync);
         await RunAsync("validation and ordering", TestValidationAsync);
+        await RunAsync("manual execution uses rule trigger type", TestManualExecutionUsesRuleTriggerAsync);
         await RunAsync("stop / continue / first failure", TestFailurePoliciesAsync);
         await RunAsync("15-second contract timeout path", TestTimeoutAsync);
         await RunAsync("single-flight busy", TestSingleFlightAsync);
@@ -326,6 +327,23 @@ internal static class Program
         Equal(RunResults.Failed, firstFailed.Result);
         Equal(0, firstFailed.CompletedSteps);
         Equal(1, firstFailed.Steps.Count);
+    }
+
+    private static async Task TestManualExecutionUsesRuleTriggerAsync()
+    {
+        using TestArea area = new();
+        RuleExecutionService service = NewExecution(area, ImmediateRunner());
+        Rule usbRule = MinimalRule("r_manual_usb");
+
+        RunRecord result = await service.ExecuteManualAsync(usbRule);
+
+        Equal(RuleTypes.Usb, result.Trigger);
+        Equal("manual", result.Source);
+        string logFile = Directory.GetFiles(area.Paths.LogsDirectory, "*.jsonl").Single();
+        using JsonDocument logEntry = JsonDocument.Parse(File.ReadLines(logFile).Single());
+        Equal(usbRule.Id, logEntry.RootElement.GetProperty("ruleId").GetString());
+        Equal(RuleTypes.Usb, logEntry.RootElement.GetProperty("trigger").GetString());
+        Equal("manual", logEntry.RootElement.GetProperty("source").GetString());
     }
 
     private static async Task TestTimeoutAsync()
