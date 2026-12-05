@@ -9,6 +9,7 @@ public sealed class AppPaths
     public required string BackupsDirectory { get; init; }
     public string? LogFileOverride { get; init; }
     public bool IsSmokeTest { get; init; }
+    public bool IsTrayExitSmokeTest { get; init; }
 
     public static AppPaths FromArgs(string[] args, string baseDirectory)
     {
@@ -16,6 +17,7 @@ public sealed class AppPaths
         string? rulesOverride = null;
         string? logsOverride = null;
         bool smoke = false;
+        bool trayExitSmoke = false;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -41,6 +43,10 @@ public sealed class AppPaths
             {
                 smoke = true;
             }
+            else if (args[i].Equals("--tray-exit-smoke-test", StringComparison.OrdinalIgnoreCase))
+            {
+                trayExitSmoke = true;
+            }
         }
 
         Directory.CreateDirectory(dataDirectory);
@@ -57,7 +63,8 @@ public sealed class AppPaths
             LogsDirectory = logsDirectory,
             BackupsDirectory = backupsDirectory,
             LogFileOverride = logsOverride,
-            IsSmokeTest = smoke
+            IsSmokeTest = smoke,
+            IsTrayExitSmokeTest = trayExitSmoke
         };
     }
 

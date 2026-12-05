@@ -13,6 +13,7 @@ public sealed class TriggerCoordinator : IDisposable
     private readonly TimeWatcher _time;
     private readonly HotkeyManager _hotkeys;
     private bool _started;
+    private bool _disposed;
 
     public TriggerCoordinator(Func<IReadOnlyList<Rule>> rulesProvider, TriggerRouter router,
         RuleExecutionService executionService, RunLogStore logStore)
@@ -64,6 +65,11 @@ public sealed class TriggerCoordinator : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
         _hotkeys.Dispose();
         _time.Dispose();
         _foreground.Dispose();

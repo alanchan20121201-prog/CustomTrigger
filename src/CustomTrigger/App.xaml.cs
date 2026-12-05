@@ -38,6 +38,12 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        bool trayExitSmoke = e.Args.Any(argument =>
+            argument.Equals("--tray-exit-smoke-test", StringComparison.OrdinalIgnoreCase));
+        string mutexName = trayExitSmoke
+            ? $@"Local\CustomTrigger.TrayExitSmoke.{Environment.ProcessId}"
+            : SingleInstanceMutexName;
+
         try
         {
             _showMainWindowEvent = new EventWaitHandle(
@@ -53,7 +59,7 @@ public partial class App : System.Windows.Application
 
         _singleInstanceMutex = new Mutex(
             initiallyOwned: true,
-            SingleInstanceMutexName,
+            mutexName,
             out _ownsMutex);
         if (!_ownsMutex)
         {
@@ -106,6 +112,10 @@ public partial class App : System.Windows.Application
             if (paths.IsSmokeTest)
             {
                 _ = RunSmokeTestAsync(paths);
+            }
+            else if (paths.IsTrayExitSmokeTest)
+            {
+                _ = RunTrayExitSmokeTestAsync(paths);
             }
         }
         catch (Exception exception)
@@ -240,6 +250,32 @@ public partial class App : System.Windows.Application
         }
     }
 
+    private async Task RunTrayExitSmokeTestAsync(AppPaths paths)
+    {
+        try
+        {
+            await Task.Delay(800);
+            if (_controller is null || _controller.Triggers.Hotkeys.RegisteredCount == 0)
+            {
+                throw new InvalidOperationException("The smoke hotkey was not registered before End.");
+            }
+            if (_tray is null)
+            {
+                throw new InvalidOperationException("The tray icon was not created before End.");
+            }
+
+            string marker = Path.Combine(paths.DataDirectory, "tray-exit-clicked.txt");
+            AtomicJsonStore.WriteUtf8NoBom(marker, $"{DateTimeOffset.Now:O}{Environment.NewLine}");
+            _tray.ActivateExitForSmokeTest();
+        }
+        catch (Exception exception)
+        {
+            string marker = Path.Combine(paths.DataDirectory, "tray-exit-smoke-failed.txt");
+            AtomicJsonStore.WriteUtf8NoBom(marker, exception + Environment.NewLine);
+            Shutdown(3);
+        }
+    }
+
     private void Tray_OpenRequested(object? sender, EventArgs e)
     {
         Dispatcher.InvokeAsync(new Action(ShowMainWindow));
@@ -271,7 +307,7 @@ public partial class App : System.Windows.Application
     {
         _mainWindow?.AllowClose();
         _mainWindow?.Close();
-        Shutdown(0);
+        Dispatcher.BeginInvoke(new Action(() => Shutdown(0)));
     }
 
     private void ShowLoadNotices(AppPaths paths, RuleLoadResult rules, SettingsLoadResult settings)

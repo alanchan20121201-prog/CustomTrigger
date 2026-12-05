@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CustomTrigger.Actions;
@@ -38,6 +39,7 @@ internal static class Program
         await RunAsync("JSONL rotation at 5 MB", TestLogRotationAsync);
         await RunAsync("router cooldown and busy", TestRouterBusyAsync);
         await RunAsync("hotkey canonical matching", TestHotkeyRouterAsync);
+        await RunAsync("tray End exits and releases global hotkey", TestTrayEndAsync);
         await RunAsync("template count and requirements", TestTemplatesAsync);
         await RunAsync("no network/telemetry source paths", TestNoNetworkCodeAsync);
 
@@ -519,6 +521,69 @@ internal static class Program
         Equal(RunResults.Ok, records[0].Result);
     }
 
+    private static Task TestTrayEndAsync()
+    {
+        using TestArea area = new();
+        RuleRepository repository = new(area.Paths);
+        RulesDocument document = RuleRepository.CreateDefaultDocument();
+        Rule hotkey = MinimalRule("r_tray_exit");
+        hotkey.Trigger = new TriggerDefinition
+        {
+            Type = RuleTypes.Hotkey,
+            CooldownSeconds = 30,
+            Params = new JsonObject { ["combination"] = "Ctrl+Alt+Shift+F12" }
+        };
+        document.Rules.Add(hotkey);
+        repository.Save(document);
+
+        string appPath = Path.Combine(AppContext.BaseDirectory, "CustomTrigger.exe");
+        True(File.Exists(appPath), "The real WPF application must be present beside the test executable.");
+        ProcessStartInfo startInfo = new(appPath)
+        {
+            UseShellExecute = false,
+            WorkingDirectory = AppContext.BaseDirectory
+        };
+        startInfo.ArgumentList.Add("--tray-exit-smoke-test");
+        startInfo.ArgumentList.Add("--config");
+        startInfo.ArgumentList.Add(area.Paths.DataDirectory);
+
+        using Process process = Process.Start(startInfo) ??
+                                throw new InvalidOperationException("The WPF smoke process did not start.");
+        bool exited = process.WaitForExit(5000);
+        if (!exited)
+        {
+            process.Kill(entireProcessTree: true);
+            throw new InvalidOperationException("The WPF process did not exit after invoking the tray End item.");
+        }
+
+        Equal(0, process.ExitCode);
+        string markerPath = Path.Combine(area.Paths.DataDirectory, "tray-exit-clicked.txt");
+        True(File.Exists(markerPath), "The real tray End menu item was not invoked.");
+        DateTimeOffset clickedAt = DateTimeOffset.Parse(File.ReadAllText(markerPath).Trim());
+        TimeSpan exitDelay = process.ExitTime - clickedAt.LocalDateTime;
+        True(exitDelay >= TimeSpan.Zero && exitDelay <= TimeSpan.FromSeconds(3),
+            $"Process exit took {exitDelay.TotalMilliseconds:N0} ms after End; expected at most 3000 ms.");
+
+        RunRecord? shutdown = area.LogStore.ReadRecent(10)
+            .FirstOrDefault(record => record.Source == "shutdown");
+        True(shutdown is not null, "End must append a shutdown log entry.");
+        Equal("tray_exit", shutdown!.ShutdownReason);
+        Equal(RunResults.Skipped, shutdown.Result);
+
+        const uint modifiers = 0x0001 | 0x0002 | 0x0004 | 0x4000;
+        const uint virtualKeyF12 = 0x7B;
+        const int probeId = 0x7FF1;
+        bool couldRegister = RegisterHotKey(IntPtr.Zero, probeId, modifiers, virtualKeyF12);
+        if (couldRegister)
+        {
+            UnregisterHotKey(IntPtr.Zero, probeId);
+        }
+        True(couldRegister, "The hotkey remained registered after the CustomTrigger process exited.");
+        Console.WriteLine(
+            $"      End->exit {exitDelay.TotalMilliseconds:F0} ms; shutdownReason={shutdown.ShutdownReason}; hotkey re-register={couldRegister}");
+        return Task.CompletedTask;
+    }
+
     private static Task TestTemplatesAsync()
     {
         Equal(3, TemplateFactory.All.Count);
@@ -664,6 +729,14 @@ internal static class Program
         }
         throw new DirectoryNotFoundException("Project root was not found.");
     }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint virtualKey);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnregisterHotKey(IntPtr window, int id);
 
     private sealed class ScriptedActionRunner(
         Func<StepDefinition, CancellationToken, Task<ActionExecutionResult>> action) : IStepActionRunner

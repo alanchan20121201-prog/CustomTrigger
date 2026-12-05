@@ -47,6 +47,18 @@ public sealed class RunLogStore
         }
     }
 
+    public void AppendShutdown(string reason)
+    {
+        Append(new RunRecord
+        {
+            RunId = $"shutdown_{Guid.NewGuid():N}",
+            Trigger = "system",
+            Source = "shutdown",
+            Result = RunResults.Skipped,
+            ShutdownReason = reason
+        });
+    }
+
     public IReadOnlyList<RunRecord> ReadRecent(int limit)
     {
         lock (_writeLock)

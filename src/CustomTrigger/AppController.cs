@@ -40,6 +40,7 @@ public sealed class AppController : IDisposable
         _triggers.UsbStatusChanged += Triggers_UsbStatusChanged;
         Tray.PauseToggleRequested += Tray_PauseToggleRequested;
         Tray.UnmuteRequested += Tray_UnmuteRequested;
+        Tray.ExitRequested += Tray_ExitRequested;
     }
 
     public AppPaths Paths { get; }
@@ -212,8 +213,30 @@ public sealed class AppController : IDisposable
 
     public void RequestExit()
     {
+        if (IsExiting)
+        {
+            return;
+        }
         IsExiting = true;
-        ExitRequested?.Invoke(this, EventArgs.Empty);
+        try
+        {
+            LogStore.AppendShutdown("tray_exit");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Logging failure must not leave the process resident after the user chooses End.
+        }
+        _triggers.Dispose();
+
+        Action requestShutdown = () => ExitRequested?.Invoke(this, EventArgs.Empty);
+        if (Application.Current?.Dispatcher is { HasShutdownStarted: false } dispatcher)
+        {
+            dispatcher.BeginInvoke(requestShutdown);
+        }
+        else
+        {
+            requestShutdown();
+        }
     }
 
     public void RefreshTrayState()
@@ -241,6 +264,7 @@ public sealed class AppController : IDisposable
         _executionService.RuleExecuted -= ExecutionService_RuleExecuted;
         Tray.PauseToggleRequested -= Tray_PauseToggleRequested;
         Tray.UnmuteRequested -= Tray_UnmuteRequested;
+        Tray.ExitRequested -= Tray_ExitRequested;
         _triggers.Dispose();
     }
 
@@ -299,6 +323,8 @@ public sealed class AppController : IDisposable
     }
 
     private void Tray_PauseToggleRequested(object? sender, EventArgs e) => SetPaused(!IsPaused);
+
+    private void Tray_ExitRequested(object? sender, EventArgs e) => RequestExit();
 
     private void Tray_UnmuteRequested(object? sender, EventArgs e)
     {

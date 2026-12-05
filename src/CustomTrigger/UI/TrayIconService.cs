@@ -16,6 +16,7 @@ public sealed class TrayIconService : ITrayNotifier, IDisposable
 {
     private readonly NotifyIcon _notifyIcon;
     private readonly ToolStripMenuItem _pauseItem;
+    private readonly ToolStripMenuItem _exitItem;
     private readonly Icon _runningIcon;
     private readonly Icon _pausedIcon;
     private readonly Icon _stoppedIcon;
@@ -35,9 +36,9 @@ public sealed class TrayIconService : ITrayNotifier, IDisposable
         _pauseItem.Click += (_, _) => PauseToggleRequested?.Invoke(this, EventArgs.Empty);
         ToolStripMenuItem unmuteItem = new("取消靜音");
         unmuteItem.Click += (_, _) => UnmuteRequested?.Invoke(this, EventArgs.Empty);
-        ToolStripMenuItem exitItem = new("結束");
-        exitItem.Click += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
-        menu.Items.AddRange([openItem, _pauseItem, unmuteItem, new ToolStripSeparator(), exitItem]);
+        _exitItem = new ToolStripMenuItem("結束");
+        _exitItem.Click += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
+        menu.Items.AddRange([openItem, _pauseItem, unmuteItem, new ToolStripSeparator(), _exitItem]);
 
         _notifyIcon = new NotifyIcon
         {
@@ -53,6 +54,8 @@ public sealed class TrayIconService : ITrayNotifier, IDisposable
     public event EventHandler? PauseToggleRequested;
     public event EventHandler? UnmuteRequested;
     public event EventHandler? ExitRequested;
+
+    internal void ActivateExitForSmokeTest() => _exitItem.PerformClick();
 
     public void SetPaused(bool paused)
     {

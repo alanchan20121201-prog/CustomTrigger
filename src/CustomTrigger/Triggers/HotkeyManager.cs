@@ -24,6 +24,7 @@ public sealed class HotkeyManager : IDisposable
     }
 
     public event EventHandler<HotkeyConflict>? ConflictDetected;
+    internal int RegisteredCount => _registered.Count;
 
     public void Start()
     {

@@ -123,6 +123,7 @@ public sealed class RunRecord
     public int TotalSteps { get; set; }
     public bool Late { get; set; }
     public string? SkippedReason { get; set; }
+    public string? ShutdownReason { get; set; }
     public string? ScheduledAt { get; set; }
     public string? DiscoveredAt { get; set; }
 }
