@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CustomTrigger/CustomTrigger.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CustomTrigger.Tests/CustomTrigger.Tests.csproj" />
+  </Folder>
+</Solution>

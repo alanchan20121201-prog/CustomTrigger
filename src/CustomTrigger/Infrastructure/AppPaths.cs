@@ -1,0 +1,70 @@
+namespace CustomTrigger.Infrastructure;
+
+public sealed class AppPaths
+{
+    public required string DataDirectory { get; init; }
+    public required string RulesFile { get; init; }
+    public required string SettingsFile { get; init; }
+    public required string LogsDirectory { get; init; }
+    public required string BackupsDirectory { get; init; }
+    public string? LogFileOverride { get; init; }
+    public bool IsSmokeTest { get; init; }
+
+    public static AppPaths FromArgs(string[] args, string baseDirectory)
+    {
+        string dataDirectory = Path.Combine(baseDirectory, "data");
+        string? rulesOverride = null;
+        string? logsOverride = null;
+        bool smoke = false;
+
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (args[i].Equals("--config", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                string configValue = args[++i];
+                if (configValue.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                {
+                    string configPath = Path.GetFullPath(configValue);
+                    dataDirectory = Path.GetDirectoryName(configPath) ?? dataDirectory;
+                    rulesOverride = configPath;
+                }
+                else
+                {
+                    dataDirectory = Path.GetFullPath(configValue);
+                }
+            }
+            else if (args[i].Equals("--log", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                logsOverride = Path.GetFullPath(args[++i]);
+            }
+            else if (args[i].Equals("--smoke-test", StringComparison.OrdinalIgnoreCase))
+            {
+                smoke = true;
+            }
+        }
+
+        Directory.CreateDirectory(dataDirectory);
+        string logsDirectory = logsOverride is null
+            ? Path.Combine(dataDirectory, "logs")
+            : Path.GetDirectoryName(logsOverride) ?? Path.Combine(dataDirectory, "logs");
+        string backupsDirectory = Path.Combine(dataDirectory, "backups");
+
+        return new AppPaths
+        {
+            DataDirectory = dataDirectory,
+            RulesFile = rulesOverride ?? Path.Combine(dataDirectory, "rules.json"),
+            SettingsFile = Path.Combine(dataDirectory, "settings.json"),
+            LogsDirectory = logsDirectory,
+            BackupsDirectory = backupsDirectory,
+            LogFileOverride = logsOverride,
+            IsSmokeTest = smoke
+        };
+    }
+
+    public void EnsureDirectories()
+    {
+        Directory.CreateDirectory(DataDirectory);
+        Directory.CreateDirectory(LogsDirectory);
+        Directory.CreateDirectory(BackupsDirectory);
+    }
+}
