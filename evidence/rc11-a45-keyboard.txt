@@ -1,0 +1,26 @@
+A45 initial: root=[c1,t1,lk] c1.body=[c2] sha256=C17569B144E1
+A45 level c1 name='重複，第 1 塊，內含 6 塊，展開' rect=79.0,318.0 1,026.0x1,764.0
+A45 level c2 name='重複，第 1 塊，第 1 層，內含 5 塊，展開' rect=102.0,587.0 988.0x1,432.0
+A45 level c3 name='重複，第 1 塊，第 2 層，內含 4 塊，展開' rect=122.0,856.0 953.0x1,101.0
+A45 level c4 name='重複，第 1 塊，第 3 層，內含 3 塊，展開' rect=142.0,1,124.0 918.0x770.0
+A45 level c5 name='重複，第 1 塊，第 4 層，內含 2 塊，展開' rect=162.0,1,393.0 883.0x439.0
+A45 level d name='重複，第 1 塊，第 5 層，收合' rect=182.0,1,662.0 848.0x50.0
+A45 level m1 name='等待，第 2 塊，第 5 層，收合' rect=182.0,1,719.0 848.0x50.0
+A45 level t1 name='等待，第 2 塊，收合' rect=79.0,2,089.0 1,026.0x50.0
+A45 level lk name='鎖屏，第 3 塊，收合' rect=79.0,2,147.0 1,026.0x50.0
+A45 focus m1='Block.m1|ControlType.ListItem' editorForeground=True
+A45 depth5 Ctrl+Down toast='最多 5 層。' validation='最多 5 層。'
+A45 save1 closed=True state=root=[c1,t1,lk] c1.body=[c2]
+A45 rejection structure unchanged=True
+A45 expand c1: focus=Block.c1|ControlType.ListItem name='重複，第 1 塊，內含 6 塊，展開'
+A45 focus t1='Block.t1|ControlType.ListItem' editorForeground=True
+A45 enter Ctrl+Down toast='已放入「重複」，最後一塊，第 1 層' validation='已放入「重複」，最後一塊，第 1 層'
+A45 save2 closed=True state=root=[c1,lk] c1.body=[c2,t1]
+A45 expand c1: focus=Block.c1|ControlType.ListItem name='重複，第 1 塊，內含 7 塊，展開'
+A45 focus t1='Block.t1|ControlType.ListItem' editorForeground=True
+A45 exit Ctrl+Up toast='已移出容器，第 2 塊' validation='已移出容器，第 2 塊'
+A45 save3 closed=True state=root=[c1,t1,lk] c1.body=[c2]
+A45 expand c1: focus=Block.c1|ControlType.ListItem name='重複，第 1 塊，內含 6 塊，展開'
+A45 focus t1='Block.t1|ControlType.ListItem' editorForeground=True
+A45 undo-prep Ctrl+Down toast='已放入「重複」，最後一塊，第 1 層' validation='已放入「重複」，最後一塊，第 1 層'
+A45 save4 closed=True state=root=[c1,t1,lk] c1.body=[c2]

@@ -1,0 +1,25 @@
+CustomTrigger M1.5 rc12 reproducibility
+candidate=4322d91566e089bd540e13734d82bee41143bc65
+sdk=10.0.401
+clean=scripts/clean-rc12-build.ps1
+Removed rc12 src/test bin and obj directories from C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev
+  正在判斷要還原的專案...
+  已還原 C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\CustomTrigger.csproj (151 毫秒 內)。
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\bin\Release\net10.0-windows\win-x64\CustomTrigger.dll
+  CustomTrigger -> C:\Users\alanc\AppData\Local\Temp\ct-rc12-repro-a-97ec9f677af3485fa8b3f6f153471c71\
+Removed rc12 src/test bin and obj directories from C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev
+  正在判斷要還原的專案...
+  已還原 C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\CustomTrigger.csproj (149 毫秒 內)。
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\bin\Release\net10.0-windows\win-x64\CustomTrigger.dll
+  CustomTrigger -> C:\Users\alanc\AppData\Local\Temp\ct-rc12-repro-b-ce4bfde9636c4f5b9bab8dbc4e00269f\
+run_a_dir=C:\Users\alanc\AppData\Local\Temp\ct-rc12-repro-a-97ec9f677af3485fa8b3f6f153471c71
+run_a_files=479
+run_a_aggregate=e323792b3ca563ed04cc857719a6afb7d188eba332f831dbbbb5f67c8009a071
+run_a_exe_sha256=64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346
+run_a_dll_sha256=980df5d68699f9ee648118567f3ae05d6fc3abea6647a4d82919845de48efb72
+run_b_dir=C:\Users\alanc\AppData\Local\Temp\ct-rc12-repro-b-ce4bfde9636c4f5b9bab8dbc4e00269f
+run_b_files=479
+run_b_aggregate=e323792b3ca563ed04cc857719a6afb7d188eba332f831dbbbb5f67c8009a071
+run_b_exe_sha256=64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346
+run_b_dll_sha256=980df5d68699f9ee648118567f3ae05d6fc3abea6647a4d82919845de48efb72
+byte_identical=true

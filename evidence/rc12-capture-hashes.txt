@@ -1,0 +1,15 @@
+CustomTrigger M1.5 rc12 capture hashes
+capture_commit=4322d91566e089bd540e13734d82bee41143bc65
+01-main.png 76295d7eb5647d0423eb3493787cfc2d5531c4c331b4da472128a01f990f3ed1
+02-empty.png a298f1b4734e0ad82c785c96c3a94c9efa5241a78eb7064012cd6314aef56b46
+03-editor-collapsed.png cac461fa8dd965049300cbf7c4c9737c0cd5561dd4872faada37370ad22274b9
+04-editor-expanded.png 8c8cdb76914022a301e37290ea12577c769786b4bed978a621d269bcd0849988
+05-plus-panel.png 5cc6f24d2a580ecc35ecb60f4b886cede2fd7040a664cff458b41701528d5e1f
+06-history.png 41f4cae959fda3e833faf1dcf1ecc3453303276455f729b137d5dff23d48fe8e
+07-dialog.png 46d3566b65f6d59364f65fe9ccddca6ab7a9aca5630366fab94e8cc3f75e9051
+08-toast.png d03e05b1055ff550c0b08598ed3e964dbcd6f9ed82e8009905521c00ab43790d
+name_start_probe: 03-editor-collapsed.png, x=150..320, y=248..270, dark threshold<90
+rc9: first_dark_name_pixel_x=184 DIP-at-96dpi
+rc11: first_dark_name_pixel_x=226 DIP-at-96dpi
+rc12: first_dark_name_pixel_x=184 DIP-at-96dpi
+rc11_minus_rc9=42; rc12_minus_rc9=0; rc12_minus_rc11=-42

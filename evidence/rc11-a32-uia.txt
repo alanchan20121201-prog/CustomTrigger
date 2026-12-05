@@ -1,0 +1,12 @@
+A32 main front: True
+A32 editor front: True fg=13439868 target=13439868
+A32 overwide card: 1047x80 px = 837.6x64 DIP name='通知，第 1 塊，收合'
+A32 long text elements: 3
+  len=120 relX=171px/136.8DIP relY=11px/8.8DIP effChip=238.8DIP head='標題標題標題標題標題標題'
+  len=200 relX=475px/380DIP relY=11px/8.8DIP effChip=238.8DIP head='內容內容內容內容內容內容'
+  len=163 relX=78px/62.4DIP relY=46px/36.8DIP effChip=238.8DIP head='聲音：音效音效音效音效音'
+A32 chip line total: chips=3 effectiveSum=716.4DIP + gaps=8DIP = 724.4DIP (capacity 638)
+A32 baseline: nameStart=96.8DIP from card; nameShiftVsDesign=44.8DIP; secondRowOffsetVsName=-34.4DIP; overRight=0; t120=1 t200=1 sound=1
+A32 second row: offsetVsNameText=-34.4DIP; offsetVsNameColumn=0DIP (chipBorder)
+A32 RESULT: height64=True wrapped=True secondRowIndentOk=True noClip=True fullTextUia=True totalGT638=True
+A32 VERDICT: PASS

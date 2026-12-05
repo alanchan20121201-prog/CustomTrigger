@@ -1,0 +1,38 @@
+[2026-12-06T06:01:33.8826580+08:00] RC11 native UIA and input probe
+[2026-12-06T06:01:33.9296931+08:00] exe=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\dist\CustomTrigger-m15-rc12\CustomTrigger.exe; sha256=64410F9193EB1A2AE3E0C0034323DF2D8E0546952ACF71C4C7FF1143FBC82346
+[2026-12-06T06:01:34.0642199+08:00] launch: pid=21244; config=C:\Users\alanc\AppData\Local\Temp\ct-rc11-uia-2188876c5b57495a9f463698e5de1751
+[2026-12-06T06:01:35.7924431+08:00] PASS wait: main window; elapsed=1,722 ms
+[2026-12-06T06:01:35.8132684+08:00] main: hwnd=0x2020E48; name='CustomTrigger'; rect=x=223.0,y=125.0,w=1,475.0,h=950.0
+[2026-12-06T06:01:35.8391404+08:00] PASS wait: RulesItems production peer; elapsed=25 ms
+[2026-12-06T06:01:35.8461680+08:00] ASSERT PASS: RulesItems is a UIA List
+[2026-12-06T06:01:36.0600197+08:00] PASS wait: last rule card peer RuleCard.r_100; elapsed=209 ms
+[2026-12-06T06:01:36.0600197+08:00] ASSERT PASS: first rule card is present
+[2026-12-06T06:01:36.0748769+08:00] r_001 initial: type=ControlType.ListItem; invoke=supported; scrollItem=supported; id='RuleCard.r_001'; name='規則 001，當我插上 任何 USB 磁碟，成功'; class='ScrollableCard'; focusable=True; focused=False; offscreen=False; rect=x=741.0,y=399.0,w=418.0,h=183.0
+[2026-12-06T06:01:36.0808450+08:00] r_100 initial: type=ControlType.ListItem; invoke=supported; scrollItem=supported; id='RuleCard.r_100'; name='規則 100，當我插上 任何 USB 磁碟，成功'; class='ScrollableCard'; focusable=True; focused=False; offscreen=False; rect=x=741.0,y=7,180.0,w=418.0,h=183.0
+[2026-12-06T06:01:36.0838779+08:00] ASSERT PASS: r_100 is ControlType.ListItem
+[2026-12-06T06:01:36.0848485+08:00] ASSERT PASS: r_100 retains RuleCard.r_100 AutomationId
+[2026-12-06T06:01:36.0848485+08:00] ASSERT PASS: r_100 supports InvokePattern
+[2026-12-06T06:01:36.0858539+08:00] ASSERT PASS: r_100 supports ScrollItemPattern
+[2026-12-06T06:01:36.1013622+08:00] ASSERT PASS: r_100 is keyboard focusable
+[2026-12-06T06:01:36.1104866+08:00] ASSERT PASS: r_100 BoundingRectangle is finite and nonzero
+[2026-12-06T06:01:36.9910782+08:00] r_100 after ScrollIntoView: type=ControlType.ListItem; invoke=supported; scrollItem=supported; id='RuleCard.r_100'; name='規則 100，當我插上 任何 USB 磁碟，成功'; class='ScrollableCard'; focusable=True; focused=False; offscreen=False; rect=x=741.0,y=833.0,w=418.0,h=183.0
+[2026-12-06T06:01:36.9930944+08:00] ASSERT PASS: ScrollIntoView exposes finite on-screen r_100 geometry
+[2026-12-06T06:01:37.3338859+08:00] PASS wait: focus start RuleCard.r_001; elapsed=26 ms
+[2026-12-06T06:01:37.3393946+08:00] focus after SetFocus: id='RuleCard.r_001'; type=ControlType.ListItem
+[2026-12-06T06:01:37.4357635+08:00] keyboard: End
+[2026-12-06T06:01:37.6291371+08:00] PASS wait: End focus on r_100; elapsed=4 ms
+[2026-12-06T06:01:37.6291371+08:00] focus after End: id='RuleCard.r_100'; type=ControlType.ListItem
+[2026-12-06T06:01:37.7201624+08:00] keyboard: Left
+[2026-12-06T06:01:37.9114824+08:00] direction: Left -> 'RuleCard.r_099' (ControlType.ListItem)
+[2026-12-06T06:01:37.9124845+08:00] ASSERT PASS: Left moves focus to RuleCard.r_099
+[2026-12-06T06:01:37.9941808+08:00] keyboard: Right
+[2026-12-06T06:01:38.1902260+08:00] direction: Right -> 'RuleCard.r_100' (ControlType.ListItem)
+[2026-12-06T06:01:38.1902260+08:00] ASSERT PASS: Right moves focus to RuleCard.r_100
+[2026-12-06T06:01:38.2654427+08:00] keyboard: Up
+[2026-12-06T06:01:38.4547370+08:00] direction: Up -> 'RuleCard.r_097' (ControlType.ListItem)
+[2026-12-06T06:01:38.4547370+08:00] ASSERT PASS: Up moves focus to RuleCard.r_097
+[2026-12-06T06:01:38.5320939+08:00] keyboard: Down
+[2026-12-06T06:01:38.7218246+08:00] direction: Down -> 'RuleCard.r_100' (ControlType.ListItem)
+[2026-12-06T06:01:38.7218246+08:00] ASSERT PASS: Down moves focus to RuleCard.r_100
+[2026-12-06T06:01:38.7218246+08:00] PASS: rc11 native UIA peer, focus, End, and arrow-key probe
+[2026-12-06T06:01:38.7293371+08:00] cleanup: stopping owned pid=21244

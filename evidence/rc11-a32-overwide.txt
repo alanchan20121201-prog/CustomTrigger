@@ -1,0 +1,17 @@
+rc11 A32 over-wide (900x600 DIP editor, system 125%, UIA physical px, DIP = px / 1.25)
+Fixture: artifacts\g4-m15-review\run\rc11-uia\cfg-a32w (r_a32w: notify title 120 chars, body 200 chars, sound 160 chars)
+Script: artifacts\g4-m15-review\run\rc11-uia\a32-test.ps1 -> a32-overwide.txt
+
+Card Block.nw1: 1047 x 80 px = 837.6 x 64.0 DIP  -> PASS 64+-1
+Chips (UIA Text): 3. Title 120 chars at x=171px rel card; body 200 at 475; sound 163 ("聲音：...") at 78, y=46px rel card (second line).
+Effective chip widths: 238.8 + 238.8 + 238.8 DIP = 716.4 DIP + 2 gaps 8 DIP = 724.4 DIP > 638 capacity -> wraps.
+Second row chip border starts at 0.0 DIP offset from the name column (text is +7.6 DIP = chip padding); no text extends past the card (overRight=0). Full text is exposed by UIA (120/200/163 chars), tooltip is the same text by source.
+Short 3-chip and single-line cases: 50px = 40 DIP PASS (rc11 first segment, evidence\rc11-foreground-editor.txt).
+
+DEFECT (found in this run, introduced in rc10): the block type name is pushed right by the hidden "+N" overflow indicator, which is added to the chip panel before the name and occupies the panel's title slot (AdaptiveChipPanel.MeasureOverride/Arrange use InternalChildren[0] as the title; RuleEditorWindow calls EnableOverflowIndicator() at line 1630 before Children.Add(typeName) at 1643).
+- rc11 r_a32w: name "通知" at x=200px, i.e. 96.8 DIP from card left; panel/title column starts at 52.5px (42 DIP hidden indicator 32 + gap 10), so the name is ~44.8 DIP right of the 48-DIP design position.
+- Wrapped second row starts at the name column (correct) but 34.4 DIP left of the shifted name text.
+- Packaged captures (same fixture, 96 DPI RenderTargetBitmap): rc9 03-editor-collapsed.png name at x~185 (crop x=125 base), rc10 and rc11 are byte-identical (SHA256 9EE22F0D6E85A722...) and the name sits at x~227.5, a +42 DIP shift; crop-rc9.png vs crop-rc11.png show the icon-to-name gap.
+- Consequence for +N: if a block ever had more chips than two lines, the "+N" badge would be laid out in the title slot (left edge) and the name treated as a chip; cannot be produced with current block types (max 3 chips), so +N remains "no data testable (exception)".
+
+Verdict: A32 over-wide PASS on its acceptance criteria (64 DIP, second row indent, no clip, full text); the name shift is a separate rc10 regression and needs an Engineer fix (move EnableOverflowIndicator after the name/chips, or make the panel's title slot explicit).
