@@ -40,7 +40,15 @@ public partial class RuleEditorWindow : Window
         [RuleTypes.Wifi] = "連上 Wi-Fi",
         [RuleTypes.Time] = "指定時間",
         [RuleTypes.App] = "程式進入前景／出現視窗",
-        [RuleTypes.Hotkey] = "全域快捷鍵"
+        [RuleTypes.Hotkey] = "全域快捷鍵",
+        [RuleTypes.ProcessStart] = "程式啟動",
+        [RuleTypes.ProcessStop] = "程式結束",
+        [RuleTypes.Boot] = "開機",
+        [RuleTypes.Idle] = "閒置",
+        [RuleTypes.SessionLock] = "鎖屏／解鎖",
+        [RuleTypes.AudioDevice] = "音訊裝置",
+        [RuleTypes.PowerSource] = "電源",
+        [RuleTypes.FolderChange] = "資料夾變動"
     };
 
     private readonly AppController _controller;
@@ -81,6 +89,7 @@ public partial class RuleEditorWindow : Window
     private Button? _addBlockButton;
     private int _panelSelectedIndex = -1;
     private int _activeTriggerChipIndex;
+    private TextBlock? _triggerErrorText;
     private DispatcherTimer? _toastTimer;
 
     public RuleEditorWindow(AppController controller, Rule rule,
@@ -368,8 +377,12 @@ public partial class RuleEditorWindow : Window
         _model.Rule.Trigger.Params = NewTriggerParams(type);
         _model.Rule.Trigger.CooldownSeconds = type switch
         {
+            RuleTypes.Time or RuleTypes.Boot => 0,
+            RuleTypes.FolderChange => 30,
             RuleTypes.Usb => 30,
-            RuleTypes.Wifi or RuleTypes.App or RuleTypes.Time => 60,
+            RuleTypes.Wifi or RuleTypes.App or RuleTypes.ProcessStart or RuleTypes.ProcessStop or
+                RuleTypes.Idle or RuleTypes.SessionLock or RuleTypes.AudioDevice or
+                RuleTypes.PowerSource => 60,
             RuleTypes.Hotkey => 1,
             _ => 60
         };
@@ -413,10 +426,14 @@ public partial class RuleEditorWindow : Window
                     parameters, multiline: true));
                 break;
             case RuleTypes.Time:
-                fields.Children.Add(TriggerField("時間 HH:MM", "time", parameters));
-                fields.Children.Add(TriggerField("星期（逗號分隔，0=週日）", "weekdaysText",
-                    parameters, getOverride: () => WeekdaysText(parameters),
-                    setOverride: value => parameters["weekdays"] = ParseWeekdays(value)));
+                fields.Children.Add(TriggerComboField("模式", "mode", parameters,
+                    [("每天", "daily"), ("每週", "weekly"), ("一次", "once")]));
+                fields.Children.Add(TriggerField("時間（HH:MM）", "time", parameters));
+                fields.Children.Add(TriggerWeekdaysField(parameters));
+                if (PrivacyMasker.GetString(parameters, "mode") == "once")
+                {
+                    fields.Children.Add(TriggerField("日期（YYYY-MM-DD）", "date", parameters));
+                }
                 break;
             case RuleTypes.App:
                 fields.Children.Add(TriggerField("執行檔名", "exeName", parameters));
@@ -424,11 +441,67 @@ public partial class RuleEditorWindow : Window
             case RuleTypes.Hotkey:
                 fields.Children.Add(HotkeyEditor(parameters));
                 break;
+            case RuleTypes.ProcessStart:
+            case RuleTypes.ProcessStop:
+                fields.Children.Add(TriggerTextWithBrowse("程式名稱", "processName", parameters,
+                    browseFile: true));
+                break;
+            case RuleTypes.Boot:
+                fields.Children.Add(TriggerNumericField("延遲秒數（0 到 600）", "delaySeconds",
+                    parameters, "秒", 30));
+                break;
+            case RuleTypes.Idle:
+                fields.Children.Add(TriggerComboField("模式", "mode", parameters,
+                    [("開始閒置", "start"), ("結束閒置", "end")]));
+                if (PrivacyMasker.GetString(parameters, "mode") != "end")
+                {
+                    fields.Children.Add(TriggerNumericField("門檻（1 到 120）", "thresholdMinutes",
+                        parameters, "分鐘", 10));
+                }
+                break;
+            case RuleTypes.SessionLock:
+                fields.Children.Add(TriggerComboField("模式", "mode", parameters,
+                    [("鎖定", "lock"), ("解鎖", "unlock")]));
+                break;
+            case RuleTypes.AudioDevice:
+                fields.Children.Add(TriggerComboField("模式", "mode", parameters,
+                    [("連接", "connect"), ("移除", "disconnect")]));
+                break;
+            case RuleTypes.PowerSource:
+                fields.Children.Add(TriggerComboField("模式", "mode", parameters,
+                    [("接上 AC", "ac"), ("改用電池", "battery")]));
+                break;
+            case RuleTypes.FolderChange:
+                fields.Children.Add(TriggerTextWithBrowse("資料夾路徑", "path", parameters,
+                    browseFile: false));
+                fields.Children.Add(TriggerField("篩選（例如 *.*）", "filter", parameters));
+                fields.Children.Add(TriggerCheckboxField("含子資料夾", "includeSubdirectories",
+                    parameters, false));
+                fields.Children.Add(TriggerEventsField(parameters));
+                break;
         }
         fields.Children.Add(TriggerField("冷卻秒數", "cooldown", parameters,
             getOverride: () => _model.Rule.Trigger.CooldownSeconds.ToString(),
             setOverride: value => _model.Rule.Trigger.CooldownSeconds =
-                int.TryParse(value, out int parsed) ? Math.Max(1, parsed) : 1));
+                int.TryParse(value, out int parsed) ? Math.Max(0, parsed) : 0));
+
+        ValidationResult triggerValidation = RuleValidator.ValidateTriggerOnly(_model.Rule.Trigger,
+            combination => _controller.CanUseHotkey(combination, _model.Rule.Id),
+            _controller.Rules, _model.Rule);
+        _triggerErrorText = new TextBlock
+        {
+            Text = triggerValidation.Errors.FirstOrDefault() ?? "",
+            FontSize = 12,
+            Foreground = (Brush)FindResource("DangerBrush"),
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = M15DesignSystem.TriggerParameterWideWidth * 2,
+            Margin = new Thickness(0, 6, 0, 0)
+        };
+        AutomationProperties.SetName(_triggerErrorText, triggerValidation.Errors.FirstOrDefault() ?? "");
+        AutomationProperties.SetLiveSetting(_triggerErrorText, AutomationLiveSetting.Polite);
+        fields.Children.Add(_triggerErrorText);
+        SaveButton.IsEnabled = HasSelectedTrigger && triggerValidation.IsValid;
+        TestButton.IsEnabled = HasSelectedTrigger && triggerValidation.IsValid;
         for (int index = 0; index < fields.Children.Count; index++)
         {
             if (fields.Children[index] is not FrameworkElement field)
@@ -436,12 +509,7 @@ public partial class RuleEditorWindow : Window
                 continue;
             }
             int column = index == 0 ? 0 : 1;
-            int fieldRow = index switch
-            {
-                0 => 0,
-                1 => 0,
-                _ => 1
-            };
+            int fieldRow = index / 2;
             while (fields.RowDefinitions.Count <= fieldRow)
             {
                 fields.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -498,6 +566,7 @@ public partial class RuleEditorWindow : Window
                 parameters[key] = textBox.Text;
             }
             MarkDirty();
+            RefreshTriggerValidation();
         };
         StackPanel wrapper = new()
         {
@@ -511,7 +580,305 @@ public partial class RuleEditorWindow : Window
             Margin = new Thickness(0, 0, 0, 4)
         });
         wrapper.Children.Add(textBox);
+        AutomationProperties.SetName(textBox, label);
+        AutomationProperties.SetHelpText(textBox, label);
         return wrapper;
+    }
+
+    private FrameworkElement TriggerNumericField(string label, string key, JsonObject parameters,
+        string unit, int fallback)
+    {
+        TextBox textBox = new()
+        {
+            Text = PrivacyMasker.GetInt(parameters, key, fallback).ToString(),
+            Height = M15DesignSystem.FieldHeight,
+            MinHeight = M15DesignSystem.FieldHeight,
+            MaxHeight = M15DesignSystem.FieldHeight,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        textBox.TextChanged += (_, _) =>
+        {
+            if (int.TryParse(textBox.Text, out int value))
+            {
+                parameters[key] = value;
+            }
+            MarkDirty();
+            RefreshTriggerValidation();
+        };
+        DockPanel input = new();
+        DockPanel.SetDock(textBox, Dock.Left);
+        input.Children.Add(textBox);
+        input.Children.Add(new TextBlock
+        {
+            Text = unit,
+            Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        StackPanel wrapper = FieldWrapper(label);
+        wrapper.Children.Add(input);
+        AutomationProperties.SetName(textBox, $"{label}，{unit}");
+        return wrapper;
+    }
+
+    private FrameworkElement TriggerComboField(string label, string key, JsonObject parameters,
+        IReadOnlyList<(string Text, string Value)> options)
+    {
+        ComboBox combo = new()
+        {
+            Height = M15DesignSystem.FieldHeight,
+            MinHeight = M15DesignSystem.FieldHeight,
+            MaxHeight = M15DesignSystem.FieldHeight
+        };
+        string selected = PrivacyMasker.GetString(parameters, key);
+        foreach ((string text, string value) in options)
+        {
+            ComboBoxItem item = new() { Content = text, Tag = value };
+            combo.Items.Add(item);
+            if (value == selected)
+            {
+                combo.SelectedItem = item;
+            }
+        }
+        if (combo.SelectedItem is null && combo.Items.Count > 0)
+        {
+            combo.SelectedIndex = 0;
+            parameters[key] = options[0].Value;
+        }
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.SelectedItem is ComboBoxItem { Tag: string value })
+            {
+                parameters[key] = value;
+                MarkDirty();
+                if (key == "mode")
+                {
+                    BuildTriggerEditor();
+                    RebuildCanvas();
+                    UpdateEditorState();
+                }
+                else
+                {
+                    RefreshTriggerValidation();
+                }
+            }
+        };
+        StackPanel wrapper = FieldWrapper(label);
+        wrapper.Children.Add(combo);
+        AutomationProperties.SetName(combo, label);
+        return wrapper;
+    }
+
+    private FrameworkElement TriggerCheckboxField(string label, string key, JsonObject parameters,
+        bool fallback)
+    {
+        bool value = fallback;
+        try
+        {
+            value = parameters[key]?.GetValue<bool>() ?? fallback;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or FormatException)
+        {
+        }
+        CheckBox check = new()
+        {
+            Content = label,
+            IsChecked = value,
+            MinHeight = 18,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        check.Checked += (_, _) =>
+        {
+            parameters[key] = true;
+            MarkDirty();
+            RefreshTriggerValidation();
+        };
+        check.Unchecked += (_, _) =>
+        {
+            parameters[key] = false;
+            MarkDirty();
+            RefreshTriggerValidation();
+        };
+        AutomationProperties.SetName(check, label);
+        StackPanel wrapper = FieldWrapper(label);
+        wrapper.Children.Add(check);
+        return wrapper;
+    }
+
+    private FrameworkElement TriggerTextWithBrowse(string label, string key, JsonObject parameters,
+        bool browseFile)
+    {
+        TextBox textBox = new()
+        {
+            Text = PrivacyMasker.GetString(parameters, key),
+            Height = M15DesignSystem.FieldHeight,
+            MinHeight = M15DesignSystem.FieldHeight,
+            MaxHeight = M15DesignSystem.FieldHeight,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        textBox.TextChanged += (_, _) =>
+        {
+            parameters[key] = textBox.Text;
+            MarkDirty();
+            RefreshTriggerValidation();
+        };
+        Button browse = new()
+        {
+            Width = 32,
+            Height = 32,
+            MinWidth = 32,
+            Margin = new Thickness(6, 0, 0, 0),
+            Content = LucideIcons.Create("folder-open", 16,
+                (Brush)FindResource("TextSecondaryBrush"))
+        };
+        AutomationProperties.SetName(browse, browseFile ? "選擇程式" : "選擇資料夾");
+        browse.Click += (_, _) =>
+        {
+            if (browseFile)
+            {
+                Microsoft.Win32.OpenFileDialog dialog = new()
+                {
+                    Filter = "程式 (*.exe)|*.exe|所有檔案 (*.*)|*.*",
+                    CheckFileExists = true
+                };
+                if (dialog.ShowDialog(this) == true)
+                {
+                    textBox.Text = Path.GetFileName(dialog.FileName);
+                }
+            }
+            else
+            {
+                Microsoft.Win32.OpenFolderDialog dialog = new();
+                if (dialog.ShowDialog(this) == true)
+                {
+                    textBox.Text = dialog.FolderName;
+                }
+            }
+        };
+        DockPanel input = new();
+        DockPanel.SetDock(browse, Dock.Right);
+        input.Children.Add(browse);
+        input.Children.Add(textBox);
+        StackPanel wrapper = FieldWrapper(label);
+        wrapper.Children.Add(input);
+        AutomationProperties.SetName(textBox, label);
+        return wrapper;
+    }
+
+    private FrameworkElement TriggerWeekdaysField(JsonObject parameters)
+    {
+        string[] names = ["日", "一", "二", "三", "四", "五", "六"];
+        WrapPanel checks = new();
+        for (int day = 0; day < 7; day++)
+        {
+            int current = day;
+            bool selected = parameters["weekdays"] is JsonArray days &&
+                            days.Any(node => node?.ToString() == current.ToString());
+            CheckBox check = new()
+            {
+                Content = names[day],
+                IsChecked = selected,
+                Width = 30,
+                Margin = new Thickness(0, 0, 2, 0)
+            };
+            AutomationProperties.SetName(check, $"星期{names[day]}");
+            check.Checked += (_, _) => SetWeekday(parameters, current, true);
+            check.Unchecked += (_, _) => SetWeekday(parameters, current, false);
+            checks.Children.Add(check);
+        }
+        StackPanel wrapper = FieldWrapper("星期");
+        wrapper.Children.Add(checks);
+        return wrapper;
+    }
+
+    private FrameworkElement TriggerEventsField(JsonObject parameters)
+    {
+        string[][] choices = [["新增", "created"], ["修改", "changed"], ["刪除", "deleted"],
+            ["重新命名", "renamed"]];
+        WrapPanel checks = new();
+        foreach (string[] choice in choices)
+        {
+            string value = choice[1];
+            bool selected = parameters["events"] is not JsonArray events || events.Count == 0 ||
+                            events.Any(node => node?.ToString() == value);
+            CheckBox check = new()
+            {
+                Content = choice[0],
+                IsChecked = selected,
+                Width = 72
+            };
+            AutomationProperties.SetName(check, $"事件：{choice[0]}");
+            check.Checked += (_, _) => SetFolderEvent(parameters, value, true);
+            check.Unchecked += (_, _) => SetFolderEvent(parameters, value, false);
+            checks.Children.Add(check);
+        }
+        StackPanel wrapper = FieldWrapper("事件");
+        wrapper.Children.Add(checks);
+        return wrapper;
+    }
+
+    private StackPanel FieldWrapper(string label) => new()
+    {
+        Margin = new Thickness(0, 0, 0, 10),
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        Children =
+        {
+            new TextBlock
+            {
+                Text = label,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 4)
+            }
+        }
+    };
+
+    private void SetWeekday(JsonObject parameters, int day, bool selected)
+    {
+        int[] current = parameters["weekdays"] is JsonArray values
+            ? values.Select(node => int.TryParse(node?.ToString(), out int parsed) ? parsed : -1)
+                .Where(value => value is >= 0 and <= 6)
+                .ToArray()
+            : [];
+        int[] updated = selected
+            ? current.Append(day).Distinct().Order().ToArray()
+            : current.Where(value => value != day).ToArray();
+        parameters["weekdays"] = new JsonArray(updated
+            .Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
+        MarkDirty();
+        RefreshTriggerValidation();
+    }
+
+    private void SetFolderEvent(JsonObject parameters, string value, bool selected)
+    {
+        string[] current = parameters["events"] is JsonArray values
+            ? values.Select(node => node?.ToString() ?? "").Where(item => item.Length > 0).ToArray()
+            : [];
+        string[] updated = selected
+            ? current.Append(value).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
+            : current.Where(item => !item.Equals(value, StringComparison.OrdinalIgnoreCase)).ToArray();
+        parameters["events"] = new JsonArray(updated
+            .Select(item => (JsonNode?)JsonValue.Create(item)).ToArray());
+        MarkDirty();
+        RefreshTriggerValidation();
+    }
+
+    private void RefreshTriggerValidation()
+    {
+        ValidationResult result = RuleValidator.ValidateTriggerOnly(_model.Rule.Trigger,
+            combination => _controller.CanUseHotkey(combination, _model.Rule.Id),
+            _controller.Rules, _model.Rule);
+        if (_triggerErrorText is not null)
+        {
+            _triggerErrorText.Text = result.Errors.FirstOrDefault() ?? "";
+            AutomationProperties.SetName(_triggerErrorText,
+                result.Errors.FirstOrDefault() ?? "");
+        }
+        SaveButton.IsEnabled = HasSelectedTrigger && result.IsValid;
+        TestButton.IsEnabled = HasSelectedTrigger && result.IsValid;
+        if (result.Errors.Count > 0)
+        {
+            StatusMessageText.Text = result.Errors[0];
+        }
     }
 
     private FrameworkElement HotkeyEditor(JsonObject parameters)
@@ -526,6 +893,7 @@ public partial class RuleEditorWindow : Window
         {
             parameters["combination"] = textBox.Text;
             MarkDirty();
+            RefreshTriggerValidation();
         };
         Button record = new() { Content = "錄製按鍵", Margin = new Thickness(8, 0, 0, 0) };
         record.Click += (_, _) =>
@@ -698,8 +1066,15 @@ public partial class RuleEditorWindow : Window
 
     private void BuildTriggerPanel(string query)
     {
-        AddPanelCategory("觸發器", RuleTypes.TriggerTypes.Length);
-        foreach (string type in RuleTypes.TriggerTypes)
+        string[] filtered = RuleTypes.TriggerTypes.Where(type =>
+        {
+            string name = TriggerNames[type];
+            return query.Length == 0 ||
+                   name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                   type.Contains(query, StringComparison.OrdinalIgnoreCase);
+        }).ToArray();
+        AddPanelCategory("觸發器", filtered.Length);
+        foreach (string type in filtered)
         {
             string name = TriggerNames[type];
             string english = type switch
@@ -711,12 +1086,6 @@ public partial class RuleEditorWindow : Window
                 RuleTypes.Hotkey => "hotkey",
                 _ => type
             };
-            if (query.Length > 0 &&
-                !name.Contains(query, StringComparison.OrdinalIgnoreCase) &&
-                !english.Contains(query, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
             AddPanelItem(type, name, english,
                 (Brush)FindResource("TriggerCategoryBrush"),
                 (Brush)FindResource("TriggerCategoryTintBrush"),
@@ -818,6 +1187,8 @@ public partial class RuleEditorWindow : Window
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center
         };
+        AutomationProperties.SetName(countText, $"{category}搜尋結果 {count} 項");
+        AutomationProperties.SetLiveSetting(countText, AutomationLiveSetting.Polite);
         dock.Children.Add(countText);
         dock.Children.Add(new TextBlock
         {
@@ -867,14 +1238,14 @@ public partial class RuleEditorWindow : Window
                 string triggerType => LucideIcons.TriggerIcon(triggerType),
                 BlockCatalogItem catalogItem => LucideIcons.BlockIcon(catalogItem.Type),
                 _ => "layout-template"
-            }, 15, accent)
+            }, tag is string ? 18 : 15, accent)
         };
         content.Children.Add(tile);
         TextBlock nameText = new()
         {
             Text = name,
             FontSize = 14,
-            FontWeight = FontWeights.Medium,
+            FontWeight = tag is string ? FontWeights.SemiBold : FontWeights.Medium,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
@@ -908,7 +1279,7 @@ public partial class RuleEditorWindow : Window
         AutomationProperties.SetName(button,
             tag is BlockCatalogItem item
                 ? M15DesignSystem.PlusItemAutomationName(item)
-                : $"{name}，範本");
+                : $"{name}，{description}");
         PanelItemsPanel.Children.Add(button);
         return button;
     }
@@ -1234,8 +1605,12 @@ public partial class RuleEditorWindow : Window
                     ? $"已達 {BlockEditorModel.MaximumBlocks} 塊上限；請先移除積木。"
                     : "目前沒有觸發器。請先選擇觸發器，才會啟用加入積木。");
         }
-        SaveButton.IsEnabled = CanSaveOrRun;
-        TestButton.IsEnabled = CanSaveOrRun;
+        bool validTrigger = HasSelectedTrigger && RuleValidator.ValidateTriggerOnly(
+            _model.Rule.Trigger,
+            combination => _controller.CanUseHotkey(combination, _model.Rule.Id),
+            _controller.Rules, _model.Rule).IsValid;
+        SaveButton.IsEnabled = validTrigger;
+        TestButton.IsEnabled = validTrigger;
     }
 
     private void AddBlockButton_Click(object sender, RoutedEventArgs e)
@@ -1307,7 +1682,7 @@ public partial class RuleEditorWindow : Window
         {
             content.Children.Add(new TextBlock
             {
-                Text = TriggerNames[_model.Rule.Trigger.Type],
+                Text = TriggerNames.GetValueOrDefault(_model.Rule.Trigger.Type, "含新版觸發器"),
                 FontSize = 14,
                 FontWeight = FontWeights.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -1315,7 +1690,7 @@ public partial class RuleEditorWindow : Window
                 TextWrapping = TextWrapping.NoWrap
             });
             int chipIndex = 0;
-            foreach (string chipText in TriggerChips().Take(2))
+            foreach (string chipText in TriggerChips())
             {
                 int currentChipIndex = chipIndex++;
                 Button chip = new()
@@ -1412,7 +1787,8 @@ public partial class RuleEditorWindow : Window
         grid.Children.Add(actions);
         TriggerRowContent.Children.Add(grid);
         AutomationProperties.SetName(TriggerRow, HasSelectedTrigger
-            ? $"觸發器：{TriggerNames[_model.Rule.Trigger.Type]}"
+            ? $"觸發器，{TriggerNames.GetValueOrDefault(_model.Rule.Trigger.Type, "含新版觸發器")}，" +
+              $"{string.Join("，", TriggerChips())}，第 1 列"
             : "選擇觸發器");
     }
 
@@ -1465,8 +1841,8 @@ public partial class RuleEditorWindow : Window
         {
             return "觸發器：尚未選擇";
         }
-        string parameters = string.Join(" · ", TriggerChips().Take(2));
-        return $"觸發器：{TriggerNames[_model.Rule.Trigger.Type]} · {parameters}";
+        string parameters = string.Join(" · ", TriggerChips());
+        return $"觸發器：{TriggerNames.GetValueOrDefault(_model.Rule.Trigger.Type, "含新版觸發器")} · {parameters}";
     }
 
     private void BuildSequence(StackPanel panel, IReadOnlyList<StepDefinition> blocks,
@@ -3271,7 +3647,8 @@ public partial class RuleEditorWindow : Window
         _model.Rule.Name = NameTextBox.Text.Trim();
         RuleValidator.Normalize(_model.Rule);
         ValidationResult result = RuleValidator.Validate(_model.Rule,
-            combination => _controller.CanUseHotkey(combination, _model.Rule.Id), checkFileSystem);
+            combination => _controller.CanUseHotkey(combination, _model.Rule.Id), checkFileSystem,
+            _controller.Rules);
         _lastValidation = result;
         ShowValidation(result);
         return result;
@@ -3501,13 +3878,39 @@ public partial class RuleEditorWindow : Window
                 PrivacyMasker.GetString(parameters, "driveLetter")
             ],
             RuleTypes.Wifi => [PrivacyMasker.GetString(parameters, "ssids")],
-            RuleTypes.Time =>
-            [
-                PrivacyMasker.GetString(parameters, "time"),
-                WeekdaysText(parameters)
-            ],
             RuleTypes.App => [PrivacyMasker.GetString(parameters, "exeName")],
             RuleTypes.Hotkey => [PrivacyMasker.GetString(parameters, "combination")],
+            RuleTypes.ProcessStart or RuleTypes.ProcessStop =>
+                [$"程式：{PrivacyMasker.GetString(parameters, "processName")}"],
+            RuleTypes.Boot =>
+                [$"延遲：{PrivacyMasker.GetInt(parameters, "delaySeconds", 30)} 秒"],
+            RuleTypes.Idle when PrivacyMasker.GetString(parameters, "mode") == "end" =>
+                ["模式：結束閒置"],
+            RuleTypes.Idle =>
+            [
+                "模式：開始閒置",
+                $"門檻：{PrivacyMasker.GetInt(parameters, "thresholdMinutes", 10)} 分鐘"
+            ],
+            RuleTypes.SessionLock =>
+                [PrivacyMasker.GetString(parameters, "mode") == "unlock" ? "模式：解鎖" : "模式：鎖定"],
+            RuleTypes.AudioDevice =>
+                [PrivacyMasker.GetString(parameters, "mode") == "disconnect" ? "模式：移除" : "模式：連接"],
+            RuleTypes.PowerSource =>
+                [PrivacyMasker.GetString(parameters, "mode") == "battery" ? "模式：改用電池" : "模式：接上 AC"],
+            RuleTypes.FolderChange => FolderChips(parameters),
+            RuleTypes.Time =>
+            [
+                PrivacyMasker.GetString(parameters, "mode") switch
+                {
+                    "once" => "模式：一次",
+                    "weekly" => "模式：每週",
+                    _ => "模式：每天"
+                },
+                $"時間：{PrivacyMasker.GetString(parameters, "time")}",
+                PrivacyMasker.GetString(parameters, "mode") == "once"
+                    ? $"日期：{PrivacyMasker.GetString(parameters, "date")}"
+                    : $"星期：{WeekdayLabels(parameters)}"
+            ],
             _ => []
         };
         List<string> chips = values.Where(value => !string.IsNullOrWhiteSpace(value))
@@ -3523,6 +3926,13 @@ public partial class RuleEditorWindow : Window
                 RuleTypes.Time => "指定時間",
                 RuleTypes.App => "指定程式",
                 RuleTypes.Hotkey => "指定快捷鍵",
+                RuleTypes.ProcessStart or RuleTypes.ProcessStop => "指定程式",
+                RuleTypes.Boot => "Windows 開機後",
+                RuleTypes.Idle => "閒置狀態",
+                RuleTypes.SessionLock => "鎖定或解鎖",
+                RuleTypes.AudioDevice => "預設音訊裝置",
+                RuleTypes.PowerSource => "電源來源",
+                RuleTypes.FolderChange => "資料夾",
                 _ => "參數"
             });
         }
@@ -3536,6 +3946,14 @@ public partial class RuleEditorWindow : Window
         RuleTypes.Time => "到指定時間與星期時觸發",
         RuleTypes.App => "程式進入前景或出現視窗時觸發",
         RuleTypes.Hotkey => "按下全域快捷鍵時觸發",
+        RuleTypes.ProcessStart => "程式開始執行時觸發",
+        RuleTypes.ProcessStop => "程式結束時觸發",
+        RuleTypes.Boot => "Windows 開機後延遲觸發",
+        RuleTypes.Idle => "進入或結束閒置時觸發",
+        RuleTypes.SessionLock => "工作階段鎖定或解鎖時觸發",
+        RuleTypes.AudioDevice => "預設播放裝置連接或移除時觸發",
+        RuleTypes.PowerSource => "接上電源或改用電池時觸發",
+        RuleTypes.FolderChange => "資料夾內容變動時觸發",
         _ => "選擇觸發器"
     };
 
@@ -3666,12 +4084,27 @@ public partial class RuleEditorWindow : Window
         RuleTypes.Wifi => new JsonObject { ["ssids"] = "" },
         RuleTypes.Time => new JsonObject
         {
+            ["mode"] = "daily",
             ["time"] = DateTime.Now.AddMinutes(2).ToString("HH:mm"),
             ["weekdays"] = new JsonArray(Enumerable.Range(0, 7)
                 .Select(day => (JsonNode?)JsonValue.Create(day)).ToArray())
         },
         RuleTypes.App => new JsonObject { ["exeName"] = "notepad.exe" },
         RuleTypes.Hotkey => new JsonObject { ["combination"] = "Ctrl+Alt+T" },
+        RuleTypes.ProcessStart or RuleTypes.ProcessStop =>
+            new JsonObject { ["processName"] = "notepad.exe" },
+        RuleTypes.Boot => new JsonObject { ["delaySeconds"] = 30 },
+        RuleTypes.Idle => new JsonObject { ["mode"] = "start", ["thresholdMinutes"] = 10 },
+        RuleTypes.SessionLock => new JsonObject { ["mode"] = "lock" },
+        RuleTypes.AudioDevice => new JsonObject { ["mode"] = "connect" },
+        RuleTypes.PowerSource => new JsonObject { ["mode"] = "ac" },
+        RuleTypes.FolderChange => new JsonObject
+        {
+            ["path"] = "",
+            ["filter"] = "*.*",
+            ["includeSubdirectories"] = false,
+            ["events"] = new JsonArray("created", "changed", "deleted", "renamed")
+        },
         _ => new JsonObject()
     };
 
@@ -3682,6 +4115,50 @@ public partial class RuleEditorWindow : Window
             return "0,1,2,3,4,5,6";
         }
         return string.Join(",", days.Select(day => day?.ToString() ?? ""));
+    }
+
+    private static string[] FolderChips(JsonObject parameters)
+    {
+        string path = PrivacyMasker.GetString(parameters, "path");
+        bool include = false;
+        try
+        {
+            include = parameters["includeSubdirectories"]?.GetValue<bool>() == true;
+        }
+        catch (InvalidOperationException)
+        {
+        }
+        string[] events = parameters["events"] is JsonArray array
+            ? array.Select(node => node?.ToString() switch
+            {
+                "created" => "新增",
+                "changed" => "修改",
+                "deleted" => "刪除",
+                "renamed" => "重新命名",
+                _ => ""
+            }).Where(value => value.Length > 0).ToArray()
+            : ["新增", "修改", "刪除", "重新命名"];
+        return new[]
+        {
+            $"資料夾：{path}",
+            $"篩選：{PrivacyMasker.GetString(parameters, "filter")}",
+            include ? "含子資料夾" : "不含子資料夾",
+            $"事件：{string.Join('／', events)}"
+        }.Where(value => !value.EndsWith("：", StringComparison.Ordinal)).ToArray();
+    }
+
+    private static string WeekdayLabels(JsonObject parameters)
+    {
+        string[] names = ["日", "一", "二", "三", "四", "五", "六"];
+        if (parameters["weekdays"] is not JsonArray days || days.Count == 0)
+        {
+            return "每天";
+        }
+        return string.Join('、', days.Select(node =>
+                int.TryParse(node?.ToString(), out int day) && day is >= 0 and <= 6
+                    ? names[day]
+                    : "")
+            .Where(value => value.Length > 0));
     }
 
     private static JsonArray ParseWeekdays(string text) => new(

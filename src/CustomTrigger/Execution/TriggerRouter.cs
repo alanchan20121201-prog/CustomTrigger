@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
+using CustomTrigger.Infrastructure;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
 
@@ -10,15 +11,17 @@ public sealed class TriggerRouter
     private readonly Func<IReadOnlyList<Rule>> _rulesProvider;
     private readonly RuleExecutionService _executionService;
     private readonly Func<bool>? _isPaused;
+    private readonly TriggerStateStore? _stateStore;
     private readonly ConcurrentDictionary<string, DateTimeOffset> _lastAccepted = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _lastSeen = new();
 
     public TriggerRouter(Func<IReadOnlyList<Rule>> rulesProvider, RuleExecutionService executionService,
-        Func<bool>? isPaused = null)
+        Func<bool>? isPaused = null, TriggerStateStore? stateStore = null)
     {
         _rulesProvider = rulesProvider;
         _executionService = executionService;
         _isPaused = isPaused;
+        _stateStore = stateStore;
     }
 
     public async Task<IReadOnlyList<RunRecord>> DispatchAsync(TriggerEvent triggerEvent,
@@ -30,11 +33,14 @@ public sealed class TriggerRouter
         }
 
         List<Rule> matches = _rulesProvider()
-            .Where(rule => rule.Enabled && Matches(rule, triggerEvent))
+            .Where(rule => rule.Enabled &&
+                           (triggerEvent.TargetRuleId is null ||
+                            rule.Id.Equals(triggerEvent.TargetRuleId, StringComparison.OrdinalIgnoreCase)) &&
+                           (triggerEvent.IsSkipped || Matches(rule, triggerEvent)))
             .OrderBy(rule => rule.Steps.Any(step => step.Type == RuleTypes.LockScreen) ? 1 : 0)
             .ToList();
 
-        List<RunRecord> results = [];
+        List<Task<RunRecord>> pending = [];
         foreach (Rule rule in matches)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -49,24 +55,34 @@ public sealed class TriggerRouter
 
             if (_executionService.IsRuleBusy(rule.Id))
             {
-                results.Add(_executionService.RecordSkipped(rule, triggerEvent, "busy"));
+                pending.Add(Task.FromResult(
+                    _executionService.RecordSkipped(rule, triggerEvent, "busy")));
                 continue;
             }
 
             int cooldown = GetCooldown(rule);
             string cooldownKey = $"{rule.Id}|{triggerEvent.TriggerType}";
-            if (_lastAccepted.TryGetValue(cooldownKey, out DateTimeOffset accepted) &&
+            bool pairedAudioSwitch = triggerEvent.TriggerType == RuleTypes.AudioDevice &&
+                                     triggerEvent.Data["pairedTransition"]?.GetValue<bool>() == true;
+            if (!pairedAudioSwitch &&
+                _lastAccepted.TryGetValue(cooldownKey, out DateTimeOffset accepted) &&
                 now - accepted < TimeSpan.FromSeconds(cooldown))
             {
+                pending.Add(Task.FromResult(
+                    _executionService.RecordSkipped(rule, triggerEvent, "cooldown")));
                 continue;
             }
 
+            if (!AcceptStateTransition(rule, triggerEvent))
+            {
+                continue;
+            }
             _lastAccepted[cooldownKey] = now;
-            results.Add(await _executionService.ExecuteAsync(rule.Clone(), triggerEvent, cancellationToken)
-                .ConfigureAwait(false));
+            _stateStore?.Update(rule.Id, state => state.LastFiredAtUtc = now.ToUniversalTime());
+            pending.Add(_executionService.ExecuteAsync(rule.Clone(), triggerEvent, cancellationToken));
         }
 
-        return results;
+        return await Task.WhenAll(pending).ConfigureAwait(false);
     }
 
     private static bool Matches(Rule rule, TriggerEvent triggerEvent)
@@ -122,14 +138,126 @@ public sealed class TriggerRouter
                 return expectedParsed && actualParsed && expected is not null && actual is not null &&
                        expected.Modifiers == actual.Modifiers && expected.VirtualKey == actual.VirtualKey;
             }
+            case RuleTypes.ProcessStart:
+            case RuleTypes.ProcessStop:
+                return string.Equals(NormalizeProcessName(ReadString(parameters, "processName")),
+                    NormalizeProcessName(ReadString(data, "processName")),
+                    StringComparison.OrdinalIgnoreCase);
+            case RuleTypes.Boot:
+                return true;
+            case RuleTypes.Idle:
+                return ReadString(parameters, "mode") switch
+                {
+                    "start" => ReadString(data, "phase") == "idle",
+                    "end" => ReadString(data, "phase") == "active",
+                    _ => false
+                };
+            case RuleTypes.SessionLock:
+                return ReadString(parameters, "mode") switch
+                {
+                    "lock" => ReadString(data, "state") == "locked",
+                    "unlock" => ReadString(data, "state") == "unlocked",
+                    _ => false
+                };
+            case RuleTypes.AudioDevice:
+                return ReadString(parameters, "mode") == ReadString(data, "transition");
+            case RuleTypes.PowerSource:
+                return ReadString(parameters, "mode") == ReadString(data, "source");
+            case RuleTypes.FolderChange:
+            {
+                string expectedPath = ReadString(parameters, "path");
+                string actualPath = ReadString(data, "path");
+                if (!string.Equals(Path.GetFullPath(expectedPath), Path.GetFullPath(actualPath),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+                string change = ReadString(data, "event");
+                return parameters["events"] is JsonArray events &&
+                       events.Any(node => string.Equals(node?.ToString(), change,
+                           StringComparison.OrdinalIgnoreCase));
+            }
             default:
                 return false;
         }
     }
 
+    private bool AcceptStateTransition(Rule rule, TriggerEvent triggerEvent)
+    {
+        if (_stateStore is null)
+        {
+            return true;
+        }
+        TriggerRuntimeState state = _stateStore.Get(rule.Id);
+        string value = triggerEvent.DeduplicationKey;
+        switch (triggerEvent.TriggerType)
+        {
+            case RuleTypes.Time:
+                if (string.Equals(state.LastTimeKey, value, StringComparison.Ordinal))
+                {
+                    return false;
+                }
+                _stateStore.Update(rule.Id, current => current.LastTimeKey = value);
+                return true;
+            case RuleTypes.Boot:
+                if (string.Equals(state.LastBootId, value, StringComparison.Ordinal))
+                {
+                    return false;
+                }
+                _stateStore.Update(rule.Id, current => current.LastBootId = value);
+                return true;
+            case RuleTypes.Idle:
+            {
+                string phase = triggerEvent.Data["phase"]?.ToString() ?? "";
+                if (string.Equals(state.IdlePhase, phase, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+                _stateStore.Update(rule.Id, current => current.IdlePhase = phase);
+                return true;
+            }
+            case RuleTypes.SessionLock:
+            {
+                string lockState = triggerEvent.Data["state"]?.ToString() ?? "";
+                if (string.Equals(state.LastLockState, lockState, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+                _stateStore.Update(rule.Id, current => current.LastLockState = lockState);
+                return true;
+            }
+            case RuleTypes.AudioDevice:
+            {
+                string deviceId = triggerEvent.Data["deviceId"]?.ToString() ?? "";
+                bool same = string.Equals(state.LastAudioDeviceId, deviceId, StringComparison.Ordinal);
+                if (same && triggerEvent.Data["transition"]?.ToString() == "connect")
+                {
+                    return false;
+                }
+                _stateStore.Update(rule.Id, current =>
+                    current.LastAudioDeviceId = triggerEvent.Data["transition"]?.ToString() == "disconnect"
+                        ? null
+                        : deviceId);
+                return true;
+            }
+            case RuleTypes.PowerSource:
+            {
+                string source = triggerEvent.Data["source"]?.ToString() ?? "";
+                if (string.Equals(state.LastPowerSource, source, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+                _stateStore.Update(rule.Id, current => current.LastPowerSource = source);
+                return true;
+            }
+            default:
+                return true;
+        }
+    }
+
     private static int GetCooldown(Rule rule)
     {
-        if (rule.Trigger.CooldownSeconds > 0)
+        if (rule.Trigger.CooldownSeconds >= 0)
         {
             return rule.Trigger.CooldownSeconds;
         }
@@ -139,6 +267,8 @@ public sealed class TriggerRouter
             RuleTypes.Wifi => 60,
             RuleTypes.App => 60,
             RuleTypes.Hotkey => 1,
+            RuleTypes.Time or RuleTypes.Boot => 0,
+            RuleTypes.FolderChange => 30,
             _ => 60
         };
     }
@@ -152,8 +282,16 @@ public sealed class TriggerRouter
             RuleTypes.Time => TimeSpan.FromSeconds(1),
             RuleTypes.App => TimeSpan.FromMilliseconds(500),
             RuleTypes.Hotkey => TimeSpan.FromMilliseconds(500),
+            RuleTypes.ProcessStart or RuleTypes.ProcessStop => TimeSpan.FromMilliseconds(500),
+            RuleTypes.FolderChange => TimeSpan.FromSeconds(5),
             _ => TimeSpan.FromMilliseconds(500)
         };
+    }
+
+    private static string NormalizeProcessName(string value)
+    {
+        string name = Path.GetFileName(value.Trim());
+        return Path.GetExtension(name).Length == 0 ? name + ".exe" : name;
     }
 
     private static string ReadString(JsonObject obj, string key)

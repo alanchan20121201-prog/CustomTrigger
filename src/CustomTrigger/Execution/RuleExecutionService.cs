@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using CustomTrigger.Actions;
 using CustomTrigger.Editing;
+using CustomTrigger.Infrastructure;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
 
@@ -19,19 +20,35 @@ public sealed class RuleExecutionService
     private readonly IUserPromptService _promptService;
     private readonly RunLogStore _logStore;
     private readonly SettingsModel _settings;
-    private readonly SemaphoreSlim _globalActionGate = new(1, 1);
+    private readonly FifoAsyncLock _globalActionGate = new();
     private readonly ConcurrentDictionary<string, byte> _inFlight = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> _runCancellations =
+        new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, string> _activeRunByRule =
+        new(StringComparer.OrdinalIgnoreCase);
+    private readonly SemaphoreSlim _runGate;
+    private readonly RunCheckpointStore? _checkpointStore;
+    private readonly Func<DateTimeOffset> _now;
+    private readonly bool _legacySerialization;
+    private int _queuedRuns;
+    private int _waitingRuns;
     private long _runSequence;
 
     public RuleExecutionService(IStepActionRunner actionRunner,
         IConfirmationService confirmationService, RunLogStore logStore, SettingsModel settings,
-        IUserPromptService? promptService = null)
+        IUserPromptService? promptService = null, AppPaths? paths = null,
+        Func<DateTimeOffset>? nowProvider = null)
     {
         _actionRunner = actionRunner;
         _confirmationService = confirmationService;
         _logStore = logStore;
         _settings = settings;
         _promptService = promptService ?? new AllowUserPromptService();
+        _checkpointStore = paths is null ? null : new RunCheckpointStore(paths);
+        _legacySerialization = paths is null;
+        _now = nowProvider ?? (() => DateTimeOffset.Now);
+        int parallel = Math.Clamp(settings.MaxParallelRunning, 1, 5);
+        _runGate = new SemaphoreSlim(parallel, parallel);
     }
 
     public TimeSpan StepTimeout { get; init; } = TimeSpan.FromSeconds(15);
@@ -44,9 +61,44 @@ public sealed class RuleExecutionService
 
     public bool IsRuleBusy(string ruleId) => _inFlight.ContainsKey(ruleId);
 
+    public bool CancelRun(string runId)
+    {
+        if (!_runCancellations.TryGetValue(runId, out CancellationTokenSource? cancellation))
+        {
+            return false;
+        }
+        cancellation.Cancel();
+        return true;
+    }
+
+    public string? ActiveRunId(string ruleId) =>
+        _activeRunByRule.TryGetValue(ruleId, out string? runId) ? runId : null;
+
+    public int WaitingRunCount => Volatile.Read(ref _waitingRuns);
+
+    public int CancelAllRuns()
+    {
+        int cancelled = 0;
+        foreach (string runId in _runCancellations.Keys)
+        {
+            if (CancelRun(runId))
+            {
+                cancelled++;
+            }
+        }
+        return cancelled;
+    }
+
     public async Task<RunRecord> ExecuteAsync(Rule rule, TriggerEvent triggerEvent,
         CancellationToken cancellationToken = default)
     {
+        if (Volatile.Read(ref _waitingRuns) >= _settings.MaxParallelWaiting)
+        {
+            RunRecord waitingCap = CreateSkippedRecord(rule, triggerEvent, "busy");
+            TryAppend(waitingCap);
+            Publish(rule, waitingCap);
+            return waitingCap;
+        }
         if (!_inFlight.TryAdd(rule.Id, 0))
         {
             RunRecord busy = CreateSkippedRecord(rule, triggerEvent, "busy");
@@ -55,14 +107,42 @@ public sealed class RuleExecutionService
             return busy;
         }
 
+        if (Interlocked.Increment(ref _queuedRuns) > _runGate.CurrentCount + _settings.QueueLimit)
+        {
+            Interlocked.Decrement(ref _queuedRuns);
+            RunRecord saturated = CreateSkippedRecord(rule, triggerEvent, "busy");
+            TryAppend(saturated);
+            Publish(rule, saturated);
+            _inFlight.TryRemove(rule.Id, out _);
+            return saturated;
+        }
+
         bool gateAcquired = false;
+        bool dequeued = false;
+        bool legacyGateAcquired = false;
+        RunLease? runLease = null;
+        string runId = "";
+        using CancellationTokenSource runCancellation =
+            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
-            await _globalActionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await _runGate.WaitAsync(runCancellation.Token).ConfigureAwait(false);
             gateAcquired = true;
-            return await ExecuteCoreAsync(rule, triggerEvent, cancellationToken).ConfigureAwait(false);
+            runLease = new RunLease(_runGate);
+            Interlocked.Decrement(ref _queuedRuns);
+            dequeued = true;
+            runId = NewRunId(_now());
+            _activeRunByRule[rule.Id] = runId;
+            _runCancellations[runId] = runCancellation;
+            if (_legacySerialization)
+            {
+                await _globalActionGate.WaitAsync(runCancellation.Token).ConfigureAwait(false);
+                legacyGateAcquired = true;
+            }
+            return await ExecuteCoreAsync(rule, triggerEvent, runCancellation.Token, runId, runLease)
+                .ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (runCancellation.IsCancellationRequested)
         {
             RunRecord cancelled = CreateCancelledRecord(rule, triggerEvent, "cancelled");
             TryAppend(cancelled);
@@ -72,6 +152,20 @@ public sealed class RuleExecutionService
         finally
         {
             if (gateAcquired)
+            {
+                runLease?.Release();
+                if (!dequeued && _queuedRuns > 0)
+                {
+                    Interlocked.Decrement(ref _queuedRuns);
+                }
+            }
+            if (runId.Length > 0)
+            {
+                _activeRunByRule.TryRemove(rule.Id, out _);
+                _runCancellations.TryRemove(runId, out _);
+                _checkpointStore?.Delete(runId);
+            }
+            if (legacyGateAcquired)
             {
                 _globalActionGate.Release();
             }
@@ -88,6 +182,164 @@ public sealed class RuleExecutionService
                 Source = "manual",
                 DeduplicationKey = "manual"
             }, cancellationToken);
+    }
+
+    public async Task<RunRecord> ResumeFromCheckpointAsync(Rule rule, RunCheckpoint checkpoint,
+        CancellationToken cancellationToken = default)
+    {
+        if (_checkpointStore is null || !_inFlight.TryAdd(rule.Id, 0))
+        {
+            return RecordInterrupted(checkpoint, "busy");
+        }
+
+        using CancellationTokenSource runCancellation =
+            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _runCancellations[checkpoint.RunId] = runCancellation;
+        _activeRunByRule[rule.Id] = checkpoint.RunId;
+        RunLease? runLease = null;
+        bool countedWaiting = false;
+        try
+        {
+            DateTimeOffset now = _now();
+            DateTimeOffset? due = checkpoint.DueAtUtc?.ToLocalTime();
+            if (due > now)
+            {
+                if (Volatile.Read(ref _waitingRuns) >= _settings.MaxParallelWaiting)
+                {
+                    return RecordInterrupted(checkpoint, "busy");
+                }
+                Interlocked.Increment(ref _waitingRuns);
+                countedWaiting = true;
+                try
+                {
+                    await Task.Delay(due.Value - now, runCancellation.Token).ConfigureAwait(false);
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref _waitingRuns);
+                    countedWaiting = false;
+                }
+            }
+            await _runGate.WaitAsync(runCancellation.Token).ConfigureAwait(false);
+            runLease = new RunLease(_runGate);
+
+            RunRecord record = new()
+            {
+                Ts = now,
+                RunId = checkpoint.RunId,
+                RuleId = rule.Id,
+                RuleName = rule.Name,
+                Trigger = checkpoint.TriggerType,
+                Source = string.IsNullOrWhiteSpace(checkpoint.Source) ? "resume" : checkpoint.Source,
+                Result = RunResults.Failed,
+                TotalSteps = BlockEditorModel.CountBlocks(rule.Blocks),
+                Late = checkpoint.Late || (due is DateTimeOffset dueValue && dueValue < _now()),
+                ScheduledAt = checkpoint.ScheduledAt,
+                DiscoveredAt = checkpoint.DiscoveredAt?.ToString("O"),
+                ResumeCount = checkpoint.ResumeCount + 1,
+                Steps = checkpoint.CompletedSteps.Select(step => new StepRunRecord
+                {
+                    Id = step.Id,
+                    Type = step.Type,
+                    Result = step.Result,
+                    DurationMs = step.DurationMs,
+                    Summary = step.Summary,
+                    Output = step.Output,
+                    ErrorCode = step.ErrorCode,
+                    Error = step.Error,
+                    Iteration = step.Iteration,
+                    CurrentIndex = step.CurrentIndex,
+                    CurrentItem = step.CurrentItem
+                }).ToList()
+            };
+            record.CompletedSteps = record.Steps.Count(step => step.Result == StepResults.Ok);
+            if (checkpoint.Stack.Count == 0)
+            {
+                checkpoint.Stack = [new CheckpointFrame
+                {
+                    SequenceKind = "root",
+                    Index = -1,
+                    Remaining = rule.Blocks.Count
+                }];
+            }
+            ExecutionContext context = new()
+            {
+                Lease = runLease,
+                CheckpointFrames = checkpoint.Stack.Select(CloneFrame).ToList()
+            };
+            checkpoint.State = "running";
+            _checkpointStore.Save(checkpoint);
+            SequenceOutcome outcome = await ResumeContinuationAsync(rule, record, context,
+                runCancellation.Token).ConfigureAwait(false);
+            FinalizeRecord(record, outcome);
+            record.FinishedAt = _now();
+            TryAppend(record);
+            Publish(rule, record);
+            return record;
+        }
+        catch (OperationCanceledException)
+        {
+            RunRecord cancelled = new()
+            {
+                Ts = _now(),
+                RunId = checkpoint.RunId,
+                RuleId = rule.Id,
+                RuleName = rule.Name,
+                Trigger = checkpoint.TriggerType,
+                Source = checkpoint.Source,
+                Result = RunResults.Cancelled,
+                SkippedReason = "cancelled",
+                ResumeCount = checkpoint.ResumeCount,
+                TotalSteps = BlockEditorModel.CountBlocks(rule.Blocks),
+                FinishedAt = _now()
+            };
+            TryAppend(cancelled);
+            Publish(rule, cancelled);
+            return cancelled;
+        }
+        finally
+        {
+            runLease?.Release();
+            _runCancellations.TryRemove(checkpoint.RunId, out _);
+            _activeRunByRule.TryRemove(rule.Id, out _);
+            if (countedWaiting)
+            {
+                Interlocked.Decrement(ref _waitingRuns);
+            }
+            _checkpointStore.Delete(checkpoint.RunId);
+            _inFlight.TryRemove(rule.Id, out _);
+        }
+    }
+
+    public RunRecord RecordInterrupted(RunCheckpoint checkpoint, string reason)
+    {
+        RunRecord record = new()
+        {
+            Ts = _now(),
+            RunId = checkpoint.RunId,
+            RuleId = checkpoint.RuleId,
+            RuleName = checkpoint.RuleName,
+            Trigger = checkpoint.TriggerType,
+            Source = checkpoint.Source,
+            Result = RunResults.Interrupted,
+            SkippedReason = reason,
+            Late = checkpoint.Late,
+            ResumeCount = checkpoint.ResumeCount,
+            ScheduledAt = checkpoint.ScheduledAt,
+            DiscoveredAt = checkpoint.DiscoveredAt?.ToString("O")
+            ,
+            FinishedAt = _now()
+        };
+        TryAppend(record);
+        Rule placeholder = new()
+        {
+            Id = checkpoint.RuleId,
+            Name = checkpoint.RuleName,
+            Trigger = new TriggerDefinition { Type = checkpoint.TriggerType }
+        };
+        Publish(placeholder, record);
+        _checkpointStore?.Delete(checkpoint.RunId);
+        return record;
     }
 
     public RunRecord RecordSkipped(Rule rule, TriggerEvent triggerEvent, string reason)
@@ -114,7 +366,8 @@ public sealed class RuleExecutionService
             SkippedReason = "missed",
             ScheduledAt = $"{date:yyyy-MM-dd}T{configuredTime}:00{discoveredAt:zzz}",
             DiscoveredAt = discoveredAt.ToString("O"),
-            TotalSteps = BlockEditorModel.CountBlocks(rule.Blocks)
+            TotalSteps = BlockEditorModel.CountBlocks(rule.Blocks),
+            FinishedAt = discoveredAt
         };
         TryAppend(record);
         Publish(rule, record);
@@ -122,13 +375,13 @@ public sealed class RuleExecutionService
     }
 
     private async Task<RunRecord> ExecuteCoreAsync(Rule rule, TriggerEvent triggerEvent,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string runId, RunLease runLease)
     {
-        DateTimeOffset startedAt = DateTimeOffset.Now;
+        DateTimeOffset startedAt = _now();
         RunRecord record = new()
         {
             Ts = _settings.LogTimestamp ? startedAt : null,
-            RunId = NewRunId(startedAt),
+            RunId = runId,
             RuleId = rule.Id,
             RuleName = rule.Name,
             Trigger = triggerEvent.TriggerType,
@@ -144,6 +397,7 @@ public sealed class RuleExecutionService
         if (triggerEvent.IsSkipped)
         {
             record.Result = RunResults.Skipped;
+            record.FinishedAt = _now();
             TryAppend(record);
             Publish(rule, record);
             return record;
@@ -153,6 +407,7 @@ public sealed class RuleExecutionService
         if (!validation.IsValid)
         {
             record.Result = RunResults.Failed;
+            record.FinishedAt = _now();
             record.SkippedReason = string.Join("；", validation.Errors);
             record.Steps.Add(new StepRunRecord
             {
@@ -167,9 +422,20 @@ public sealed class RuleExecutionService
             return record;
         }
 
-        ExecutionContext context = new();
+        ExecutionContext context = new()
+        {
+            Lease = runLease,
+            CheckpointFrames =
+            [
+                new CheckpointFrame
+                {
+                    SequenceKind = "root",
+                    Remaining = rule.Blocks.Count
+                }
+            ]
+        };
         SequenceOutcome outcome = await ExecuteSequenceAsync(rule, rule.Blocks, record, context,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken, startIndex: 0, frame: context.CheckpointFrames[0]).ConfigureAwait(false);
         record.CompletedSteps = record.Steps.Count(step => step.Result == StepResults.Ok);
         record.Result = outcome.Kind switch
         {
@@ -184,6 +450,7 @@ public sealed class RuleExecutionService
         {
             record.SkippedReason = outcome.Reason;
         }
+        record.FinishedAt = _now();
         TryAppend(record);
         Publish(rule, record);
         return record;
@@ -191,11 +458,35 @@ public sealed class RuleExecutionService
 
     private async Task<SequenceOutcome> ExecuteSequenceAsync(Rule rule,
         IReadOnlyList<StepDefinition> blocks, RunRecord record, ExecutionContext context,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, int startIndex = 0, CheckpointFrame? frame = null)
     {
-        for (int index = 0; index < blocks.Count; index++)
+        bool ownsFrame = frame is not null &&
+                         !context.CheckpointFrames.Contains(frame);
+        if (ownsFrame)
         {
+            context.CheckpointFrames.Add(frame!);
+        }
+        try
+        {
+        for (int index = startIndex; index < blocks.Count; index++)
+        {
+            if (frame is not null)
+            {
+                frame.Index = index;
+                frame.Remaining = Math.Max(0, blocks.Count - index - 1);
+            }
             cancellationToken.ThrowIfCancellationRequested();
+            if (_now() - record.Ts is { } elapsed &&
+                elapsed > TimeSpan.FromMinutes(_settings.RunLimitMinutes))
+            {
+                record.SkippedReason = "run_limit";
+                return SequenceOutcome.Stopped;
+            }
+            if (++context.ExecutedBlocks > _settings.BlockLimit)
+            {
+                record.SkippedReason = "block_limit";
+                return SequenceOutcome.Stopped;
+            }
             StepDefinition block = blocks[index];
             if (!RuleTypes.StepTypes.Contains(block.Type))
             {
@@ -206,7 +497,8 @@ public sealed class RuleExecutionService
 
             SequenceOutcome outcome = block.Type switch
             {
-                RuleTypes.Wait => await WaitAsync(block, cancellationToken).ConfigureAwait(false),
+                RuleTypes.Wait => await WaitAsync(rule, block, index, blocks.Count, record, context,
+                    cancellationToken).ConfigureAwait(false),
                 RuleTypes.Repeat => await ExecuteRepeatAsync(rule, block, record, context,
                     cancellationToken).ConfigureAwait(false),
                 RuleTypes.ForEach => await ExecuteForEachAsync(rule, block, record, context,
@@ -220,7 +512,7 @@ public sealed class RuleExecutionService
                 RuleTypes.Skip => AddAndReturn(block, record, StepResults.Skipped,
                     summary: "跳過本輪剩餘積木", outcome: SequenceOutcome.SkipIteration,
                     errorCode: "skip_iteration"),
-                RuleTypes.Dialog => await ExecuteDialogAsync(block, record, context,
+                RuleTypes.Dialog => await ExecuteDialogAsync(rule, block, record, context,
                     cancellationToken).ConfigureAwait(false),
                 _ => await ExecuteActionBlockAsync(rule, block, record, context,
                     cancellationToken).ConfigureAwait(false)
@@ -242,17 +534,35 @@ public sealed class RuleExecutionService
                 }
                 context.HasFailure = true;
             }
+            record.CompletedSteps = record.Steps.Count(step => step.Result == StepResults.Ok);
+            SaveCheckpoint(rule, record, context, "running", null, dueAtUtc: null);
             if (index < blocks.Count - 1 && StepInterval > TimeSpan.Zero)
             {
                 await Task.Delay(StepInterval, cancellationToken).ConfigureAwait(false);
             }
         }
         return context.HasFailure ? SequenceOutcome.Failed : SequenceOutcome.Success;
+        }
+        finally
+        {
+            if (ownsFrame && frame is not null)
+            {
+                context.CheckpointFrames.Remove(frame);
+            }
+        }
     }
 
     private async Task<SequenceOutcome> ExecuteActionBlockAsync(Rule rule, StepDefinition block,
         RunRecord record, ExecutionContext context, CancellationToken cancellationToken)
     {
+        SaveCheckpoint(rule, record, context, "inAction", block.Id, dueAtUtc: null);
+        bool serialize = !_legacySerialization && IsMutexAction(block);
+        if (serialize)
+        {
+            await _globalActionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        try
+        {
         if (NeedsConfirmation(block))
         {
             bool confirmed;
@@ -350,13 +660,41 @@ public sealed class RuleExecutionService
             return SequenceOutcome.Failed;
         }
         return SequenceOutcome.Success;
+        }
+        finally
+        {
+            if (serialize)
+            {
+                _globalActionGate.Release();
+            }
+        }
     }
 
-    private async Task<SequenceOutcome> WaitAsync(StepDefinition block,
+    private static bool IsMutexAction(StepDefinition block) =>
+        block.Type is RuleTypes.LockScreen or RuleTypes.Power or RuleTypes.Mute;
+
+    private async Task<SequenceOutcome> WaitAsync(Rule rule, StepDefinition block, int index,
+        int sequenceCount, RunRecord record, ExecutionContext context,
         CancellationToken cancellationToken)
     {
         int seconds = Math.Clamp(PrivacyMasker.GetInt(block.Params, "seconds", 5), 1, 43200);
-        await Task.Delay(TimeSpan.FromSeconds(seconds), cancellationToken).ConfigureAwait(false);
+        DateTimeOffset dueAt = _now().AddSeconds(seconds);
+        SaveCheckpoint(rule, record, context, "waiting", block.Id, dueAt.ToUniversalTime());
+        Interlocked.Increment(ref _waitingRuns);
+        context.Lease?.Release();
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(seconds), cancellationToken).ConfigureAwait(false);
+            if (context.Lease is not null)
+            {
+                await context.Lease.AcquireAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _waitingRuns);
+        }
+        SaveCheckpoint(rule, record, context, "running", null, null);
         return SequenceOutcome.Success;
     }
 
@@ -369,7 +707,13 @@ public sealed class RuleExecutionService
             int skippedBefore = record.Steps.Count(step => step.Result == StepResults.Skipped);
             ExecutionContext child = context.CreateLoop(iteration, null, null);
             SequenceOutcome outcome = await ExecuteSequenceAsync(rule, block.Body, record, child,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, frame: new CheckpointFrame
+                {
+                    SequenceKind = "repeat",
+                    ParentBlockId = block.Id,
+                    Iteration = iteration,
+                    Remaining = count - iteration
+                }).ConfigureAwait(false);
             int skippedBlocks = record.Steps.Count(step => step.Result == StepResults.Skipped) -
                                 skippedBefore;
             record.LoopSummaries.Add(new LoopIterationSummary(block.Id, iteration, null, null,
@@ -406,7 +750,14 @@ public sealed class RuleExecutionService
             int skippedBefore = record.Steps.Count(step => step.Result == StepResults.Skipped);
             ExecutionContext child = context.CreateLoop(index + 1, item, index + 1);
             SequenceOutcome outcome = await ExecuteSequenceAsync(rule, block.Body, record, child,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, frame: new CheckpointFrame
+                {
+                    SequenceKind = "forEach",
+                    ParentBlockId = block.Id,
+                    Iteration = index + 1,
+                    CurrentItem = item,
+                    Remaining = items.Count - index - 1
+                }).ConfigureAwait(false);
             int skippedBlocks = record.Steps.Count(step => step.Result == StepResults.Skipped) -
                                 skippedBefore;
             record.LoopSummaries.Add(new LoopIterationSummary(block.Id, index + 1, index + 1, item,
@@ -428,7 +779,12 @@ public sealed class RuleExecutionService
     {
         if (EvaluateConditionGroup(block.Params))
         {
-            return await ExecuteSequenceAsync(rule, block.Then, record, context, cancellationToken)
+            return await ExecuteSequenceAsync(rule, block.Then, record, context, cancellationToken,
+                    frame: new CheckpointFrame
+                    {
+                        SequenceKind = "then",
+                        ParentBlockId = block.Id
+                    })
                 .ConfigureAwait(false);
         }
         for (int index = 0; index < block.ElseIf.Count; index++)
@@ -436,12 +792,22 @@ public sealed class RuleExecutionService
             if (EvaluateConditionGroup(block.ElseIf[index].Params))
             {
                 return await ExecuteSequenceAsync(rule, block.ElseIf[index].Body, record, context,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken, frame: new CheckpointFrame
+                    {
+                        SequenceKind = "elseIf",
+                        ParentBlockId = block.Id,
+                        BranchIndex = index
+                    }).ConfigureAwait(false);
             }
         }
         if (block.Else.Count > 0)
         {
-            return await ExecuteSequenceAsync(rule, block.Else, record, context, cancellationToken)
+            return await ExecuteSequenceAsync(rule, block.Else, record, context, cancellationToken,
+                    frame: new CheckpointFrame
+                    {
+                        SequenceKind = "else",
+                        ParentBlockId = block.Id
+                    })
                 .ConfigureAwait(false);
         }
         record.Steps.Add(new StepRunRecord
@@ -458,12 +824,18 @@ public sealed class RuleExecutionService
     private async Task<SequenceOutcome> ExecuteMenuAsync(Rule rule, StepDefinition block,
         RunRecord record, ExecutionContext context, CancellationToken cancellationToken)
     {
+        SaveCheckpoint(rule, record, context, "prompting", block.Id, dueAtUtc: null);
         string[] choices = GetStringArray(block.Params["options"]);
         if (choices.Length is < 2 or > 10 || block.Branches.Count != choices.Length)
         {
             return AddAndReturn(block, record, StepResults.Failed,
                 "選單必須有 2–10 個選項且每個選項都有一個子序列。", SequenceOutcome.Failed,
                 "invalid_menu");
+        }
+        bool promptGate = !_legacySerialization;
+        if (promptGate)
+        {
+            await _globalActionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         PromptChoice? choice;
         try
@@ -474,6 +846,13 @@ public sealed class RuleExecutionService
         catch (TimeoutException)
         {
             choice = null;
+        }
+        finally
+        {
+            if (promptGate)
+            {
+                _globalActionGate.Release();
+            }
         }
         if (choice is null)
         {
@@ -490,17 +869,29 @@ public sealed class RuleExecutionService
         int selected = Math.Clamp(choice.Index, 0, block.Branches.Count - 1);
         context.MenuChoice = choices[selected];
         return await ExecuteSequenceAsync(rule, block.Branches[selected].Body, record, context,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken, frame: new CheckpointFrame
+            {
+                SequenceKind = "menuBranch",
+                ParentBlockId = block.Id,
+                BranchIndex = selected
+            }).ConfigureAwait(false);
     }
 
-    private async Task<SequenceOutcome> ExecuteDialogAsync(StepDefinition block, RunRecord record,
+    private async Task<SequenceOutcome> ExecuteDialogAsync(Rule rule, StepDefinition block,
+        RunRecord record,
         ExecutionContext context, CancellationToken cancellationToken)
     {
+        SaveCheckpoint(rule, record, context, "prompting", block.Id, dueAtUtc: null);
         string title = PrivacyMasker.GetString(block.Params, "title");
         string body = PrivacyMasker.GetString(block.Params, "body");
         bool cancelButton = PrivacyMasker.GetString(block.Params, "buttons") == "okCancel";
         TimeSpan timeout = TimeSpan.FromMinutes(Math.Max(1,
             PrivacyMasker.GetInt(block.Params, "timeoutMinutes", 10)));
+        bool promptGate = !_legacySerialization;
+        if (promptGate)
+        {
+            await _globalActionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
         DialogPromptResult answer;
         try
         {
@@ -510,6 +901,13 @@ public sealed class RuleExecutionService
         catch (TimeoutException)
         {
             answer = new DialogPromptResult(false, true, true);
+        }
+        finally
+        {
+            if (promptGate)
+            {
+                _globalActionGate.Release();
+            }
         }
         StepRunRecord step = new()
         {
@@ -740,9 +1138,157 @@ public sealed class RuleExecutionService
         _ => outcome.Kind.ToString().ToLowerInvariant()
     };
 
+    private async Task<SequenceOutcome> ResumeContinuationAsync(Rule rule, RunRecord record,
+        ExecutionContext context, CancellationToken cancellationToken)
+    {
+        int level = context.CheckpointFrames.Count - 1;
+        CheckpointFrame current = context.CheckpointFrames[level];
+        IReadOnlyList<StepDefinition> sequence = ResolveCheckpointSequence(rule, current);
+        SequenceOutcome outcome = await ExecuteSequenceAsync(rule, sequence, record, context,
+            cancellationToken, startIndex: Math.Max(0, current.Index + 1), frame: current)
+            .ConfigureAwait(false);
+        if (IsTerminal(outcome))
+        {
+            return outcome;
+        }
+
+        while (level > 0)
+        {
+            CheckpointFrame child = context.CheckpointFrames[level];
+            CheckpointFrame parent = context.CheckpointFrames[level - 1];
+            IReadOnlyList<StepDefinition> parentSequence = ResolveCheckpointSequence(rule, parent);
+            if (parent.Index < 0 || parent.Index >= parentSequence.Count)
+            {
+                return SequenceOutcome.Failed;
+            }
+            StepDefinition container = parentSequence[parent.Index];
+            outcome = await CompleteContainerRemaindersAsync(rule, container, child, record, context,
+                cancellationToken).ConfigureAwait(false);
+            if (IsTerminal(outcome))
+            {
+                return outcome;
+            }
+            outcome = await ExecuteSequenceAsync(rule, parentSequence, record, context,
+                cancellationToken, startIndex: parent.Index + 1, frame: parent)
+                .ConfigureAwait(false);
+            if (IsTerminal(outcome))
+            {
+                return outcome;
+            }
+            level--;
+        }
+        return context.HasFailure ? SequenceOutcome.Failed : SequenceOutcome.Success;
+    }
+
+    private async Task<SequenceOutcome> CompleteContainerRemaindersAsync(Rule rule,
+        StepDefinition container, CheckpointFrame child, RunRecord record, ExecutionContext context,
+        CancellationToken cancellationToken)
+    {
+        if (container.Type == RuleTypes.Repeat)
+        {
+            int count = Math.Clamp(PrivacyMasker.GetInt(container.Params, "count", 1), 1, 100);
+            for (int iteration = child.Iteration + 1; iteration <= count; iteration++)
+            {
+                SequenceOutcome outcome = await ExecuteSequenceAsync(rule, container.Body, record,
+                    context.CreateLoop(iteration, null, null), cancellationToken,
+                    frame: new CheckpointFrame
+                    {
+                        SequenceKind = "repeat",
+                        ParentBlockId = container.Id,
+                        Iteration = iteration,
+                        Remaining = count - iteration
+                    }).ConfigureAwait(false);
+                if (IsTerminal(outcome))
+                {
+                    return outcome;
+                }
+            }
+        }
+        else if (container.Type == RuleTypes.ForEach &&
+                 TryReadItems(container.Params, out IReadOnlyList<JsonNode?> items))
+        {
+            for (int index = Math.Max(0, child.Iteration); index < items.Count; index++)
+            {
+                string item = NodeToText(items[index]);
+                SequenceOutcome outcome = await ExecuteSequenceAsync(rule, container.Body, record,
+                    context.CreateLoop(index + 1, item, index + 1), cancellationToken,
+                    frame: new CheckpointFrame
+                    {
+                        SequenceKind = "forEach",
+                        ParentBlockId = container.Id,
+                        Iteration = index + 1,
+                        CurrentItem = item,
+                        Remaining = items.Count - index - 1
+                    }).ConfigureAwait(false);
+                if (IsTerminal(outcome))
+                {
+                    return outcome;
+                }
+            }
+        }
+        return SequenceOutcome.Success;
+    }
+
+    private static IReadOnlyList<StepDefinition> ResolveCheckpointSequence(Rule rule,
+        CheckpointFrame frame)
+    {
+        if (frame.SequenceKind == "root" || frame.ParentBlockId is null)
+        {
+            return rule.Blocks;
+        }
+        StepDefinition? parent = BlockEditorModel.FindBlock(rule.Blocks, frame.ParentBlockId);
+        if (parent is null)
+        {
+            return [];
+        }
+        return frame.SequenceKind switch
+        {
+            "repeat" or "forEach" => parent.Body,
+            "then" => parent.Then,
+            "else" => parent.Else,
+            "elseIf" when frame.BranchIndex >= 0 && frame.BranchIndex < parent.ElseIf.Count =>
+                parent.ElseIf[frame.BranchIndex].Body,
+            "menuBranch" when frame.BranchIndex >= 0 && frame.BranchIndex < parent.Branches.Count =>
+                parent.Branches[frame.BranchIndex].Body,
+            _ => []
+        };
+    }
+
+    private static bool IsTerminal(SequenceOutcome outcome) =>
+        outcome.Kind is OutcomeKind.Failed or OutcomeKind.Stopped or OutcomeKind.Cancelled;
+
+    private static CheckpointFrame CloneFrame(CheckpointFrame frame) => new()
+    {
+        SequenceKind = frame.SequenceKind,
+        ParentBlockId = frame.ParentBlockId,
+        BranchIndex = frame.BranchIndex,
+        Index = frame.Index,
+        Iteration = frame.Iteration,
+        Remaining = frame.Remaining,
+        CurrentItem = frame.CurrentItem
+    };
+
+    private static void FinalizeRecord(RunRecord record, SequenceOutcome outcome)
+    {
+        record.CompletedSteps = record.Steps.Count(step => step.Result == StepResults.Ok);
+        record.Result = outcome.Kind switch
+        {
+            OutcomeKind.Stopped => RunResults.Stopped,
+            OutcomeKind.Cancelled => RunResults.Cancelled,
+            OutcomeKind.Failed => record.CompletedSteps > 0 ? RunResults.Partial : RunResults.Failed,
+            _ when record.Steps.Count > 0 &&
+                   record.Steps.All(step => step.Result == StepResults.Skipped) => RunResults.Skipped,
+            _ => RunResults.Ok
+        };
+        if (outcome.Kind == OutcomeKind.Cancelled)
+        {
+            record.SkippedReason = outcome.Reason;
+        }
+    }
+
     private RunRecord CreateSkippedRecord(Rule rule, TriggerEvent triggerEvent, string reason)
     {
-        DateTimeOffset now = DateTimeOffset.Now;
+        DateTimeOffset now = _now();
         return new RunRecord
         {
             Ts = _settings.LogTimestamp ? now : null,
@@ -756,13 +1302,14 @@ public sealed class RuleExecutionService
             TotalSteps = BlockEditorModel.CountBlocks(rule.Blocks),
             Late = triggerEvent.Late,
             ScheduledAt = triggerEvent.ScheduledAt,
-            DiscoveredAt = triggerEvent.DiscoveredAt?.ToString("O")
+            DiscoveredAt = triggerEvent.DiscoveredAt?.ToString("O"),
+            FinishedAt = now
         };
     }
 
     private RunRecord CreateCancelledRecord(Rule rule, TriggerEvent triggerEvent, string reason)
     {
-        DateTimeOffset now = DateTimeOffset.Now;
+        DateTimeOffset now = _now();
         return new RunRecord
         {
             Ts = _settings.LogTimestamp ? now : null,
@@ -773,7 +1320,8 @@ public sealed class RuleExecutionService
             Source = triggerEvent.Source,
             Result = RunResults.Cancelled,
             SkippedReason = reason,
-            TotalSteps = BlockEditorModel.CountBlocks(rule.Blocks)
+            TotalSteps = BlockEditorModel.CountBlocks(rule.Blocks),
+            FinishedAt = now
         };
     }
 
@@ -789,6 +1337,68 @@ public sealed class RuleExecutionService
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The in-memory result remains available if the log disk is unavailable.
+        }
+    }
+
+    private void SaveCheckpoint(Rule rule, RunRecord record, ExecutionContext context,
+        string state, string? waitingBlockId, DateTimeOffset? dueAtUtc)
+    {
+        if (_checkpointStore is null)
+        {
+            return;
+        }
+        try
+        {
+            _checkpointStore.Save(new RunCheckpoint
+            {
+                RunId = record.RunId,
+                RuleId = rule.Id,
+                RuleName = rule.Name,
+                RuleHash = RuleHash.Compute(rule),
+                State = state,
+                Stack = context.CheckpointFrames.Select(frame => new CheckpointFrame
+                {
+                    SequenceKind = frame.SequenceKind,
+                    ParentBlockId = frame.ParentBlockId,
+                    BranchIndex = frame.BranchIndex,
+                    Index = frame.Index,
+                    Iteration = frame.Iteration,
+                    Remaining = frame.Remaining,
+                    CurrentItem = frame.CurrentItem
+                }).ToList(),
+                WaitingBlockId = waitingBlockId,
+                DueAtUtc = dueAtUtc,
+                CompletedBlocks = record.CompletedSteps,
+                ResumeCount = record.ResumeCount,
+                StartedAt = record.Ts ?? _now(),
+                TriggerType = record.Trigger,
+                Source = record.Source,
+                ScheduledAt = record.ScheduledAt,
+                DiscoveredAt = record.DiscoveredAt is null
+                    ? null
+                    : DateTimeOffset.TryParse(record.DiscoveredAt, out DateTimeOffset discovered)
+                        ? discovered
+                        : null,
+                Late = record.Late,
+                CompletedSteps = record.Steps.Select(step => new StepRunRecord
+                {
+                    Id = step.Id,
+                    Type = step.Type,
+                    Result = step.Result,
+                    DurationMs = step.DurationMs,
+                    Summary = step.Summary,
+                    Output = step.Output,
+                    ErrorCode = step.ErrorCode,
+                    Error = step.Error,
+                    Iteration = step.Iteration,
+                    CurrentIndex = step.CurrentIndex,
+                    CurrentItem = step.CurrentItem
+                }).ToList()
+            });
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            record.SkippedReason ??= "checkpoint_failed";
         }
     }
 
@@ -825,6 +1435,9 @@ public sealed class RuleExecutionService
         public string? CurrentItem { get; init; }
         public int? CurrentIndex { get; init; }
         public string? MenuChoice { get; set; }
+        public int ExecutedBlocks { get; set; }
+        public List<CheckpointFrame> CheckpointFrames { get; set; } = [];
+        public RunLease? Lease { get; init; }
         public ExecutionContext CreateLoop(int iteration, string? item, int? index) => new()
         {
             HasFailure = HasFailure,
@@ -833,7 +1446,45 @@ public sealed class RuleExecutionService
             Iteration = iteration,
             CurrentItem = item,
             CurrentIndex = index,
-            MenuChoice = MenuChoice
+            MenuChoice = MenuChoice,
+            Lease = Lease
         };
+    }
+
+    private sealed class RunLease
+    {
+        private readonly SemaphoreSlim _gate;
+        private int _held;
+
+        public RunLease(SemaphoreSlim gate)
+        {
+            _gate = gate;
+            _held = 1;
+        }
+
+        public void Release()
+        {
+            if (Interlocked.Exchange(ref _held, 0) == 1)
+            {
+                _gate.Release();
+            }
+        }
+
+        public async Task AcquireAsync(CancellationToken cancellationToken)
+        {
+            if (Interlocked.CompareExchange(ref _held, 1, 0) != 0)
+            {
+                return;
+            }
+            try
+            {
+                await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                Interlocked.Exchange(ref _held, 0);
+                throw;
+            }
+        }
     }
 }

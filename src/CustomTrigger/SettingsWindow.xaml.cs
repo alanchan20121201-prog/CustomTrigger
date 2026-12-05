@@ -16,6 +16,7 @@ public partial class SettingsWindow : Window
         SettingsModel settings = controller.Settings;
         StartWithWindowsCheckBox.IsChecked = settings.StartWithWindows;
         MinimizeToTrayCheckBox.IsChecked = settings.MinimizeToTray;
+        ResumeWaitingCheckBox.IsChecked = settings.ResumeWaitingOnStart;
         ConfirmLockCheckBox.IsChecked = settings.ConfirmLock;
         ConfirmMuteCheckBox.IsChecked = settings.ConfirmMute;
         LogTimestampCheckBox.IsChecked = settings.LogTimestamp;
@@ -41,6 +42,7 @@ public partial class SettingsWindow : Window
         SettingsModel updated = _controller.Settings.Clone();
         updated.StartWithWindows = StartWithWindowsCheckBox.IsChecked == true;
         updated.MinimizeToTray = MinimizeToTrayCheckBox.IsChecked == true;
+        updated.ResumeWaitingOnStart = ResumeWaitingCheckBox.IsChecked == true;
         updated.ConfirmLock = ConfirmLockCheckBox.IsChecked == true;
         updated.ConfirmMute = ConfirmMuteCheckBox.IsChecked == true;
         updated.LogTimestamp = LogTimestampCheckBox.IsChecked == true;

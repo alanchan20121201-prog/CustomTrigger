@@ -134,6 +134,7 @@ public partial class MainWindow : Window
     {
         bool failed = rule.LastResult is RunResults.Failed or RunResults.Partial;
         bool waiting = rule.LastResult is null or RunResults.Missed or RunResults.Skipped;
+        bool expired = rule.ExpiredAt is not null;
         bool paused = !rule.Enabled || _controller.IsPaused;
         RuleAccent accent = RuleVisualPalette.For(rule.Id);
         ScrollableCard card = new()
@@ -279,14 +280,18 @@ public partial class MainWindow : Window
         };
         footer.Children.Add(lastRun);
 
-        (string statusText, Brush statusBack, Brush statusFore) = paused
-            ? ("已暫停", (Brush)FindResource("SurfaceSunkenBrush"), (Brush)FindResource("TextSecondaryBrush"))
+        (string statusText, Brush statusBack, Brush statusFore) = expired
+            ? ("已過期", (Brush)FindResource("SurfaceSunkenBrush"), (Brush)FindResource("TextSecondaryBrush"))
+            : paused
+                ? ("已暫停", (Brush)FindResource("SurfaceSunkenBrush"), (Brush)FindResource("TextSecondaryBrush"))
             : failed
                 ? ("失敗", (Brush)FindResource("DangerTintBrush"), (Brush)FindResource("DangerBrush"))
                 : waiting
                     ? ("等待中", (Brush)FindResource("WarningTintBrush"), (Brush)FindResource("WarningBrush"))
                     : ("成功", (Brush)FindResource("SuccessTintBrush"), (Brush)FindResource("SuccessBrush"));
-        string statusIcon = paused
+        string statusIcon = expired
+            ? "clock"
+            : paused
             ? "power"
             : failed ? "triangle-alert" : waiting ? "timer" : "check";
         StackPanel statusContent = new()
@@ -325,6 +330,13 @@ public partial class MainWindow : Window
         edit.Click += EditRule_Click;
         MenuItem copy = new() { Header = "複製", Tag = rule.Id };
         copy.Click += CopyRule_Click;
+        string? activeRunId = _controller.ExecutionService.ActiveRunId(rule.Id);
+        if (activeRunId is not null)
+        {
+            MenuItem cancelRun = new() { Header = "取消本輪", Tag = activeRunId };
+            cancelRun.Click += CancelRun_Click;
+            menu.Items.Add(cancelRun);
+        }
         MenuItem delete = new() { Header = "刪除", Tag = rule.Id };
         delete.Click += DeleteRule_Click;
         menu.Items.Add(run);
@@ -373,6 +385,15 @@ public partial class MainWindow : Window
         };
         card.Focusable = true;
         return card;
+    }
+
+    private void CancelRun_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string runId } && _controller.CancelRun(runId))
+        {
+            _controller.SetStatus("已取消本輪。");
+            Refresh();
+        }
     }
 
     private bool FocusRuleCard(int index)
@@ -758,7 +779,24 @@ public partial class MainWindow : Window
             RuleTypes.Time => $"當時間到 {PrivacyMasker.GetString(parameters, "time")}",
             RuleTypes.App => $"當 {PrivacyMasker.GetString(parameters, "exeName")} 進入前景或出現視窗",
             RuleTypes.Hotkey => $"當我按 {PrivacyMasker.GetString(parameters, "combination")}",
-            _ => "未知觸發器"
+            RuleTypes.ProcessStart => $"當 {PrivacyMasker.GetString(parameters, "processName")} 啟動",
+            RuleTypes.ProcessStop => $"當 {PrivacyMasker.GetString(parameters, "processName")} 結束",
+            RuleTypes.Boot => $"Windows 開機後 {PrivacyMasker.GetInt(parameters, "delaySeconds", 30)} 秒",
+            RuleTypes.Idle => PrivacyMasker.GetString(parameters, "mode") == "end"
+                ? "當閒置結束"
+                : $"當閒置 {PrivacyMasker.GetInt(parameters, "thresholdMinutes", 10)} 分鐘後",
+            RuleTypes.SessionLock => PrivacyMasker.GetString(parameters, "mode") == "unlock"
+                ? "當工作階段解鎖"
+                : "當工作階段鎖定",
+            RuleTypes.AudioDevice => PrivacyMasker.GetString(parameters, "mode") == "disconnect"
+                ? "當預設音訊裝置移除"
+                : "當預設音訊裝置連接",
+            RuleTypes.PowerSource => PrivacyMasker.GetString(parameters, "mode") == "battery"
+                ? "當改用電池"
+                : "當接上 AC",
+            RuleTypes.FolderChange =>
+                $"當 {PrivacyMasker.GetString(parameters, "path")} 有變動",
+            _ => "含新版觸發器"
         };
     }
 

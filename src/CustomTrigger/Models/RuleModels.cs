@@ -38,6 +38,7 @@ public sealed class Rule
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
     public DateTimeOffset? LastRunAt { get; set; }
     public string? LastResult { get; set; }
+    public DateTimeOffset? ExpiredAt { get; set; }
 
     public Rule Clone()
     {
@@ -52,7 +53,8 @@ public sealed class Rule
             CreatedAt = CreatedAt,
             UpdatedAt = UpdatedAt,
             LastRunAt = LastRunAt,
-            LastResult = LastResult
+            LastResult = LastResult,
+            ExpiredAt = ExpiredAt
         };
     }
 }
@@ -141,6 +143,12 @@ public sealed class SettingsModel
     public bool LogTimestamp { get; set; } = true;
     public int LogRetentionDays { get; set; } = 30;
     public int HistoryLimit { get; set; } = 200;
+    public bool ResumeWaitingOnStart { get; set; } = true;
+    public int RunLimitMinutes { get; set; } = 24 * 60;
+    public int BlockLimit { get; set; } = 5000;
+    public int MaxParallelRunning { get; set; } = 3;
+    public int MaxParallelWaiting { get; set; } = 20;
+    public int QueueLimit { get; set; } = 20;
 
     public SettingsModel Clone() => (SettingsModel)MemberwiseClone();
 }
@@ -166,6 +174,7 @@ public sealed class StepRunRecord
 public sealed class RunRecord
 {
     public DateTimeOffset? Ts { get; set; }
+    public DateTimeOffset? FinishedAt { get; set; }
     public string RunId { get; set; } = "";
     public string RuleId { get; set; } = "";
     public string RuleName { get; set; } = "";
@@ -176,6 +185,7 @@ public sealed class RunRecord
     public int CompletedSteps { get; set; }
     public int TotalSteps { get; set; }
     public bool Late { get; set; }
+    public int ResumeCount { get; set; }
     public string? SkippedReason { get; set; }
     public string? ShutdownReason { get; set; }
     public string? ScheduledAt { get; set; }
@@ -195,6 +205,7 @@ public sealed record LoopIterationSummary(
 public sealed class TriggerEvent
 {
     public string TriggerType { get; init; } = "";
+    public string? TargetRuleId { get; init; }
     public string Source { get; init; } = "";
     public string DeduplicationKey { get; init; } = "";
     public JsonObject Data { get; init; } = new();
@@ -213,6 +224,14 @@ public static class RuleTypes
     public const string Time = "time";
     public const string App = "app";
     public const string Hotkey = "hotkey";
+    public const string ProcessStart = "processStart";
+    public const string ProcessStop = "processStop";
+    public const string Boot = "boot";
+    public const string Idle = "idle";
+    public const string SessionLock = "sessionLock";
+    public const string AudioDevice = "audioDevice";
+    public const string PowerSource = "powerSource";
+    public const string FolderChange = "folderChange";
 
     public const string OpenFolder = "openFolder";
     public const string OpenFile = "openFile";
@@ -235,7 +254,11 @@ public static class RuleTypes
     public const string Stop = "stop";
     public const string Skip = "skip";
 
-    public static readonly string[] TriggerTypes = [Usb, Wifi, Time, App, Hotkey];
+    public static readonly string[] TriggerTypes =
+    [
+        Usb, Wifi, Time, App, Hotkey, ProcessStart, ProcessStop, Boot, Idle, SessionLock,
+        AudioDevice, PowerSource, FolderChange
+    ];
     public static readonly string[] ActionTypes =
     [
         OpenFolder, OpenFile, RunProgram, Notify, LockScreen, Mute, Power, FileOp, WriteFile,
@@ -271,6 +294,7 @@ public static class RunResults
     public const string Stopped = "stopped";
     public const string Cancelled = "cancelled";
     public const string Missed = "missed";
+    public const string Interrupted = "interrupted";
 }
 
 public sealed class ValidationResult

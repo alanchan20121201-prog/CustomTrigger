@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.1.0] - 2026-12-06
+
+### Added
+
+- M2 checkpointed long-running execution, restart recovery, cancellation, 24-hour/5000-block limits, three-run concurrency, 20 waiting/20 queued capacity, and per-rule single-flight.
+- Process start/stop, boot, idle start/end, session lock/unlock, default audio-device, power-source, and folder-change triggers.
+- Daily/weekly/once time scheduling with persistent `lastTimeKey` and one-time `expiredAt`.
+- Separate atomic trigger state in `data/state/triggers.json` and restartable run checkpoints in `data/runs/`.
+- Global FIFO serialization for mutating/modal actions, Debug-only event/clock/config hooks, and M2 UIA/editor fields.
+
+### Changed
+
+- `schemaVersion` remains 3; `expiredAt` and the documented trigger type/param values are additive.
+- Foreground `app` and background process triggers remain separate.
+
+### Limitations
+
+- Program polling can miss very short-lived processes; audio and desktop power behavior depend on hardware/drivers.
+- No wake timer, service, network, admin elevation, or catch-up while the app is closed.
+
 ## [1.1.0-m1] - 2026-12-05
 
 ### Added

@@ -7,8 +7,14 @@ public sealed class AppPaths
     public required string SettingsFile { get; init; }
     public required string LogsDirectory { get; init; }
     public required string BackupsDirectory { get; init; }
+    public required string StateDirectory { get; init; }
+    public required string RunsDirectory { get; init; }
+    public string TriggersStateFile => Path.Combine(StateDirectory, "triggers.json");
     public required IReadOnlyList<string> EditorExpandedBlockIds { get; init; }
     public string? LogFileOverride { get; init; }
+    public string? TestClockFile { get; init; }
+    public string? TestConfigFile { get; init; }
+    public bool TestHooksEnabled { get; init; }
     public bool IsSmokeTest { get; init; }
     public bool IsTrayExitSmokeTest { get; init; }
     public bool IsOldRuleSmokeTest { get; init; }
@@ -26,6 +32,9 @@ public sealed class AppPaths
         bool dragAcceptance = false;
         bool emptyStateSmoke = false;
         List<string> expandedBlockIds = [];
+        string? testClockFile = null;
+        string? testConfigFile = null;
+        bool testHooksEnabled = false;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -73,6 +82,20 @@ public sealed class AppPaths
             {
                 emptyStateSmoke = true;
             }
+            else if (args[i].Equals("--test-hooks", StringComparison.OrdinalIgnoreCase))
+            {
+                testHooksEnabled = true;
+            }
+            else if (args[i].Equals("--test-clock-file", StringComparison.OrdinalIgnoreCase) &&
+                     i + 1 < args.Length)
+            {
+                testClockFile = Path.GetFullPath(args[++i]);
+            }
+            else if (args[i].Equals("--test-config", StringComparison.OrdinalIgnoreCase) &&
+                     i + 1 < args.Length)
+            {
+                testConfigFile = Path.GetFullPath(args[++i]);
+            }
         }
 
         Directory.CreateDirectory(dataDirectory);
@@ -80,6 +103,8 @@ public sealed class AppPaths
             ? Path.Combine(dataDirectory, "logs")
             : Path.GetDirectoryName(logsOverride) ?? Path.Combine(dataDirectory, "logs");
         string backupsDirectory = Path.Combine(dataDirectory, "backups");
+        string stateDirectory = Path.Combine(dataDirectory, "state");
+        string runsDirectory = Path.Combine(dataDirectory, "runs");
 
         return new AppPaths
         {
@@ -88,8 +113,13 @@ public sealed class AppPaths
             SettingsFile = Path.Combine(dataDirectory, "settings.json"),
             LogsDirectory = logsDirectory,
             BackupsDirectory = backupsDirectory,
+            StateDirectory = stateDirectory,
+            RunsDirectory = runsDirectory,
             EditorExpandedBlockIds = expandedBlockIds,
             LogFileOverride = logsOverride,
+            TestClockFile = testClockFile,
+            TestConfigFile = testConfigFile,
+            TestHooksEnabled = testHooksEnabled,
             IsSmokeTest = smoke,
             IsTrayExitSmokeTest = trayExitSmoke,
             IsOldRuleSmokeTest = oldRuleSmoke,
@@ -103,5 +133,7 @@ public sealed class AppPaths
         Directory.CreateDirectory(DataDirectory);
         Directory.CreateDirectory(LogsDirectory);
         Directory.CreateDirectory(BackupsDirectory);
+        Directory.CreateDirectory(StateDirectory);
+        Directory.CreateDirectory(RunsDirectory);
     }
 }

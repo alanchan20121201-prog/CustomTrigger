@@ -1,4 +1,4 @@
-# CustomTrigger 1.1.0 M1
+# CustomTrigger 1.1.0 M2
 
 CustomTrigger 是 Windows 本機積木式自動化工具：選擇一個觸發器，再把動作與控制流積木排成一串。M1 可直接開啟、編輯與執行 v1.0/v1.1 舊規則；程式不聯網、不上傳、不使用 AI，也不收集 telemetry。
 
@@ -42,15 +42,34 @@ M1 條件只接受字面文字、數字與布林值。變數、魔法變數、�
 
 M1 完整支援電源積木，但強制確認、10 秒未確認即取消，而且只能放在最外層最後。拖進容器會立即拒絕；放在中間時儲存會失敗並提供「移到最後」。測試與文件一律使用登出驗證，不使用實際關機命令。
 
-## 五種觸發器
+## 十三種觸發器
 
 - USB 可掛載磁碟插入
 - 連上 Wi-Fi
 - 指定時間
 - 程式進入前景／出現視窗
 - 全域快捷鍵
+- 程式啟動／程式結束（2 秒程序輪詢；背景程序，與前景視窗觸發器並存）
+- 開機（0–600 秒延遲；同一 bootId 只執行一次）
+- 閒置開始／結束（`GetLastInputInfo`，1–120 分鐘）
+- 工作階段鎖定／解鎖
+- 預設音訊裝置連接／移除
+- 接上 AC／改用電池
+- 資料夾新增／修改／刪除／重新命名（5 秒去抖，最多 3 條）
 
-M2 的長時續跑、新觸發器與並行能力不在本版。
+指定時間另有每天、每週與一次模式；一次性規則執行後會停用並顯示「已過期」，重新啟用時必須重選日期。
+
+## M2 長時執行
+
+- 最多 3 輪同時執行；最多 20 輪等待、20 輪排隊。同一條捷徑 single-flight，重複觸發記為 `skipped(busy)`。
+- 等待與執行檢查點寫入 `data\runs\<runId>.json`；程式重啟後，未到期等待續等，已到期立即續跑並記為 late。
+- 正在有副作用動作或對話框時若程式被強制結束，重啟後標記 `interrupted`，不自動重做。
+- 等待與對話框可取消；托盤與規則卡提供取消入口。
+- 單輪上限 24 小時、5000 塊；重複最多 100 次、對每個最多 1000 項。
+- 互斥動作（鎖屏、電源、靜音、對話框、選單）使用全域 FIFO 鎖。
+- 觸發器去重狀態存於 `data\state\triggers.json`，與 `rules.json` 分離。
+
+M2 不建立服務、喚醒計時器或管理員權限。程式關閉時不偵測；重新啟動不會補跑關閉期間的程式、資料夾或硬體事件。
 
 ## 存檔與 v2 遷移
 
@@ -76,6 +95,9 @@ dotnet build CustomTrigger.slnx -c Release
 dotnet run --project tests/CustomTrigger.Tests/CustomTrigger.Tests.csproj -c Release
 dotnet publish src/CustomTrigger/CustomTrigger.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=false -o dist/CustomTrigger-m1
 ```
+
+Debug/Test 建置可用 `--test-hooks`、`--test-clock-file <path>` 與
+`--test-config <path>`。Release 建置不編譯事件注入輪詢器，並忽略這些參數。
 
 V-001–V-033 與 V-056–V-057 的逐項證據見 `M1-VERIFICATION.md`。
 

@@ -142,21 +142,24 @@ public partial class App : System.Windows.Application
             SettingsRepository settingsRepository = new(paths);
             RuleLoadResult rulesResult = ruleRepository.Load();
             SettingsLoadResult settingsResult = settingsRepository.Load();
+            TestHookRuntime.ApplyConfig(paths, settingsResult.Settings);
 
             RunLogStore logStore = new(paths, settingsResult.Settings);
+            ClockProvider clock = new(paths.TestClockFile);
+            TriggerStateStore triggerState = new(paths);
             _muteController = new CoreAudioMuteController();
             _tray = new TrayIconService();
             DefaultStepActionRunner actionRunner = new(_tray, _muteController);
             ConfirmationService confirmationService = new();
             UserPromptService promptService = new();
             RuleExecutionService executionService = new(actionRunner, confirmationService, logStore,
-                settingsResult.Settings, promptService);
+                settingsResult.Settings, promptService, paths, () => clock.Now);
 
             AppController? controller = null;
             TriggerRouter router = new(() => controller?.RulesSnapshot() ?? [], executionService,
-                () => controller?.IsPaused == true);
+                () => controller?.IsPaused == true, triggerState);
             TriggerCoordinator triggerCoordinator = new(() => controller?.RulesSnapshot() ?? [], router,
-                executionService, logStore);
+                executionService, logStore, paths, settingsResult.Settings, clock);
             controller = new AppController(paths, rulesResult.Document, settingsResult.Settings,
                 ruleRepository, settingsRepository, executionService, triggerCoordinator, _tray);
             _controller = controller;

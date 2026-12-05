@@ -40,6 +40,7 @@ public sealed class AppController : IDisposable
         _triggers.UsbStatusChanged += Triggers_UsbStatusChanged;
         Tray.PauseToggleRequested += Tray_PauseToggleRequested;
         Tray.UnmuteRequested += Tray_UnmuteRequested;
+        Tray.CancelAllRequested += Tray_CancelAllRequested;
         Tray.ExitRequested += Tray_ExitRequested;
     }
 
@@ -107,6 +108,12 @@ public sealed class AppController : IDisposable
     {
         updated.UpdatedAt = DateTimeOffset.Now;
         updated.Enabled = enable;
+        if (enable && updated.ExpiredAt is not null &&
+            updated.Trigger.Type == RuleTypes.Time &&
+            PrivacyMasker.GetString(updated.Trigger.Params, "mode") == "once")
+        {
+            updated.ExpiredAt = null;
+        }
         lock (_ruleLock)
         {
             int index = _rules.FindIndex(rule => rule.Id == updated.Id);
@@ -146,6 +153,12 @@ public sealed class AppController : IDisposable
                 return;
             }
             rule.Enabled = enabled;
+            if (enabled && rule.Trigger.Type == RuleTypes.Time &&
+                PrivacyMasker.GetString(rule.Trigger.Params, "mode") == "once")
+            {
+                rule.ExpiredAt = null;
+                rule.Trigger.Params["date"] = "";
+            }
             rule.UpdatedAt = DateTimeOffset.Now;
             SaveRulesLocked();
         }
@@ -162,6 +175,8 @@ public sealed class AppController : IDisposable
         return record;
     }
 
+    public bool CancelRun(string runId) => _executionService.CancelRun(runId);
+
     public bool CanUseHotkey(string combination, string? excludingRuleId)
     {
         return _triggers.Hotkeys.CanRegister(combination, excludingRuleId);
@@ -171,6 +186,7 @@ public sealed class AppController : IDisposable
     {
         Settings.StartWithWindows = updated.StartWithWindows;
         Settings.MinimizeToTray = updated.MinimizeToTray;
+        Settings.ResumeWaitingOnStart = updated.ResumeWaitingOnStart;
         Settings.ConfirmLock = updated.ConfirmLock;
         Settings.ConfirmMute = updated.ConfirmMute;
         Settings.LogLevel = updated.LogLevel;
@@ -216,6 +232,17 @@ public sealed class AppController : IDisposable
         if (IsExiting)
         {
             return;
+        }
+        int waiting = _executionService.WaitingRunCount;
+        if (waiting > 0 && Application.Current is not null)
+        {
+            MessageBoxResult answer = MessageBox.Show(
+                $"有 {waiting} 輪在等待，結束後下次啟動時續跑。要結束嗎？",
+                "結束 CustomTrigger", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes)
+            {
+                return;
+            }
         }
         IsExiting = true;
         try
@@ -264,6 +291,7 @@ public sealed class AppController : IDisposable
         _executionService.RuleExecuted -= ExecutionService_RuleExecuted;
         Tray.PauseToggleRequested -= Tray_PauseToggleRequested;
         Tray.UnmuteRequested -= Tray_UnmuteRequested;
+        Tray.CancelAllRequested -= Tray_CancelAllRequested;
         Tray.ExitRequested -= Tray_ExitRequested;
         _triggers.Dispose();
     }
@@ -292,6 +320,14 @@ public sealed class AppController : IDisposable
             }
             rule.LastRunAt = e.At;
             rule.LastResult = e.Result;
+            if (rule.Trigger.Type == RuleTypes.Time &&
+                PrivacyMasker.GetString(rule.Trigger.Params, "mode") == "once" &&
+                e.Record.Result is RunResults.Ok or RunResults.Partial or RunResults.Failed or
+                    RunResults.Stopped)
+            {
+                rule.Enabled = false;
+                rule.ExpiredAt = e.At;
+            }
             SaveRulesLocked();
         }
 
@@ -347,6 +383,12 @@ public sealed class AppController : IDisposable
         }
     }
 
+    private void Tray_CancelAllRequested(object? sender, EventArgs e)
+    {
+        int cancelled = _executionService.CancelAllRuns();
+        SetStatus(cancelled == 0 ? "目前沒有可取消的執行。" : $"已取消 {cancelled} 輪執行。");
+    }
+
     private void SaveRulesLocked()
     {
         _repository.Save(new RulesDocument { SchemaVersion = 3, Version = 3, Rules = _rules });
@@ -361,6 +403,7 @@ public sealed class AppController : IDisposable
         RunResults.Stopped => "已停止",
         RunResults.Cancelled => "已取消",
         RunResults.Missed => "錯過",
+        RunResults.Interrupted => "已中斷",
         _ => result
     };
 }

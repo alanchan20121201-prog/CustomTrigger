@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using CustomTrigger.Execution;
+using CustomTrigger.Infrastructure;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
 
@@ -11,6 +12,8 @@ public sealed class TimeWatcher : IDisposable
     private readonly TriggerRouter _router;
     private readonly RuleExecutionService _executionService;
     private readonly RunLogStore _logStore;
+    private readonly TriggerStateStore? _stateStore;
+    private readonly ClockProvider _clock;
     private readonly System.Threading.Timer _timer;
     private readonly HashSet<string> _fired = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _missed = new(StringComparer.OrdinalIgnoreCase);
@@ -19,12 +22,15 @@ public sealed class TimeWatcher : IDisposable
     private bool _started;
 
     public TimeWatcher(Func<IReadOnlyList<Rule>> rulesProvider, TriggerRouter router,
-        RuleExecutionService executionService, RunLogStore logStore)
+        RuleExecutionService executionService, RunLogStore logStore,
+        TriggerStateStore? stateStore = null, ClockProvider? clock = null)
     {
         _rulesProvider = rulesProvider;
         _router = router;
         _executionService = executionService;
         _logStore = logStore;
+        _stateStore = stateStore;
+        _clock = clock ?? new ClockProvider(null);
         _timer = new Timer(_ => _ = TickAsync(), null, Timeout.Infinite, Timeout.Infinite);
     }
 
@@ -52,7 +58,7 @@ public sealed class TimeWatcher : IDisposable
         }
         try
         {
-            DateTimeOffset now = DateTimeOffset.Now;
+            DateTimeOffset now = _clock.Now;
             bool resumedFromSuspension = _lastTick != DateTimeOffset.MinValue &&
                                          now - _lastTick > TimeSpan.FromMinutes(2);
             _lastTick = now;
@@ -61,9 +67,10 @@ public sealed class TimeWatcher : IDisposable
             foreach (Rule rule in _rulesProvider().Where(rule =>
                          rule.Enabled && rule.Trigger.Type == RuleTypes.Time))
             {
-                if (!TryGetSchedule(rule, out TimeOnly configured, out int[] weekdays, out DateOnly? dateOnly) ||
-                    (dateOnly.HasValue && dateOnly.Value != today) ||
-                    !MatchesWeekday(today, weekdays))
+                if (rule.ExpiredAt is not null ||
+                    !TryGetSchedule(rule, out string mode, out TimeOnly configured, out int[] weekdays,
+                        out DateOnly? dateOnly) ||
+                    !MatchesSchedule(today, mode, weekdays, dateOnly))
                 {
                     continue;
                 }
@@ -76,12 +83,14 @@ public sealed class TimeWatcher : IDisposable
                 }
 
                 string fireKey = $"{rule.Id}|{today:yyyy-MM-dd}|{time}";
+                string stateKey = $"time:{today:yyyy-MM-dd}T{time}";
                 if (_fired.Contains(fireKey) || _missed.Contains(fireKey))
                 {
                     continue;
                 }
 
-                if (_logStore.HasTimeRun(rule.Id, today, time))
+                if (_stateStore?.Get(rule.Id).LastTimeKey == stateKey ||
+                    _logStore.HasTimeRun(rule.Id, today, time))
                 {
                     _fired.Add(fireKey);
                     continue;
@@ -96,6 +105,7 @@ public sealed class TimeWatcher : IDisposable
                     }
                     _missed.Add(fireKey);
                     _executionService.RecordMissed(rule, today, time, now);
+                    _stateStore?.Update(rule.Id, state => state.LastTimeKey = stateKey);
                     continue;
                 }
 
@@ -108,7 +118,8 @@ public sealed class TimeWatcher : IDisposable
                 {
                     TriggerType = RuleTypes.Time,
                     Source = RuleTypes.Time,
-                    DeduplicationKey = fireKey,
+                    DeduplicationKey = stateKey,
+                    TargetRuleId = rule.Id,
                     Data = new JsonObject { ["time"] = time },
                     ScheduledAt = target.ToString("O"),
                     DiscoveredAt = now
@@ -121,8 +132,11 @@ public sealed class TimeWatcher : IDisposable
         }
     }
 
-    private static bool TryGetSchedule(Rule rule, out TimeOnly time, out int[] weekdays, out DateOnly? dateOnly)
+    private static bool TryGetSchedule(Rule rule, out string mode, out TimeOnly time,
+        out int[] weekdays, out DateOnly? dateOnly)
     {
+        mode = GetString(rule.Trigger.Params, "mode");
+        mode = mode.Length == 0 ? "daily" : mode;
         time = default;
         weekdays = [];
         dateOnly = null;
@@ -146,9 +160,16 @@ public sealed class TimeWatcher : IDisposable
         return true;
     }
 
-    private static bool MatchesWeekday(DateOnly date, int[] weekdays)
+    private static bool MatchesSchedule(DateOnly date, string mode, int[] weekdays,
+        DateOnly? dateOnly)
     {
-        return weekdays.Length == 0 || weekdays.Contains((int)date.DayOfWeek);
+        return mode switch
+        {
+            "daily" => weekdays.Length == 0 || weekdays.Contains((int)date.DayOfWeek),
+            "weekly" => weekdays.Length == 1 && weekdays[0] == (int)date.DayOfWeek,
+            "once" => dateOnly == date,
+            _ => false
+        };
     }
 
     private static string GetString(JsonObject parameters, string key)

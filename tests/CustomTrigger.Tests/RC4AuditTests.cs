@@ -42,7 +42,7 @@ internal static partial class Program
             .Select(name => name!)
             .Order(StringComparer.Ordinal)
             .ToArray();
-        Equal(baselined.Length, integrated.Count);
+        Equal(baselined.Length + 1, integrated.Count);
         foreach (string name in baselined)
         {
             True(integrated.Contains(name), $"Missing baseline Lucide icon {name}.");

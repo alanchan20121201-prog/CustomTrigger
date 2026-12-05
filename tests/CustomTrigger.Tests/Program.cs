@@ -154,6 +154,14 @@ internal static partial class Program
         await RunAsync("V-057 power placement", TestV057Async);
         await RunAsync("V-058 deterministic drag model", TestV058Async);
         await RunAsync("V-059 sensitive log redaction", TestV059Async);
+        await RunAsync("M2 schema, eight trigger types, and validation", TestM2SchemaAndTriggerValidationAsync);
+        await RunAsync("M2 trigger state and checkpoint persistence", TestM2PersistenceAsync);
+        await RunAsync("M2 checkpoint recovery matrix", TestM2RecoveryMatrixAsync);
+        await RunAsync("M2 three-run concurrency and FIFO mutex", TestM2ConcurrencyAndFifoAsync);
+        await RunAsync("M2 trigger state machines", TestM2TriggerStateMachinesAsync);
+        await RunAsync("M2 run/block limits, cancellation, and expiry", TestM2LimitsCancellationAndExpiryAsync);
+        await RunAsync("M2 editor, UIA, and Debug-hook contracts", TestM2UiAndReleaseContractsAsync);
+        await RunAsync("M2 folder watcher five-second debounce", TestM2FolderDebounceAsync);
 
         Console.WriteLine();
         Console.WriteLine($"AUTOMATED TESTS: {_passed} passed, {_failed} failed, " +

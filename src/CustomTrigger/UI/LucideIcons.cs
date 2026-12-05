@@ -51,6 +51,14 @@ public static class LucideIcons
         RuleTypes.Time => "clock",
         RuleTypes.App => "app-window",
         RuleTypes.Hotkey => "keyboard",
+        RuleTypes.ProcessStart => "circle-play",
+        RuleTypes.ProcessStop => "square",
+        RuleTypes.Boot => "power",
+        RuleTypes.Idle => "timer",
+        RuleTypes.SessionLock => "lock",
+        RuleTypes.AudioDevice => "volume-2",
+        RuleTypes.PowerSource => "battery-charging",
+        RuleTypes.FolderChange => "folder-open",
         _ => "plus"
     };
 

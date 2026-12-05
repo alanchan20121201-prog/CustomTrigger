@@ -16,7 +16,8 @@ public static class HistoryViewLogic
     {
         HistoryFilter.Success => record.Result == RunResults.Ok,
         HistoryFilter.Failure => record.Result is
-            RunResults.Failed or RunResults.Partial or RunResults.Cancelled or RunResults.Stopped,
+            RunResults.Failed or RunResults.Partial or RunResults.Cancelled or RunResults.Stopped or
+            RunResults.Interrupted,
         HistoryFilter.Waiting => record.Result is RunResults.Missed or RunResults.Skipped,
         _ => true
     };
@@ -42,6 +43,7 @@ public static class HistoryViewLogic
         record.Result switch
         {
             RunResults.Ok => ("成功", "SuccessBrush", "SuccessTintBrush"),
+            RunResults.Interrupted => ("已中斷", "DangerBrush", "DangerTintBrush"),
             RunResults.Failed or RunResults.Partial or RunResults.Cancelled or RunResults.Stopped =>
                 ("失敗", "DangerBrush", "DangerTintBrush"),
             _ => ("等待中", "WarningBrush", "WarningTintBrush")

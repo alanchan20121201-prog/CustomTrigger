@@ -455,6 +455,22 @@ public partial class HistoryWindow : Window
     {
         "manual" => "手動執行",
         "shutdown" => "程式關閉",
+        RuleTypes.Usb or "USB" => "USB",
+        RuleTypes.Wifi or "Wi-Fi" or "WIFI" => "Wi-Fi",
+        RuleTypes.Time or "TIME" => "時間",
+        RuleTypes.App or "APP" => "程式視窗",
+        RuleTypes.Hotkey or "HOTKEY" => "快捷鍵",
+        RuleTypes.ProcessStart or "PROCESSSTART" => "程式啟動",
+        RuleTypes.ProcessStop or "PROCESSSTOP" => "程式結束",
+        RuleTypes.Boot or "BOOT" => "開機",
+        RuleTypes.Idle or "IDLE" => "閒置",
+        RuleTypes.SessionLock or "SESSIONLOCK" => "鎖屏／解鎖",
+        RuleTypes.AudioDevice or "AUDIODEVICE" => "音訊裝置",
+        RuleTypes.PowerSource or "POWERSOURCE" => "電源",
+        RuleTypes.FolderChange or "FOLDERCHANGE" => "資料夾變動",
+        _ when source.StartsWith("usb", StringComparison.OrdinalIgnoreCase) => "USB",
+        _ when source.StartsWith("wifi", StringComparison.OrdinalIgnoreCase) => "Wi-Fi",
+        _ when source.StartsWith("app", StringComparison.OrdinalIgnoreCase) => "程式視窗",
         _ => "自動觸發"
     };
 
@@ -465,6 +481,14 @@ public partial class HistoryWindow : Window
         RuleTypes.Time or "TIME" => "時間",
         RuleTypes.App or "APP" => "程式",
         RuleTypes.Hotkey or "KEY" => "快捷鍵",
+        RuleTypes.ProcessStart => "程式啟動",
+        RuleTypes.ProcessStop => "程式結束",
+        RuleTypes.Boot => "開機",
+        RuleTypes.Idle => "閒置",
+        RuleTypes.SessionLock => "鎖屏／解鎖",
+        RuleTypes.AudioDevice => "音訊裝置",
+        RuleTypes.PowerSource => "電源",
+        RuleTypes.FolderChange => "資料夾變動",
         _ => "捷徑"
     };
 
@@ -474,6 +498,14 @@ public partial class HistoryWindow : Window
         "mtp_not_supported" => "MTP／未掛載裝置不支援",
         "volume_unreadable" => "磁碟無法讀取",
         "confirm_timeout" => "確認逾時",
+        "cooldown" => "冷卻中",
+        "path_not_found" => "資料夾不存在",
+        "device_unsupported" => "裝置未公告變更",
+        "buffer_overflow" => "資料夾事件過多",
+        "run_limit" => "超過單輪 24 小時",
+        "block_limit" => "超過 5000 塊上限",
+        "rule_changed" => "規則已修改或刪除",
+        "resume_disabled" => "啟動續跑已停用",
         _ => reason ?? "未提供原因"
     };
 

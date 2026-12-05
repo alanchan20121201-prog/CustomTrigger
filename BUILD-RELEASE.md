@@ -649,3 +649,45 @@ manifest and `SHA256SUMS.txt` only after captures exist.
 2. `dist\` 已在 `.gitignore`（第 5 行），不會進 repo。
 3. 已依主人決定採用 MIT License；打包與 Release 時一併附上根目錄的 `LICENSE`。
 4. 未建 repo、未 push、未發 Release（等 G5）。
+
+---
+
+## rc-m2 candidate package (v1.1.0 M2)
+
+The M2 candidate uses a new, immutable package directory:
+`dist\CustomTrigger-v1.1.0-rc-m2`. It keeps Release version metadata at
+`1.1.0`, self-contained `win-x64`, onedir, no trimming, no symbols, and the
+pinned .NET SDK `10.0.401`.
+
+Run from the `v1.1-dev` worktree:
+
+```powershell
+$repo = (Resolve-Path '.').Path
+$out = Join-Path $repo 'dist\CustomTrigger-v1.1.0-rc-m2'
+if (Test-Path -LiteralPath $out) { throw "Refusing to overwrite $out" }
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+  -File (Join-Path $repo 'scripts\clean-rc-m2-build.ps1') -RepositoryRoot $repo
+dotnet publish (Join-Path $repo 'src\CustomTrigger\CustomTrigger.csproj') `
+  -c Release -r win-x64 --self-contained true `
+  -p:PublishSingleFile=false -p:PublishTrimmed=false `
+  -p:DebugType=None -p:DebugSymbols=false `
+  -p:Deterministic=true -p:ContinuousIntegrationBuild=true `
+  -p:DeterministicSourcePaths=true -p:EnableSourceLink=false `
+  -p:PublishRepositoryUrl=false `
+  -p:IncludeSourceRevisionInInformationalVersion=false `
+  -p:InformationalVersion=1.1.0 `
+  -p:PathMap="$repo=/source" `
+  -o $out
+```
+
+After publishing, generate the eight standard offscreen captures:
+
+```powershell
+& (Join-Path $out 'CustomTrigger.exe') --capture `
+  (Join-Path $out 'captures') --capture-commit <candidate-commit>
+```
+
+Run `scripts\verify-rc-m2-package.ps1 -BuildCommit <candidate-commit>`.
+Write `PACKAGE-MANIFEST.sha256` and `SHA256SUMS.txt` only after all eight
+PNG/TXT capture pairs exist. Independent reproducibility is checked by
+`scripts\verify-rc-m2-repro.ps1`.

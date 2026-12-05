@@ -14,17 +14,16 @@ public static class RuleValidator
     ];
 
     public static ValidationResult Validate(Rule rule, Func<string, bool>? hotkeyAvailability = null,
-        bool checkFileSystem = false)
+        bool checkFileSystem = false, IReadOnlyList<Rule>? siblingRules = null)
     {
         ValidationResult result = new();
         if (string.IsNullOrWhiteSpace(rule.Name))
         {
             result.AddError("請輸入捷徑名稱。");
         }
-        if (!RuleTypes.TriggerTypes.Contains(rule.Trigger.Type))
-        {
-            result.AddError("請選擇有效的觸發器。");
-        }
+        ValidationResult triggerValidation = ValidateTriggerOnly(rule.Trigger, hotkeyAvailability,
+            siblingRules, rule);
+        result.Issues.AddRange(triggerValidation.Issues);
         if (rule.Blocks.Count is < 1)
         {
             result.AddError("每條捷徑至少要有一個積木。", null, "blocks");
@@ -34,7 +33,6 @@ public static class RuleValidator
             result.AddError($"積木總數最多 {BlockEditorModel.MaximumBlocks} 塊。", null, "blocks");
         }
 
-        ValidateTrigger(rule.Trigger, result, hotkeyAvailability);
         HashSet<string> ids = new(StringComparer.OrdinalIgnoreCase);
         ValidateSequence(rule.Blocks, result, ids, path: "blocks", depth: 0, loopDepth: 0,
             atRoot: true, checkFileSystem);
@@ -42,6 +40,33 @@ public static class RuleValidator
         if (rule.Trigger.Type == RuleTypes.Hotkey && rule.Blocks.Count > 1)
         {
             result.AddWarning("快捷鍵捷徑可包含多塊；請確認每塊都可安全且可預期地執行。");
+        }
+        return result;
+    }
+
+    public static ValidationResult ValidateTriggerOnly(TriggerDefinition trigger,
+        Func<string, bool>? hotkeyAvailability = null, IReadOnlyList<Rule>? siblingRules = null,
+        Rule? currentRule = null)
+    {
+        ValidationResult result = new();
+        if (!RuleTypes.TriggerTypes.Contains(trigger.Type))
+        {
+            result.AddError(trigger.Type.Length == 0
+                ? "請選擇有效的觸發器。"
+                : "含新版觸發器。此捷徑拒絕執行，檔案不會被覆寫。");
+            return result;
+        }
+        ValidateTrigger(trigger, result, hotkeyAvailability);
+        if (trigger.Type == RuleTypes.FolderChange && siblingRules is not null)
+        {
+            int activeFolderRules = siblingRules.Count(other =>
+                !ReferenceEquals(other, currentRule) &&
+                !other.Id.Equals(currentRule?.Id ?? "", StringComparison.OrdinalIgnoreCase) &&
+                other.Enabled && other.Trigger.Type == RuleTypes.FolderChange);
+            if (activeFolderRules >= 3)
+            {
+                result.AddError("全機最多只能啟用 3 條資料夾變動規則。");
+            }
         }
         return result;
     }
@@ -70,6 +95,27 @@ public static class RuleValidator
 
     public static void Normalize(Rule rule)
     {
+        rule.Trigger.Params ??= new JsonObject();
+        if (rule.Trigger.Type is RuleTypes.ProcessStart or RuleTypes.ProcessStop)
+        {
+            string processName = GetString(rule.Trigger.Params, "processName").Trim();
+            processName = Path.GetFileName(processName);
+            if (processName.Length > 0 && Path.GetExtension(processName).Length == 0)
+            {
+                processName += ".exe";
+            }
+            rule.Trigger.Params["processName"] = processName;
+        }
+        else if (rule.Trigger.Type == RuleTypes.Time)
+        {
+            string mode = GetString(rule.Trigger.Params, "mode");
+            rule.Trigger.Params["mode"] = mode is "weekly" or "once" ? mode : "daily";
+            if (rule.Trigger.Params["weekdays"] is not JsonArray)
+            {
+                rule.Trigger.Params["weekdays"] = new JsonArray(
+                    Enumerable.Range(0, 7).Select(day => (JsonNode?)JsonValue.Create(day)).ToArray());
+            }
+        }
         foreach (StepDefinition block in BlockEditorModel.Flatten(rule.Blocks))
         {
             if (string.IsNullOrWhiteSpace(block.Id))
@@ -495,9 +541,34 @@ public static class RuleValidator
                 {
                     result.AddError("時間必須使用 24 小時格式 HH:MM。");
                 }
-                if (parameters["weekdays"] is JsonArray weekdays && weekdays.Count == 0)
+                string mode = GetString(parameters, "mode");
+                mode = mode.Length == 0 ? "daily" : mode;
+                int[] weekdays = parameters["weekdays"] is JsonArray days
+                    ? days.Select(node => ReadDay(node)).Where(day => day is >= 0 and <= 6).ToArray()
+                    : [];
+                if (mode == "daily" && parameters["weekdays"] is JsonArray && weekdays.Length == 0)
                 {
                     result.AddError("指定時間至少要勾選一個星期。");
+                }
+                if (mode == "weekly" && weekdays.Length != 1)
+                {
+                    result.AddError("每週時間觸發器必須恰好選一天。");
+                }
+                if (mode is not ("daily" or "weekly" or "once"))
+                {
+                    result.AddError("時間模式必須是每天、每週或一次。");
+                }
+                if (mode == "once")
+                {
+                    string dateText = GetString(parameters, "date");
+                    if (!DateOnly.TryParseExact(dateText, "yyyy-MM-dd", out DateOnly date))
+                    {
+                        result.AddError("一次性時間觸發器必須使用 YYYY-MM-DD 日期。");
+                    }
+                    else if (date < DateOnly.FromDateTime(DateTime.Now))
+                    {
+                        result.AddError("一次性時間觸發器日期不得早於今天。");
+                    }
                 }
                 break;
             case RuleTypes.App:
@@ -519,6 +590,100 @@ public static class RuleValidator
                 }
                 break;
             }
+            case RuleTypes.ProcessStart:
+            case RuleTypes.ProcessStop:
+            {
+                string processName = GetString(parameters, "processName").Trim();
+                if (processName.Length == 0)
+                {
+                    result.AddError("請輸入程式名稱，例如 notepad.exe。");
+                }
+                else if (processName.Length > 260)
+                {
+                    result.AddError("程式名稱不可超過 260 字元。");
+                }
+                else if (processName.IndexOfAny(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) >= 0)
+                {
+                    result.AddError("程式名稱只能填檔名，不可含路徑或保留符號。");
+                }
+                break;
+            }
+            case RuleTypes.Boot:
+                if (GetInt(parameters, "delaySeconds", 30) is < 0 or > 600)
+                {
+                    result.AddError("開機延遲必須是 0–600 秒。");
+                }
+                break;
+            case RuleTypes.Idle:
+                if (GetString(parameters, "mode") is not ("start" or "end"))
+                {
+                    result.AddError("閒置模式必須是開始或結束。");
+                }
+                if (GetInt(parameters, "thresholdMinutes", 10) is < 1 or > 120)
+                {
+                    result.AddError("閒置門檻必須是 1–120 分鐘。");
+                }
+                break;
+            case RuleTypes.SessionLock:
+                if (GetString(parameters, "mode") is not ("lock" or "unlock"))
+                {
+                    result.AddError("鎖屏模式必須是鎖定或解鎖。");
+                }
+                break;
+            case RuleTypes.AudioDevice:
+                if (GetString(parameters, "mode") is not ("connect" or "disconnect"))
+                {
+                    result.AddError("音訊裝置模式必須是連接或移除。");
+                }
+                break;
+            case RuleTypes.PowerSource:
+                if (GetString(parameters, "mode") is not ("ac" or "battery"))
+                {
+                    result.AddError("電源模式必須是接上 AC 或改用電池。");
+                }
+                break;
+            case RuleTypes.FolderChange:
+            {
+                string folderPath = GetString(parameters, "path").Trim();
+                if (folderPath.Length == 0)
+                {
+                    result.AddError("資料夾變動觸發器必須選擇資料夾。");
+                }
+                else if (folderPath.Length > 240)
+                {
+                    result.AddError("資料夾路徑不可超過 240 字元。");
+                }
+                else if (!Path.IsPathFullyQualified(folderPath))
+                {
+                    result.AddError("資料夾必須使用完整路徑。");
+                }
+                else if (!Directory.Exists(folderPath))
+                {
+                    result.AddError("資料夾不存在或目前無法連線。");
+                }
+                string filter = GetString(parameters, "filter");
+                if (filter.IndexOfAny(['\\', '/']) >= 0)
+                {
+                    result.AddError("篩選條件不可含路徑分隔符。");
+                }
+                if (parameters["events"] is not JsonArray events || events.Count == 0)
+                {
+                    result.AddError("資料夾變動至少要選一種事件。");
+                }
+                break;
+            }
+        }
+    }
+
+    private static int ReadDay(JsonNode? node)
+    {
+        try
+        {
+            return node?.GetValue<int>() ?? -1;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or FormatException)
+        {
+            return int.TryParse(node?.ToString(), out int parsed) ? parsed : -1;
         }
     }
 
