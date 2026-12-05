@@ -25,6 +25,8 @@ public sealed class AdaptiveChipPanel : System.Windows.Controls.Panel
 
     public int OverflowCount => _overflowCount;
     public string OverflowText => _overflowLabel?.Text ?? "";
+    private UIElement? TitleElement => InternalChildren.Cast<UIElement>()
+        .FirstOrDefault(child => !ReferenceEquals(child, _overflowIndicator));
 
     public void EnableOverflowIndicator()
     {
@@ -81,7 +83,11 @@ public sealed class AdaptiveChipPanel : System.Windows.Controls.Panel
         double width = double.IsInfinity(availableSize.Width)
             ? M15DesignSystem.ChipLineCapacity + M15DesignSystem.ChipMaxWidth
             : Math.Max(1, availableSize.Width);
-        UIElement title = InternalChildren[0];
+        UIElement? title = TitleElement;
+        if (title is null)
+        {
+            return new System.Windows.Size(width, RowHeight);
+        }
         title.Measure(new System.Windows.Size(width, RowHeight));
 
         foreach ((UIElement chip, _) in OrdinaryChips())
@@ -104,9 +110,12 @@ public sealed class AdaptiveChipPanel : System.Windows.Controls.Panel
         }
 
         double width = Math.Max(1, finalSize.Width);
-        UIElement title = InternalChildren[0];
-        double titleWidth = Math.Min(title.DesiredSize.Width, width);
-        title.Arrange(new Rect(0, 0, titleWidth, RowHeight));
+        UIElement? title = TitleElement;
+        if (title is not null)
+        {
+            double titleWidth = Math.Min(title.DesiredSize.Width, width);
+            title.Arrange(new Rect(0, 0, titleWidth, RowHeight));
+        }
         foreach (PanelPlacement placement in BuildLayout(width).Placements)
         {
             placement.Element.Arrange(placement.Bounds);
@@ -116,8 +125,10 @@ public sealed class AdaptiveChipPanel : System.Windows.Controls.Panel
 
     private PanelLayout BuildLayout(double width)
     {
-        UIElement title = InternalChildren[0];
-        double titleWidth = Math.Min(title.DesiredSize.Width, width);
+        UIElement? title = TitleElement;
+        double titleWidth = title is null
+            ? 0
+            : Math.Min(title.DesiredSize.Width, width);
         double firstStart = titleWidth + TitleChipGap;
         double firstCapacity = Math.Min(M15DesignSystem.ChipLineCapacity,
             Math.Max(0, width - firstStart));
@@ -271,9 +282,11 @@ public sealed class AdaptiveChipPanel : System.Windows.Controls.Panel
 
     private IEnumerable<(UIElement Chip, double Width)> OrdinaryChips()
     {
-        foreach (UIElement chip in InternalChildren.Cast<UIElement>().Skip(1))
+        UIElement? title = TitleElement;
+        foreach (UIElement chip in InternalChildren.Cast<UIElement>())
         {
-            if (ReferenceEquals(chip, _overflowIndicator))
+            if (ReferenceEquals(chip, title) ||
+                ReferenceEquals(chip, _overflowIndicator))
             {
                 continue;
             }

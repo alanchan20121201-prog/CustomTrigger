@@ -468,6 +468,44 @@ captures with `--capture`, run the packaged-capture audit and
 `scripts\verify-rc9-package.ps1 -BuildCommit <commit>`, and write the package
 manifest and `SHA256SUMS.txt` only after captures exist.
 
+## rc12 reproducible clean build
+
+rc12 keeps the pinned **10.0.401** SDK and the deterministic no-symbol Release
+settings from rc10/rc11. `AdaptiveChipPanel` now identifies its title element
+by identity rather than visual-child index, so the overflow indicator cannot
+occupy or reserve the title slot. The 40/64 row-height rule and the existing
+A32 widths and wrap decisions are unchanged. Publish only into
+`dist\CustomTrigger-m15-rc12`; rc11 and every earlier package remain immutable.
+
+```powershell
+$repo = (Resolve-Path '.').Path
+$out = Join-Path $repo 'dist\CustomTrigger-m15-rc12'
+if (Test-Path -LiteralPath $out) {
+    throw "Refusing to overwrite $out"
+}
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+    -File (Join-Path $repo 'scripts\clean-rc12-build.ps1') `
+    -RepositoryRoot $repo
+dotnet publish (Join-Path $repo 'src\CustomTrigger\CustomTrigger.csproj') `
+    -c Release -r win-x64 --self-contained true `
+    -p:PublishSingleFile=false -p:PublishTrimmed=false `
+    -p:DebugType=None -p:DebugSymbols=false `
+    -p:Deterministic=true -p:ContinuousIntegrationBuild=true `
+    -p:DeterministicSourcePaths=true -p:EnableSourceLink=false `
+    -p:PublishRepositoryUrl=false `
+    -p:IncludeSourceRevisionInInformationalVersion=false `
+    -p:InformationalVersion=1.1.0 `
+    -p:PathMap="$repo=/source" `
+    -o $out
+```
+
+For rc12 evidence, publish independently into two temporary directories outside
+`dist` and require identical sorted manifests and file aggregates, clean and
+publish the single authorized rc12 directory, then generate the eight offscreen
+captures with `--capture --capture-commit <candidate>`. Run the packaged capture
+audit and `scripts\verify-rc12-package.ps1 -BuildCommit <candidate>`; write the
+package manifest and `SHA256SUMS.txt` only after captures exist.
+
 ## rc11 reproducible clean build
 
 rc11 keeps the pinned **10.0.401** SDK and the deterministic no-symbol Release
