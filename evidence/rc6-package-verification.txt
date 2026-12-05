@@ -1,0 +1,7 @@
+CustomTrigger M1.5 rc6 package verification
+commit=3c7069ff43dfbd1224841df31f12bbf16986397a
+CustomTrigger.exe 64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346
+CustomTrigger.dll d7dc8644acaca388cac03c7a1a47e6d429f47068a20750e4fbdfca3a1d06fb2a
+PACKAGE-MANIFEST.sha256 147999cbf4e9db2ff126be13c87c096756b65819851b8a1fc6249a81f37bdb6e
+SHA256SUMS.txt cca163ede5c7ee8b8c320302b62e246d626f5834fee22a085adc290d6507e1db
+PASS: rc6 files, eight PNG/TXT captures, protected packages, branch metadata, and checksums

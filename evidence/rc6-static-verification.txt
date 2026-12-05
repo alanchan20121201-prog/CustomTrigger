@@ -1,0 +1,6 @@
+CustomTrigger M1.5 rc6 static verification
+sdk: 10.0.401
+frozen-design: VISUAL-DESIGN v1.6 A32 sound chip and section 11.3.6 keyboard contract
+rc5-preserved: visuals, stable AutomationIds, UIA diagnostics, bottom-right verifier repair
+checks-failed: 0
+PASS: rc6 source, frozen design, V-006 routing, V-001 marker targeting, drag no-window check, and XML

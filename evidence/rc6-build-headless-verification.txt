@@ -1,0 +1,112 @@
+CustomTrigger M1.5 rc6 Release build and full automated suite
+commit=3c7069ff43dfbd1224841df31f12bbf16986397a
+sdk=10.0.401
+C:\Program Files\dotnet\sdk\10.0.401\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: ~bN0Rǌ"u�jHh 'C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tests\CustomTrigger.Tests\obj\project.assets.json'0ˊ�WL� NuGet WY�N���S��N"uudk�jHh0 [C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tests\CustomTrigger.Tests\CustomTrigger.Tests.csproj]
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\bin\Release\net10.0-windows\win-x64\CustomTrigger.dll
+
+�^n1YWe0
+
+C:\Program Files\dotnet\sdk\10.0.401\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: ~bN0Rǌ"u�jHh 'C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tests\CustomTrigger.Tests\obj\project.assets.json'0ˊ�WL� NuGet WY�N���S��N"uudk�jHh0 [C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tests\CustomTrigger.Tests\CustomTrigger.Tests.csproj]
+    0 Pf�JT
+    1 P/���
+
+�}N�Bf�� 00:00:01.35
+RETRY_NOTE=clean publish removed test obj; rerun includes required restore
+  ck(W$R�e�����S�v\Hh...
+  �]���S C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tests\CustomTrigger.Tests\CustomTrigger.Tests.csproj (171 �k�y gQ)0
+  2 �\Hh-N	g 1 �(Wg�e�rKa��S2�L����S0
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\bin\Release\net10.0-windows\win-x64\CustomTrigger.dll
+  CustomTrigger.Tests -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tests\CustomTrigger.Tests\bin\Release\net10.0-windows\win-x64\CustomTrigger.Tests.dll
+
+�^nb�R0
+    0 Pf�JT
+    0 P/���
+
+�}N�Bf�� 00:00:02.68
+PASS  version metadata
+PASS  rules v1 actions migration
+PASS  corrupt rules backup recovery
+PASS  settings migration and defaults
+PASS  atomic UTF-8 v2 writes
+PASS  privacy masking
+PASS  argument boundary without shell
+PASS  validation and ordering
+PASS  manual execution uses rule trigger type
+PASS  stop / continue / first failure
+PASS  15-second contract timeout path
+PASS  single-flight busy
+PASS  global action serialization
+PASS  time missed without catch-up
+PASS  time once per day persisted across restart
+PASS  timestamp toggle in log
+PASS  JSONL rotation at 5 MB
+PASS  router cooldown and busy
+PASS  hotkey canonical matching
+      End->exit 90 ms; shutdownReason=tray_exit; hotkey re-register=True
+PASS  tray End exits and releases global hotkey
+PASS  template count and requirements
+PASS  M15 semantic tokens and 10-block layout
+PASS  M15 collapsed-by-default and expansion memory
+PASS  M15 insertion positions and ordering
+PASS  M15 plus-panel search and templates
+PASS  M15-A31 trigger parameter chip contract
+PASS  M15-A39 to A43 typography and numeric columns
+PASS  M15-A32 to A38 adaptive block geometry
+PASS  M15-A44 to A45 keyboard movement and undo
+PASS  M15-A46 non-virtualized UIA and scrolling
+PASS  M15-A47 to A57 polish and microinteractions
+PASS  M15 accessibility names and responsive layout
+PASS  M15 history row/filter model
+PASS  M15 headless window construction
+PASS  M15-A01 fresh data functional empty state
+PASS  M15-A21 delete last rule returns to empty state
+PASS  M15-A25 blank editor guidance
+PASS  M15 regression save/run gating before trigger
+PASS  RC4 22-item design remediation
+PASS  RC5 visual, event-routing, and UIA contracts
+SKIP  M1 WPF smoke (--headless: foreground UI tests are deferred)
+      RT_MANIFEST: <dpiAware>true/pm</dpiAware>; <dpiAwareness>PerMonitorV2</dpiAwareness>
+PASS  built EXE RT_MANIFEST PerMonitorV2
+PASS  no network/telemetry source paths
+PASS  V-001 drag insertion
+PASS  V-002 drag into container
+PASS  V-003 nesting limit
+PASS  V-004 drag-out delete and cancel
+PASS  V-005 duplicate block
+PASS  V-006 keyboard editor model
+PASS  V-007 inline parameter summary
+PASS  V-008 validation location
+PASS  V-009 undo and redo
+PASS  V-010 invalid trigger drop
+PASS  V-011 block limit
+PASS  V-012 palette search and disabled script
+PASS  V-013 five runnable templates
+PASS  V-014 open folder and file
+PASS  V-015 program arguments
+PASS  V-016 notification
+PASS  V-017 lock confirmation timeout
+PASS  V-018 mute restore and unmute
+PASS  V-019 file copy modes
+PASS  V-020 UTF-8 append
+      V-021 system clipboard written/read-back: V-021-MTA-to-STA-system-clipboard
+PASS  V-021 clipboard privacy
+PASS  V-022 dialog result
+PASS  V-023 five-second wait
+PASS  V-024 repeat
+PASS  V-025 for each context
+PASS  V-026 conditional branches
+PASS  V-027 menu branches and timeout
+PASS  V-028 stopped is not failure
+PASS  V-029 skip-current-iteration final semantics
+PASS  V-030 terminal action placement
+PASS  V-031 v2 to v3 migration
+PASS  V-032 migration rollback
+      V-033 rules.json unchanged: bytes=235; sha256=2A3D62B8D17B66BD711FBE0FB906891C6058215986A02D2633112A0C8834509F; mtime=2026-12-05T18:58:02.3506500Z
+PASS  V-033 unknown block safety
+PASS  V-056 power confirmation
+PASS  V-057 power placement
+PASS  V-058 deterministic drag model
+PASS  V-059 sensitive log redaction
+
+AUTOMATED TESTS: 79 passed, 0 failed, 1 deferred foreground
+TEST_EXIT_CODE=0
