@@ -1,24 +1,24 @@
-﻿[     32.8 ms] STATIC RUN_TIMESTAMP: 2026-12-06T02:15:07.6817361+08:00
-[     42.9 ms] STATIC ENTRY PATH: RulesItems > Border[AutomationId='RuleCard.<fixture-rule-id>'] > TextBlock[Name='<fixture-rule-name>'] > foreground SendInput click via MouseLeftButtonUp
-[     58.0 ms] STATIC XAML control: PASS; x:Name='RulesItems'; element='ItemsControl'; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\MainWindow.xaml
-[     59.7 ms] STATIC XAML control: PASS; x:Name='CanvasScroller'; element='ScrollViewer'; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml
-[     61.3 ms] STATIC XAML control: PASS; x:Name='BlocksPanel'; element='StackPanel'; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml
-[     62.6 ms] STATIC XAML control: PASS; x:Name='SaveButton'; element='Button'; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml
-[     70.1 ms] STATIC metadata: PASS; the code-built block grip is a Button; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml.cs
-[     71.0 ms] STATIC metadata: PASS; the block grip exposes the stable Block.<id>.Grip AutomationId; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml.cs
-[     71.6 ms] STATIC metadata: PASS; nested child markers expose a stable block/sequence AutomationId; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml.cs
-[     72.2 ms] STATIC metadata: PASS; nested child marker AutomationId uses the block and sequence identity; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml.cs
-[     72.3 ms] STATIC selector: PASS; block_grips=ControlType.Button+AutomationId('Block.*.Grip'); source=RuleEditorWindow.xaml.cs
-[     72.7 ms] STATIC metadata: PASS; the adaptive block summary card exposes the standard Invoke peer; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\UI\ScrollableCard.cs
-[     73.1 ms] STATIC metadata: PASS; the adaptive block summary peer routes Invoke to the card; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\UI\ScrollableCard.cs
-[     74.6 ms] STATIC metadata: PASS; the block summary lookup derives the adjacent summary AutomationId from the grip; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\verify-drag.ps1
-[     75.2 ms] STATIC metadata: PASS; V-003 resolves the audited deepest child marker by stable AutomationId; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\verify-drag.ps1
-[     75.6 ms] STATIC metadata: PASS; the product exposes RuleCard.<rule.Id> as the card AutomationId; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\MainWindow.xaml.cs
-[     78.2 ms] STATIC metadata: PASS; rule-card UIA Name includes the fixture title
-[     78.3 ms] STATIC metadata: PASS; actual rule-card single-click handler opens the editor
-[    137.8 ms] STATIC fixture selector: PASS; fixture=drag-verification.rules.json; expected_title='Drag verification'; automation_id='RuleCard.r_drag_verification'; path=RulesItems > RuleCard.r_drag_verification > title TextBlock
-[    139.5 ms] STATIC fixture selector: PASS; fixture=drag-verification-v002.rules.json; expected_title='Drag verification V002'; automation_id='RuleCard.r_drag_v002'; path=RulesItems > RuleCard.r_drag_v002 > title TextBlock
-[    140.4 ms] STATIC fixture selector: PASS; fixture=drag-verification-v003.rules.json; expected_title='Drag verification V003'; automation_id='RuleCard.r_drag_v003'; path=RulesItems > RuleCard.r_drag_v003 > title TextBlock
-[    141.3 ms] STATIC fixture selector: PASS; fixture=drag-verification-v004.rules.json; expected_title='Drag verification V004'; automation_id='RuleCard.r_drag_v004'; path=RulesItems > RuleCard.r_drag_v004 > title TextBlock
-[    142.0 ms] STATIC fixture selector: PASS; fixture=drag-verification-v010.rules.json; expected_title='Drag verification V010'; automation_id='RuleCard.r_drag_v010'; path=RulesItems > RuleCard.r_drag_v010 > title TextBlock
-[    143.5 ms] STATIC CHECK RESULT: PASS; selector_count=5; candidate_started=False; input_sent=False; windows_opened=False
+﻿[     35.9 ms] STATIC RUN_TIMESTAMP: 2026-12-06T02:15:44.5641493+08:00
+[     45.5 ms] STATIC ENTRY PATH: RulesItems > Border[AutomationId='RuleCard.<fixture-rule-id>'] > TextBlock[Name='<fixture-rule-name>'] > foreground SendInput click via MouseLeftButtonUp
+[     62.1 ms] STATIC XAML control: PASS; x:Name='RulesItems'; element='ItemsControl'; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\MainWindow.xaml
+[     63.8 ms] STATIC XAML control: PASS; x:Name='CanvasScroller'; element='ScrollViewer'; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml
+[     65.2 ms] STATIC XAML control: PASS; x:Name='BlocksPanel'; element='StackPanel'; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml
+[     66.3 ms] STATIC XAML control: PASS; x:Name='SaveButton'; element='Button'; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml
+[     73.2 ms] STATIC metadata: PASS; the code-built block grip is a Button; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml.cs
+[     74.1 ms] STATIC metadata: PASS; the block grip exposes the stable Block.<id>.Grip AutomationId; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml.cs
+[     74.8 ms] STATIC metadata: PASS; nested child markers expose a stable block/sequence AutomationId; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml.cs
+[     75.6 ms] STATIC metadata: PASS; nested child marker AutomationId uses the block and sequence identity; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\RuleEditorWindow.xaml.cs
+[     75.7 ms] STATIC selector: PASS; block_grips=ControlType.Button+AutomationId('Block.*.Grip'); source=RuleEditorWindow.xaml.cs
+[     76.2 ms] STATIC metadata: PASS; the adaptive block summary card exposes the standard Invoke peer; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\UI\ScrollableCard.cs
+[     76.6 ms] STATIC metadata: PASS; the adaptive block summary peer routes Invoke to the card; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\UI\ScrollableCard.cs
+[     78.2 ms] STATIC metadata: PASS; the block summary lookup derives the adjacent summary AutomationId from the grip; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\verify-drag.ps1
+[     78.8 ms] STATIC metadata: PASS; V-003 resolves the audited deepest child marker by stable AutomationId; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\verify-drag.ps1
+[     79.2 ms] STATIC metadata: PASS; the product exposes RuleCard.<rule.Id> as the card AutomationId; source=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\MainWindow.xaml.cs
+[     82.1 ms] STATIC metadata: PASS; rule-card UIA Name includes the fixture title
+[     82.3 ms] STATIC metadata: PASS; actual rule-card single-click handler opens the editor
+[    139.7 ms] STATIC fixture selector: PASS; fixture=drag-verification.rules.json; expected_title='Drag verification'; automation_id='RuleCard.r_drag_verification'; path=RulesItems > RuleCard.r_drag_verification > title TextBlock
+[    140.8 ms] STATIC fixture selector: PASS; fixture=drag-verification-v002.rules.json; expected_title='Drag verification V002'; automation_id='RuleCard.r_drag_v002'; path=RulesItems > RuleCard.r_drag_v002 > title TextBlock
+[    141.7 ms] STATIC fixture selector: PASS; fixture=drag-verification-v003.rules.json; expected_title='Drag verification V003'; automation_id='RuleCard.r_drag_v003'; path=RulesItems > RuleCard.r_drag_v003 > title TextBlock
+[    142.6 ms] STATIC fixture selector: PASS; fixture=drag-verification-v004.rules.json; expected_title='Drag verification V004'; automation_id='RuleCard.r_drag_v004'; path=RulesItems > RuleCard.r_drag_v004 > title TextBlock
+[    143.7 ms] STATIC fixture selector: PASS; fixture=drag-verification-v010.rules.json; expected_title='Drag verification V010'; automation_id='RuleCard.r_drag_v010'; path=RulesItems > RuleCard.r_drag_v010 > title TextBlock
+[    145.2 ms] STATIC CHECK RESULT: PASS; selector_count=5; candidate_started=False; input_sent=False; windows_opened=False
