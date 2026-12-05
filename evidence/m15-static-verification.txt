@@ -1,9 +1,39 @@
 ﻿CustomTrigger M1.5 static verification
-Generated: 2026-12-06T00:54:53.5919055+08:00
-HEAD: 7a2752463b6b6bb0000be2883fc3b4dbf83a63a1
+Generated: 2026-12-06T00:58:01.0829214+08:00
+HEAD: ed523b7ada11bef8c96ab1e3c7ca69b8533a95e4
 master: 941bdecd91d40840abd6ab3818db8e3c91ff3eab
 v1.0.0: 0ade5979421b1d6f3a563d0c78b052a4cd1ec831
 frozen-design: 941bdecd91d40840abd6ab3818db8e3c91ff3eab
 protected-baseline: cf2922abd1704b574632f78360e6db4a329c4c94
 checks-failed: 0
 PASS: tokens, layout, chip-only parameters, panel scrim, history dimensions, protected source, and ref identities
+
+Final-head verification:
+verification-date: 2026-12-06 (Asia/Shanghai)
+previous-evidence-head: 7a2752463b6b6bb0000be2883fc3b4dbf83a63a1
+changes-since-previous-head: src/CustomTrigger/CustomTrigger.csproj, tests/CustomTrigger.Tests/Program.cs
+application-source-changes-since-previous-head: none (.cs and .xaml)
+release-build: 0 warnings, 0 errors
+headless-suite: 71 passed, 0 failed, 1 deferred foreground WPF smoke
+static-checks: 0 failed
+candidate-directory: dist/CustomTrigger-m15-rc
+candidate-build-match: EXE and DLL match the Release build byte for byte
+candidate-report-match: true
+candidate-exe-size: 203776
+candidate-exe-sha256: e6eeccfb00ed682333352310a714b4c5b9db60082282f4a6d4a6c5fb0983bf1b
+candidate-dll-size: 429568
+candidate-dll-sha256: 935c32509d166f9cbae9d1c2f951b3cec29d2d762df455fa9084fe8cb5767033
+file-version: 1.1.0
+product-version: 1.1.0
+company-name: CustomTrigger
+product-name: CustomTrigger
+package-files: 481
+package-manifest: package-manifest.sha256
+package-manifest-entries: 479
+package-manifest-sort: SHA-256 ascending
+package-manifest-integrity: 479 verified, 0 missing, 0 mismatched
+package-manifest-sha256: 8ccca44e316535dd4d71a9536695123c42cf291c275d9335ed65fb116d8c72e6
+final-code-commit-identity: CustomTrigger Engineer <customtrigger@local.invalid>
+previous-code-commit-identity: CustomTrigger Engineer <customtrigger@local.invalid>
+foreground-ui: none launched; build/test command subprocesses only
+lingering-candidate-process: none

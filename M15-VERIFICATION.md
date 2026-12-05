@@ -112,15 +112,27 @@ dotnet run --project tests/CustomTrigger.Tests/CustomTrigger.Tests.csproj -c Rel
 ./scripts/verify-m15-static.ps1
 ```
 
-Results are recorded after the final candidate is built.
+Final-head verification on 2026-12-06 (Asia/Shanghai):
 
-Initial final-candidate verification:
-
+- Verification/report head: `ed523b7ada11bef8c96ab1e3c7ca69b8533a95e4`.
+- Previous evidence head: `7a2752463b6b6bb0000be2883fc3b4dbf83a63a1`.
+- Changes from `7a27524` to the verification head are
+  `src/CustomTrigger/CustomTrigger.csproj` and
+  `tests/CustomTrigger.Tests/Program.cs`; no application `.cs` or `.xaml`
+  source changed.
 - `dotnet build CustomTrigger.slnx -c Release`: 0 warnings, 0 errors.
-- Complete allowed headless/unit/DLL suite: 71 passed, 0 failed.
-- Foreground WPF smoke: intentionally deferred by the no-foreground-test policy.
+- Complete allowed headless/unit/DLL suite: 71 passed, 0 failed, 1 deferred
+  foreground WPF smoke.
 - `scripts/verify-m15-static.ps1`: 0 failed checks; evidence is written to
   `evidence/m15-static-verification.txt`.
+- The published `CustomTrigger.exe` and `CustomTrigger.dll` match the Release
+  build outputs byte for byte.
+- Candidate EXE SHA-256:
+  `e6eeccfb00ed682333352310a714b4c5b9db60082282f4a6d4a6c5fb0983bf1b`.
+- Candidate managed DLL SHA-256:
+  `935c32509d166f9cbae9d1c2f951b3cec29d2d762df455fa9084fe8cb5767033`.
+- The sorted package-manifest SHA-256 and manifest file are recorded in the
+  final verification evidence and delivery summary.
 
 ## Deferred Reviewer checks
 
