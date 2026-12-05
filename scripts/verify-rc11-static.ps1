@@ -95,7 +95,7 @@ Require-Text "tools/verify-rc11-uia.ps1" @(
     "ScrollItemPattern",
     "RuleCard.r_100",
     "End focus",
-    "Down moves focus"
+    "direction: {0}"
 )
 Require-Text "tools/verify-drag.ps1" @(
     "D-M15-03",

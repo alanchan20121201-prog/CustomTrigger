@@ -1,0 +1,11 @@
+CustomTrigger M1.5 rc11 final clean publish
+candidate=ca794e54e1165152b5c27478b8502b142542b34a
+sdk=10.0.401
+clean=scripts/clean-rc11-build.ps1
+output=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\dist\CustomTrigger-m15-rc11
+Removed rc11 src/test bin and obj directories from C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev
+  正在判斷要還原的專案...
+  已還原 C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\CustomTrigger.csproj (149 毫秒 內)。
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\bin\Release\net10.0-windows\win-x64\CustomTrigger.dll
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\dist\CustomTrigger-m15-rc11\
+publish_exit=0

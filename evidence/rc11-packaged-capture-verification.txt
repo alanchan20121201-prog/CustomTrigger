@@ -1,0 +1,7 @@
+CustomTrigger M1.5 rc11 packaged capture verification
+candidate=ca794e54e1165152b5c27478b8502b142542b34a
+package=dist\CustomTrigger-m15-rc11
+capture_mode=offscreen-render-target-bitmap
+capture_process_exit=0
+PASS  packaged captures: 8 images, zero stray insertion lines
+audit_exit=0

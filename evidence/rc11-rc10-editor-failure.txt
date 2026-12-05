@@ -1,0 +1,127 @@
+﻿[    161.8 ms] DPI: SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2); GetDpiForWindow supports live per-window scale.
+[    174.0 ms] RUN_TIMESTAMP: 2026-12-06T05:06:45.1873255+08:00
+[    255.5 ms] fixture D-M15-03: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\card-editor-verification.rules.json; sha256=C3031C0F6241EA5B10F1133B771F31FD2A1819D8741D3F6563A5E15E5C69485E
+[    258.2 ms] fixture V001: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification.rules.json; sha256=0734943026520207E2A86AFA14C75FDC996E8BE053C5F924527C9CBFDB7DA85D
+[    260.9 ms] fixture V002: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification-v002.rules.json; sha256=2048BF974915D4425111FEED2114C32438E649D2803769530C487EBB629A6616
+[    262.9 ms] fixture V003: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification-v003.rules.json; sha256=B3C1BAB93657CE271167FB7A6396B079A79DDC90869750A20D7411EFE43C7EC1
+[    264.7 ms] fixture V004: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification-v004.rules.json; sha256=DA1553F310FCDD017F5E2758DDC72537AC6DB8F2C58603404E5DDC0F63DF86CB
+[    266.4 ms] fixture V010: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification-v010.rules.json; sha256=2C9BFCC8A11DA91A2D1E2D89F562685BBAC9F5CA4FE045DFD30FEF82CC9393D4
+[    266.6 ms] EXE: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\dist\CustomTrigger-m15-rc10\CustomTrigger.exe
+[    268.9 ms] exe_sha256: 64410F9193EB1A2AE3E0C0034323DF2D8E0546952ACF71C4C7FF1143FBC82346
+[    276.6 ms] conflicting_processes: none; PASS
+[    281.1 ms] CHECK ORDER: D-M15-03
+[    288.5 ms] D-M15-03: BEGIN whole-card editor activation
+[    383.5 ms] SESSION D_M15_03: fixture=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\card-editor-verification.rules.json
+[    385.4 ms] SESSION D_M15_03: fixture_sha256=C3031C0F6241EA5B10F1133B771F31FD2A1819D8741D3F6563A5E15E5C69485E
+[    386.0 ms] SESSION D_M15_03: isolated_config=C:\Users\alanc\AppData\Local\Temp\verify-drag-b9d6b075430b4f00af5df48081f2b84e
+[    390.9 ms] STATE before_D_M15_03: {"rule_id":"r_long","block_count":1,"root_ids":["editor_target"],"repeat_body_ids":[]}
+[    391.2 ms] STATE before_D_M15_03: rules_path=C:\Users\alanc\AppData\Local\Temp\verify-drag-b9d6b075430b4f00af5df48081f2b84e\rules.json; rules[0].id=r_long
+[    392.3 ms] STATE before_D_M15_03: root[0]; depth=0; id=editor_target; type=notify; child_slots=0; params={"title":"Whole card activation","body":"The card must open from every surface point.","sound":"default"}
+[    392.5 ms] launch D_M15_03: foreground candidate; args=--config 'C:\Users\alanc\AppData\Local\Temp\verify-drag-b9d6b075430b4f00af5df48081f2b84e'
+[    456.6 ms] launch D_M15_03: pid=31156; process='CustomTrigger'
+[    465.3 ms] wait begin: main window 'CustomTrigger' for D_M15_03 (timeout 30s)
+[  1,172.8 ms] wait end: main window 'CustomTrigger' for D_M15_03; PASS
+[  1,220.5 ms] main_D_M15_03: hwnd=0x230E88; title='CustomTrigger'; dpi=120; scale=1.2500
+[  1,225.5 ms] main_D_M15_03.window_rect: left=223,top=125,right=1698,bottom=1075,w=1475,h=950
+[  1,228.1 ms] main_D_M15_03.client_rect: left=0,top=0,right=1457,bottom=903,w=1457,h=903; origin=(232,163); size=1457x903
+[  1,229.6 ms] main_D_M15_03.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[  1,230.0 ms] process D_M15_03: pid=31156; title='CustomTrigger'; hwnd=0x230E88
+[  1,304.9 ms] process D_M15_03: isolated app pid=31156; top_level_windows=1; config='C:\Users\alanc\AppData\Local\Temp\verify-drag-b9d6b075430b4f00af5df48081f2b84e'
+[  1,377.8 ms] wait begin: main-window RulesItems control (timeout 30s)
+[  1,402.9 ms] wait end: main-window RulesItems control; PASS
+[  1,405.2 ms] wait begin: M1.5 rule card 'RuleCard.r_long' in RulesItems (timeout 30s)
+[  1,415.6 ms] wait end: M1.5 rule card 'RuleCard.r_long' in RulesItems; PASS
+[  1,431.4 ms] rule_card_target: type=ControlType.DataItem; name='D-M15-03 long rule card，當我插上 任何 USB 磁碟，等待中'; automation_id='RuleCard.r_long'; class='ItemsControlItem'; offscreen=False; rect=x=310.0,y=399.0,w=418.0,h=183.0
+[  1,431.8 ms] wait begin: rule title 'D-M15-03 long rule card' in RulesItems (timeout 30s)
+[  1,446.3 ms] wait end: rule title 'D-M15-03 long rule card' in RulesItems; PASS
+[  1,448.3 ms] rule_title_target: type=ControlType.Text; name='D-M15-03 long rule card'; automation_id=''; class='TextBlock'; offscreen=False; rect=x=401.0,y=424.0,w=264.0,h=51.0
+[  1,448.4 ms] rule_entry_path: M1.5 RulesItems > RuleCard.r_long > title 'D-M15-03 long rule card'; action=foreground SendInput single click (MouseLeftButtonUp)
+[  1,648.6 ms] foreground: click target M1.5 rule card 'D-M15-03 long rule card'; hwnd=0x230E88; PASS
+[  1,709.7 ms] mouse_hover: target=M1.5 rule card 'D-M15-03 long rule card'; screen=(519.0,490.5); client_offset_px=(287.0,327.5); client_offset_dip=(229.60,262.00); absolute=(17724,26810); flags=0xC001; cursor=(519,490); cursor_handle=0x10007; forbidden_cursor=False
+[  1,715.4 ms] wait begin: hover settle before click (120 ms)
+[  1,851.7 ms] wait end: hover settle before click
+[  1,868.8 ms] mouse_down: target=M1.5 rule card 'D-M15-03 long rule card'; screen=(519.0,490.5); client_offset_px=(287.0,327.5); client_offset_dip=(229.60,262.00); absolute=(17724,26810); flags=0xC003; cursor=(519,490); cursor_handle=0x1001F; forbidden_cursor=False
+[  1,869.1 ms] wait begin: click press settle (80 ms)
+[  1,960.8 ms] wait end: click press settle
+[  1,963.5 ms] mouse_up: target=M1.5 rule card 'D-M15-03 long rule card'; screen=(519.0,490.5); client_offset_px=(287.0,327.5); client_offset_dip=(229.60,262.00); absolute=(17724,26810); flags=0xC005; cursor=(519,490); cursor_handle=0x1001F; forbidden_cursor=False
+[  1,965.1 ms] wait begin: click release settle (250 ms)
+[  2,224.1 ms] wait end: click release settle
+[  2,225.1 ms] wait begin: editor transition after M1.5 rule-card click (300 ms)
+[  2,538.6 ms] wait end: editor transition after M1.5 rule-card click
+[  2,538.9 ms] wait begin: rule editor window (timeout 30s)
+[  2,674.8 ms] wait end: rule editor window; PASS
+[  2,675.2 ms] wait begin: editor CanvasScroller (timeout 30s)
+[  2,691.1 ms] wait end: editor CanvasScroller; PASS
+[  2,701.2 ms] wait begin: maximize editor for stable live geometry (250 ms)
+[  2,959.7 ms] wait end: maximize editor for stable live geometry
+[  2,961.6 ms] editor_D_M15_03: hwnd=0xA30E68; title='編輯捷徑'; dpi=120; scale=1.2500
+[  2,963.6 ms] editor_D_M15_03.window_rect: left=-9,top=-9,right=1929,bottom=1209,w=1938,h=1218
+[  2,965.1 ms] editor_D_M15_03.client_rect: left=0,top=0,right=1920,bottom=1171,w=1920,h=1171; origin=(0,29); size=1920x1171
+[  2,966.3 ms] editor_D_M15_03.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[  2,967.5 ms] editor D_M15_03: pid=31156; title='編輯捷徑'; hwnd=0xA30E68
+[  2,981.2 ms] canvas_scroller: type=ControlType.Pane; name=''; automation_id='CanvasScroller'; class='ScrollViewer'; offscreen=False; rect=x=0.0,y=109.0,w=1,920.0,h=1,051.0
+[  3,010.6 ms] D-M15-03 center click: PASS; editor=center_editor: type=ControlType.Window; name='編輯捷徑'; automation_id=''; class='Window'; offscreen=False; rect=x=-9.0,y=-9.0,w=1,938.0,h=1,218.0
+[  3,032.8 ms] wait begin: D-M15-03 center editor close (timeout 30s)
+[  3,202.1 ms] wait end: D-M15-03 center editor close; PASS
+[  3,202.5 ms] wait begin: D-M15-03 center editor close settle (250 ms)
+[  3,465.5 ms] wait end: D-M15-03 center editor close settle
+[  3,535.8 ms] wait begin: D-M15-03 top-left card (timeout 30s)
+[  3,556.3 ms] wait end: D-M15-03 top-left card; PASS
+[  3,732.9 ms] foreground: click target D-M15-03 top-left card click; hwnd=0x230E88; PASS
+[  3,755.4 ms] mouse_hover: target=D-M15-03 top-left card click; screen=(372.5,449.0); client_offset_px=(140.5,286.0); client_offset_dip=(112.40,228.80); absolute=(12721,24541); flags=0xC001; cursor=(372,449); cursor_handle=0x1001F; forbidden_cursor=False
+[  3,757.1 ms] wait begin: hover settle before offset click (120 ms)
+[  3,891.2 ms] wait end: hover settle before offset click
+[  3,901.4 ms] mouse_down: target=D-M15-03 top-left card click; screen=(372.5,449.0); client_offset_px=(140.5,286.0); client_offset_dip=(112.40,228.80); absolute=(12721,24541); flags=0xC003; cursor=(372,449); cursor_handle=0x1001F; forbidden_cursor=False
+[  3,907.2 ms] wait begin: offset click press settle (80 ms)
+[  4,001.2 ms] wait end: offset click press settle
+[  4,004.1 ms] mouse_up: target=D-M15-03 top-left card click; screen=(372.5,449.0); client_offset_px=(140.5,286.0); client_offset_dip=(112.40,228.80); absolute=(12721,24541); flags=0xC005; cursor=(372,449); cursor_handle=0x1001F; forbidden_cursor=False
+[  4,004.5 ms] wait begin: offset click release settle (250 ms)
+[  4,266.5 ms] wait end: offset click release settle
+[  4,271.7 ms] D-M15-03 top-left click point: screen=(372.5,449.0); offset_dip=(50.0,40.0)
+[  4,272.4 ms] wait begin: D-M15-03 top-left editor (timeout 30s)
+[  4,387.2 ms] wait end: D-M15-03 top-left editor; PASS
+[  4,397.0 ms] D-M15-03 top-left click: PASS; editor=editor: type=ControlType.Window; name='編輯捷徑'; automation_id=''; class='Window'; offscreen=False; rect=x=223.0,y=125.0,w=1,475.0,h=950.0
+[  4,397.9 ms] wait begin: D-M15-03 top-left editor close (timeout 30s)
+[  4,505.2 ms] wait end: D-M15-03 top-left editor close; PASS
+[  4,505.5 ms] wait begin: D-M15-03 top-left editor close settle (250 ms)
+[  4,768.2 ms] wait end: D-M15-03 top-left editor close settle
+[  4,823.4 ms] wait begin: D-M15-03 bottom-right card (timeout 30s)
+[  4,832.5 ms] wait end: D-M15-03 bottom-right card; PASS
+[  4,988.5 ms] foreground: click target D-M15-03 bottom-right card click; hwnd=0x230E88; PASS
+[  4,994.8 ms] mouse_hover: target=D-M15-03 bottom-right card click; screen=(713.0,567.0); client_offset_px=(481.0,404.0); client_offset_dip=(384.80,323.20); absolute=(24349,30991); flags=0xC001; cursor=(713,567); cursor_handle=0x1001F; forbidden_cursor=False
+[  4,995.7 ms] wait begin: hover settle before offset click (120 ms)
+[  5,128.9 ms] wait end: hover settle before offset click
+[  5,134.9 ms] mouse_down: target=D-M15-03 bottom-right card click; screen=(713.0,567.0); client_offset_px=(481.0,404.0); client_offset_dip=(384.80,323.20); absolute=(24349,30991); flags=0xC003; cursor=(713,567); cursor_handle=0x1001F; forbidden_cursor=False
+[  5,135.4 ms] wait begin: offset click press settle (80 ms)
+[  5,221.9 ms] wait end: offset click press settle
+[  5,224.7 ms] mouse_up: target=D-M15-03 bottom-right card click; screen=(713.0,567.0); client_offset_px=(481.0,404.0); client_offset_dip=(384.80,323.20); absolute=(24349,30991); flags=0xC005; cursor=(713,567); cursor_handle=0x1001F; forbidden_cursor=False
+[  5,225.1 ms] wait begin: offset click release settle (250 ms)
+[  5,488.4 ms] wait end: offset click release settle
+[  5,489.0 ms] D-M15-03 bottom-right click point: screen=(713.0,567.0); offset_dip=(12.0,12.0)
+[  5,489.5 ms] wait begin: D-M15-03 bottom-right editor (timeout 30s)
+[  5,572.3 ms] wait end: D-M15-03 bottom-right editor; PASS
+[  5,589.2 ms] D-M15-03 bottom-right click: PASS; editor=editor: type=ControlType.Window; name='編輯捷徑'; automation_id=''; class='Window'; offscreen=False; rect=x=223.0,y=125.0,w=1,475.0,h=950.0
+[  5,590.2 ms] wait begin: D-M15-03 bottom-right editor close (timeout 30s)
+[  5,703.5 ms] wait end: D-M15-03 bottom-right editor close; PASS
+[  5,703.8 ms] wait begin: D-M15-03 bottom-right editor close settle (250 ms)
+[  5,962.6 ms] wait end: D-M15-03 bottom-right editor close settle
+[  6,021.5 ms] wait begin: D-M15-03 keyboard card (timeout 30s)
+[  6,041.8 ms] wait end: D-M15-03 keyboard card; PASS
+[  6,199.5 ms] foreground: D-M15-03 keyboard activation; hwnd=0x230E88; PASS
+[  6,206.3 ms] D-M15-03 keyboard focus target: type=ControlType.DataItem; name='D-M15-03 long rule card，當我插上 任何 USB 磁碟，等待中'; automation_id='RuleCard.r_long'; class='ItemsControlItem'; offscreen=True; rect=x=0.0,y=0.0,w=334.0,h=146.0
+[  6,220.7 ms] key_down: target=D-M15-03 focused rule card; key=Enter; vk=0x000D
+[  6,221.3 ms] wait begin: Enter key-down settle (80 ms)
+[  6,325.6 ms] wait end: Enter key-down settle
+[  6,329.2 ms] key_up: target=D-M15-03 focused rule card; key=Enter; vk=0x000D
+[  6,330.7 ms] wait begin: Enter key-up settle (100 ms)
+[  6,449.5 ms] wait end: Enter key-up settle
+[  6,450.1 ms] wait begin: D-M15-03 SetFocus+Enter editor (timeout 30s)
+[ 36,588.5 ms] wait end: D-M15-03 SetFocus+Enter editor; FAIL
+[ 36,607.1 ms] D-M15-03: FAIL; System.Management.Automation.RuntimeException: Timed out waiting for D-M15-03 SetFocus+Enter editor.
+[ 36,610.4 ms] mouse_up_recovery: cursor=(713,567); sent=1; flags=0xC005
+[ 36,619.7 ms] D-M15-03: FAIL diagnostics could not read editor rectangle: Cannot convert null to type "System.IntPtr".
+[ 36,637.3 ms] CURSOR failure_D-M15-03: visible=True; handle=0x1001F; forbidden_handle=0x10017; is_forbidden=False; screen=(713,567); client_dip=(570.40,430.40)
+[ 36,637.9 ms] D-M15-03: FAIL; elapsed=36,349.4 ms
+[ 36,647.7 ms] cleanup: stopping owned app pid=31156
+[ 36,798.7 ms] RESULT: FAIL; D-M15-03=FAIL; elapsed=36,798.6 ms; exit_code=1; standalone=UI-Automation+SendInput
+[ 36,823.5 ms] cleanup: removed owned config directory C:\Users\alanc\AppData\Local\Temp\verify-drag-b9d6b075430b4f00af5df48081f2b84e

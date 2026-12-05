@@ -1,0 +1,11 @@
+CustomTrigger M1.5 rc11 package verification
+candidate=ca794e54e1165152b5c27478b8502b142542b34a
+package=dist\CustomTrigger-m15-rc11
+verification_exit=0
+CustomTrigger.exe 64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346
+CustomTrigger.dll f8fe1194dcefdf90d324597908b4ff454839db2bed4e1cfafa46efd6b13aa9af
+PACKAGE-MANIFEST.sha256 042708e95f8431bdd94672a42d2e825b330ac8597ad15cd290d781f3378a1f66
+SHA256SUMS.txt 6a74e8c093678765f8a0535238a905a17ee1bba9219d1f02b98b21ec2c8c29a0
+file_count=498
+package_aggregate=336944cae48ec5c18ca8905dc583b8ad9052aca19dd908fd174c3e5c2dd8caa9
+PASS: rc11 files, eight PNG/TXT captures, protected packages, branch metadata, and checksums

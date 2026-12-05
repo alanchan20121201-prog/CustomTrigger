@@ -1,0 +1,10 @@
+CustomTrigger M1.5 rc11 static verification
+sdk: 10.0.401
+A46: explicit UIA List -> direct ListItem cards; no ItemsControl DataItem producer
+A46:Invoke/ScrollItem/focusable/finite main cards and stable RuleCard.<id>
+keyboard: PreviewKeyDown/KeyUp ownership for arrows, Home, End, Enter
+editor: whole-card render hit target, UIA focus restore, async Invoke
+stable IDs: RuleCard.<id>, RulesItems, Main.Search, Block.<id>, Editor.*
+foreground: RC11 unit test has no Show/SendInput/pointer injection
+checks-failed: 0
+PASS: rc11 peer, focus, editor, navigation, stable-ID, package, and XML contracts
