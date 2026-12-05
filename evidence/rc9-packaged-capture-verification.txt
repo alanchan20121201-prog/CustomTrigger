@@ -1,0 +1,11 @@
+CustomTrigger rc9 packaged offscreen capture verification
+commit=43775b5ec8521a12290627795418eb4f73e7216d
+package=dist\CustomTrigger-m15-rc9
+captures=8 PNG/TXT pairs
+renderer=RenderTargetBitmap
+mode=offscreen-render-target-bitmap
+capture_commit_embedded=True
+PASS  packaged captures: 8 images, zero stray insertion lines
+PACKAGED_CAPTURE_EXIT_CODE=0
+FOREGROUND_UI_OPENED=False
+INPUT_SENT=False

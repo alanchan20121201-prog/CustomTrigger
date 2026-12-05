@@ -1,0 +1,11 @@
+CustomTrigger M1.5 rc9 final clean publish
+commit=43775b5ec8521a12290627795418eb4f73e7216d
+sdk=10.0.401
+output=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\dist\CustomTrigger-m15-rc9
+clean=scripts\clean-rc9-build.ps1
+publish=deterministic, no symbols, self-contained win-x64, no single-file, no trimming
+clean_publish_exit_code=0
+raw_files_excluding_captures_and_manifests=479
+raw_aggregate=9610114bd368744089f632045cd9bcf88b7501f9f326db9f43b77fbb6d7cd8a0
+matches_independent_repro_aggregate=True
+PUBLISH: PASS

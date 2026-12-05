@@ -1,0 +1,13 @@
+CustomTrigger M1.5 rc9 reproducible clean-build proof
+commit=43775b5ec8521a12290627795418eb4f73e7216d
+sdk=10.0.401
+procedure=two independent rc9 clean scripts followed by deterministic no-symbol publish
+run_a=dist\CustomTrigger-m15-rc9-repro-a
+run_a_files=479
+run_a_aggregate=9610114bd368744089f632045cd9bcf88b7501f9f326db9f43b77fbb6d7cd8a0
+run_b=dist\CustomTrigger-m15-rc9-repro-b
+run_b_files=479
+run_b_aggregate=9610114bd368744089f632045cd9bcf88b7501f9f326db9f43b77fbb6d7cd8a0
+manifest_differences=0
+aggregate_equal=True
+REPRODUCIBILITY: PASS

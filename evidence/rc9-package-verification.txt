@@ -1,0 +1,12 @@
+CustomTrigger M1.5 rc9 package verification
+commit=43775b5ec8521a12290627795418eb4f73e7216d
+sdk=10.0.401
+CustomTrigger.exe 64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346
+CustomTrigger.dll 7cbbed8f5eae390fea26923465819e9adb905723ba38198fdabaa2910a1a97db
+PACKAGE-MANIFEST.sha256 aa5a0d46faccd54b7dad211e214416e1f6ef481b75124c91a406b84e0cee3df8
+SHA256SUMS.txt 0f603602a491961a1765f089a9bb03f66e1ba51df4533b4fd266ffbbb224ead8
+file_count=498
+package_aggregate=32fb5e9b5ed2f02a0fba731fb7411d7f00cdf8fbc5c86f10e49f15c95556e74f
+protected_packages=rc8-and-all-earlier-packages-byte-identical
+branch_text_embedded=False
+PASS: rc9 files, eight PNG/TXT captures, protected packages, branch metadata, and checksums

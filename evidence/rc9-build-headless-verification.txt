@@ -1,0 +1,30 @@
+CustomTrigger M1.5 rc9 Release build and full allowed automated suite
+commit=43775b5ec8521a12290627795418eb4f73e7216d
+sdk=10.0.401
+build_configuration=Release
+build_warnings=0
+build_errors=0
+BUILD_EXIT_CODE=0
+PASS  M15 semantic tokens and 10-block layout
+PASS  M15-A31 trigger parameter chip contract
+PASS  M15-A32 to A38 adaptive block geometry
+PASS  M15-A44 to A45 keyboard movement and undo
+PASS  M15-A46 non-virtualized UIA and scrolling
+PASS  M15 accessibility names and responsive layout
+PASS  M15 headless window construction
+PASS  RC4 22-item design remediation
+PASS  RC5 visual, event-routing, and UIA contracts
+PASS  RC7 insertion-marker and focus lifecycle
+PASS  RC8 instance isolation and deterministic expansion
+PASS  RC8 deferred expansion and marker layout
+PASS  RC9 row, hit-target, field, tooltip, and token contracts
+PASS  RC9 depth-five insertion, reveal, and focus recovery
+PASS  RC9 16-DIP outer-frame child indentation
+SKIP  M1 WPF smoke (--headless: foreground UI tests are deferred)
+PASS  built EXE RT_MANIFEST PerMonitorV2
+PASS  no network/telemetry source paths
+PASS  V-001 through V-059 automated model/headless/DLL checks
+AUTOMATED TESTS: 86 passed, 0 failed, 1 deferred foreground
+TEST_EXIT_CODE=0
+FOREGROUND_UI_OPENED=False
+INPUT_SENT=False

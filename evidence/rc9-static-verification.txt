@@ -1,0 +1,11 @@
+CustomTrigger M1.5 rc9 static verification
+sdk: 10.0.401
+rows: 40/64-DIP outer frames with border strokes outside layout
+A35: 16-DIP child-frame indentation; no duplicate depth margin
+hit targets: 32 DIP; visuals remain 20-DIP chips and 24-DIP icon chrome
+A45: depth-five model acceptance and live ScrollItem reveal
+fields: path semantics use 32-96 DIP wrapped internal scrolling
+tooltips: 360-DIP maximum, wrapped, mouse placement
+WarningTint: #FDF3E4
+checks-failed: 0
+PASS: rc9 layout, depth, focus, paths, tooltip, tokens, XML, and scripts

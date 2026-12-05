@@ -1,0 +1,10 @@
+CustomTrigger rc9 drag verifier static check
+commit=43775b5ec8521a12290627795418eb4f73e7216d
+STATIC XAML controls: PASS
+STATIC stable AutomationIds: PASS
+STATIC drop-target selectors: PASS
+STATIC verifier AST: PASS; automation_id_only=True
+STATIC fixture selectors: PASS; selector_count=5
+STATIC CHECK RESULT: PASS; candidate_started=False; input_sent=False; windows_opened=False
+FOREGROUND_UI_OPENED=False
+INPUT_SENT=False
