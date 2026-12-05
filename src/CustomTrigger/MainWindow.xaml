@@ -67,7 +67,8 @@
         </Border>
 
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled">
+                      HorizontalScrollBarVisibility="Disabled"
+                      KeyboardNavigation.DirectionalNavigation="None">
             <Grid x:Name="ContentHost" MaxWidth="{StaticResource RuleContentMaxWidth}"
                   Margin="40,36"
                   HorizontalAlignment="Center">
@@ -192,17 +193,11 @@
                                        VerticalAlignment="Center" HorizontalAlignment="Right" />
                         </StackPanel>
                     </Grid>
-                    <ItemsControl x:Name="RulesItems"
-                                  AutomationProperties.AutomationId="RulesItems"
-                                  PreviewKeyDown="RulesItems_PreviewKeyDown"
-                                  VirtualizingPanel.IsVirtualizing="False">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <ui:RuleCardGrid x:Name="RuleGrid" Columns="3"
-                                                 HorizontalGap="18" VerticalGap="18" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
+                    <ui:RuleCardGrid x:Name="RulesItems"
+                                     AutomationProperties.AutomationId="RulesItems"
+                                     PreviewKeyDown="RulesItems_PreviewKeyDown"
+                                     VirtualizingPanel.IsVirtualizing="False"
+                                     Columns="3" HorizontalGap="18" VerticalGap="18" />
                 </StackPanel>
             </Grid>
         </ScrollViewer>

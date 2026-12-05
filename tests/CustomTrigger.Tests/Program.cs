@@ -103,6 +103,7 @@ internal static partial class Program
         await RunAsync("RC10 A32 measured chip width and overflow", TestRc10A32ChipWidthAsync);
         await RunAsync("RC10 A45 five-level focus and container events", TestRc10FocusAndContainerEventsAsync);
         await RunAsync("RC10 A46 rule-card peers and keyboard navigation", TestRc10MainRuleCardsAsync);
+        await RunAsync("RC11 A46 production rule-list peer", TestRc11MainRuleCardPeerProductionAsync);
         if (headless)
         {
             Console.WriteLine("SKIP  M1 WPF smoke (--headless: foreground UI tests are deferred)");

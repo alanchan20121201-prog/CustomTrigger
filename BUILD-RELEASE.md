@@ -468,6 +468,46 @@ captures with `--capture`, run the packaged-capture audit and
 `scripts\verify-rc9-package.ps1 -BuildCommit <commit>`, and write the package
 manifest and `SHA256SUMS.txt` only after captures exist.
 
+## rc11 reproducible clean build
+
+rc11 keeps the pinned **10.0.401** SDK and the deterministic no-symbol Release
+settings established for rc10. The main rule grid is now the production UIA
+List peer and owns direct `ScrollableCard` ListItem children, avoiding the
+generic `ItemsControl` DataItem wrapper. Rule-list key routing and delayed
+focus restoration cover SetFocus, arrows, Home, End, and Enter. Publish only
+into `dist\CustomTrigger-m15-rc11`; rc10 and every earlier package remain
+immutable.
+
+```powershell
+$repo = (Resolve-Path '.').Path
+$out = Join-Path $repo 'dist\CustomTrigger-m15-rc11'
+if (Test-Path -LiteralPath $out) {
+    throw "Refusing to overwrite $out"
+}
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+    -File (Join-Path $repo 'scripts\clean-rc11-build.ps1') `
+    -RepositoryRoot $repo
+dotnet publish (Join-Path $repo 'src\CustomTrigger\CustomTrigger.csproj') `
+    -c Release -r win-x64 --self-contained true `
+    -p:PublishSingleFile=false -p:PublishTrimmed=false `
+    -p:DebugType=None -p:DebugSymbols=false `
+    -p:Deterministic=true -p:ContinuousIntegrationBuild=true `
+    -p:DeterministicSourcePaths=true -p:EnableSourceLink=false `
+    -p:PublishRepositoryUrl=false `
+    -p:IncludeSourceRevisionInInformationalVersion=false `
+    -p:InformationalVersion=1.1.0 `
+    -p:PathMap="$repo=/source" `
+    -o $out
+```
+
+For rc11 evidence, publish independently into two temporary directories outside
+`dist`, require identical sorted manifests and file aggregates, then clean and
+publish the single authorized rc11 directory. Generate the eight offscreen
+captures with `--capture --capture-commit <commit>`, run the packaged-capture
+audit, the native UIA probe, and
+`scripts\verify-rc11-package.ps1 -BuildCommit <commit>`, and write the package
+manifest and `SHA256SUMS.txt` only after captures exist.
+
 ## rc10 reproducible clean build
 
 rc10 keeps the pinned **10.0.401** SDK and deterministic no-symbol publish

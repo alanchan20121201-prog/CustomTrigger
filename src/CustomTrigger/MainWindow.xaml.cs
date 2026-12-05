@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -19,6 +20,7 @@ public partial class MainWindow : Window
     private readonly AppController _controller;
     private readonly List<ScrollableCard> _ruleCards = [];
     private int _lastRuleCardNavigationIndex = -1;
+    private DateTimeOffset _lastRuleCardFocusAt;
     private bool _allowClose;
     private bool _openingEditor;
 
@@ -29,7 +31,10 @@ public partial class MainWindow : Window
         _controller.RulesChanged += Controller_RulesChanged;
         _controller.PauseChanged += Controller_PauseChanged;
         Closing += MainWindow_Closing;
+        PreviewKeyDown += MainWindow_PreviewKeyDown;
+        PreviewKeyUp += MainWindow_PreviewKeyUp;
         SizeChanged += (_, _) => UpdateResponsiveGrid();
+        ContentHost.SizeChanged += (_, _) => UpdateResponsiveGrid();
         Loaded += (_, _) => UpdateResponsiveGrid();
         Refresh();
     }
@@ -49,6 +54,8 @@ public partial class MainWindow : Window
     public int RenderedRuleCount => _ruleCards.Count;
     internal IReadOnlyList<ScrollableCard> RuleCardsSnapshot => _ruleCards;
     internal int LastRuleCardNavigationIndex => _lastRuleCardNavigationIndex;
+    internal AutomationPeer RuleCardsPeer =>
+        UIElementAutomationPeer.CreatePeerForElement(RulesItems);
     internal string SearchPlaceholder => RuleSearchTextBox.Tag?.ToString() ?? "";
     internal Func<Rule, PlusPanelTab?, RuleEditorWindow?>? EditorFactory { get; set; }
 
@@ -66,7 +73,7 @@ public partial class MainWindow : Window
 
     private void RenderRuleCards()
     {
-        RulesItems.Items.Clear();
+        RulesItems.Children.Clear();
         _ruleCards.Clear();
         string query = RuleSearchTextBox?.Text.Trim() ?? "";
         List<Rule> visible = _controller.Rules.Where(rule =>
@@ -78,7 +85,7 @@ public partial class MainWindow : Window
         {
             ScrollableCard card = CreateRuleCard(rule);
             _ruleCards.Add(card);
-            RulesItems.Items.Add(card);
+            RulesItems.Children.Add(card);
         }
         RuleCountText.Text = query.Length == 0
             ? $"{_controller.Rules.Count} 條捷徑"
@@ -92,7 +99,7 @@ public partial class MainWindow : Window
 
     private RuleCardGrid? FindRuleGrid()
     {
-        return FindVisualChild<RuleCardGrid>(RulesItems);
+        return RulesItems;
     }
 
     private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
@@ -334,7 +341,20 @@ public partial class MainWindow : Window
         });
         hitRoot.Children.Add(grid);
         card.Child = hitRoot;
-        card.InvokeRequested += (_, _) => OpenEditor(rule.Clone());
+        card.InvokeRequested += (_, _) => Dispatcher.BeginInvoke(
+            new Action(() => OpenEditor(rule.Clone())));
+        card.FocusRequested += (_, _) =>
+        {
+            _lastRuleCardNavigationIndex = _ruleCards.IndexOf(card);
+            _lastRuleCardFocusAt = DateTimeOffset.UtcNow;
+        };
+        card.RequestBringIntoView += (_, args) =>
+        {
+            EnsureRuleCardVisible(card);
+            args.Handled = true;
+        };
+        card.LostKeyboardFocus += (_, args) =>
+            RestoreRuleCardFocusFromWindow(card, args.NewFocus);
         AutomationProperties.SetName(card,
             $"{rule.Name}，{TriggerSentence(rule)}，{statusText}");
         AutomationProperties.SetAutomationId(card, $"RuleCard.{rule.Id}");
@@ -363,9 +383,60 @@ public partial class MainWindow : Window
         }
         ScrollableCard card = _ruleCards[index];
         _lastRuleCardNavigationIndex = index;
-        card.BringIntoView();
-        card.RequestFocus();
+        EnsureRuleCardVisible(card);
+        _ = card.RequestFocus();
         return true;
+    }
+
+    private static void EnsureRuleCardVisible(ScrollableCard card)
+    {
+        DependencyObject? ancestor = VisualTreeHelper.GetParent(card);
+        while (ancestor is not null and not ScrollViewer)
+        {
+            ancestor = VisualTreeHelper.GetParent(ancestor);
+        }
+        if (ancestor is not ScrollViewer scroller || card.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        scroller.UpdateLayout();
+        Point origin = card.TranslatePoint(new Point(0, 0), scroller);
+        double targetOffset = scroller.VerticalOffset;
+        if (origin.Y < 8)
+        {
+            targetOffset += origin.Y - 8;
+        }
+        else if (origin.Y + card.ActualHeight > scroller.ViewportHeight - 8)
+        {
+            targetOffset += origin.Y + card.ActualHeight -
+                scroller.ViewportHeight + 8;
+        }
+        scroller.ScrollToVerticalOffset(Math.Clamp(targetOffset, 0,
+            Math.Max(0, scroller.ScrollableHeight)));
+        scroller.UpdateLayout();
+    }
+
+    private void RestoreRuleCardFocusFromWindow(ScrollableCard card,
+        IInputElement? newFocus)
+    {
+        if (newFocus is not Window ||
+            System.Windows.Input.Mouse.LeftButton ==
+                System.Windows.Input.MouseButtonState.Pressed ||
+            DateTimeOffset.UtcNow - _lastRuleCardFocusAt >
+                TimeSpan.FromSeconds(2))
+        {
+            return;
+        }
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,
+            new Action(() =>
+            {
+                if (System.Windows.Input.Keyboard.FocusedElement is Window &&
+                    _lastRuleCardNavigationIndex == _ruleCards.IndexOf(card))
+                {
+                    _ = card.RequestFocus();
+                }
+            }));
     }
 
     internal bool NavigateRuleCards(int currentIndex, System.Windows.Input.Key key)
@@ -400,11 +471,55 @@ public partial class MainWindow : Window
         System.Windows.Input.KeyEventArgs e)
     {
         if (System.Windows.Input.Keyboard.FocusedElement is DependencyObject focused &&
-            TryOpenRuleCardFromKeyboard(focused, e.Key))
+            HandleRuleCardKey(focused, e.Key))
         {
             e.Handled = true;
         }
     }
+
+    private void MainWindow_PreviewKeyDown(object sender,
+        System.Windows.Input.KeyEventArgs e)
+    {
+        if (System.Windows.Input.Keyboard.FocusedElement is DependencyObject focused &&
+            HandleRuleCardKey(focused, e.Key))
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void MainWindow_PreviewKeyUp(object sender,
+        System.Windows.Input.KeyEventArgs e)
+    {
+        if (System.Windows.Input.Keyboard.FocusedElement is DependencyObject focused &&
+            FindRuleCard(focused) is not null && IsRuleCardNavigationKey(e.Key))
+        {
+            e.Handled = true;
+        }
+    }
+
+    internal bool HandleRuleCardKey(DependencyObject? focused,
+        System.Windows.Input.Key key)
+    {
+        if (focused is null || FindRuleCard(focused) is not ScrollableCard card)
+        {
+            return false;
+        }
+        if (key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)
+        {
+            return TryOpenRuleCardFromKeyboard(card, key);
+        }
+        if (!IsRuleCardNavigationKey(key))
+        {
+            return false;
+        }
+        _ = NavigateRuleCards(_ruleCards.IndexOf(card), key);
+        return true;
+    }
+
+    private static bool IsRuleCardNavigationKey(System.Windows.Input.Key key) =>
+        key is System.Windows.Input.Key.Left or System.Windows.Input.Key.Right or
+        System.Windows.Input.Key.Up or System.Windows.Input.Key.Down or
+        System.Windows.Input.Key.Home or System.Windows.Input.Key.End;
 
     internal bool TryOpenRuleCardFromKeyboard(DependencyObject? focused,
         System.Windows.Input.Key key)

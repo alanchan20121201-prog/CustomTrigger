@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using CustomTrigger.Editing;
 using WpfPanel = System.Windows.Controls.Panel;
@@ -44,6 +45,9 @@ public sealed class RuleCardGrid : WpfPanel
         get => (double)GetValue(VerticalGapProperty);
         set => SetValue(VerticalGapProperty, value);
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() =>
+        new RuleCardGridAutomationPeer(this);
 
     protected override WpfSize MeasureOverride(WpfSize availableSize)
     {
@@ -114,4 +118,31 @@ public sealed class RuleCardGrid : WpfPanel
 
     private static object CoerceColumns(DependencyObject dependencyObject, object value) =>
         Math.Max(1, (int)value);
+
+    private sealed class RuleCardGridAutomationPeer(RuleCardGrid owner)
+        : FrameworkElementAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() =>
+            AutomationControlType.List;
+
+        protected override string GetClassNameCore() => nameof(RuleCardGrid);
+
+        protected override bool IsControlElementCore() => true;
+
+        protected override bool IsContentElementCore() => true;
+
+        protected override List<AutomationPeer> GetChildrenCore()
+        {
+            List<AutomationPeer> peers = [];
+            foreach (UIElement child in owner.InternalChildren)
+            {
+                AutomationPeer? peer = UIElementAutomationPeer.CreatePeerForElement(child);
+                if (peer is not null)
+                {
+                    peers.Add(peer);
+                }
+            }
+            return peers;
+        }
+    }
 }
