@@ -3,7 +3,11 @@ obj/
 .vs/
 artifacts/
 dist/
+dist2/
 data/
+tests/reports/
+tests/artifacts/
+USERVOICE_TEST_*/
 *.user
 *.suo
 [/src/CustomTrigger/bin/]
