@@ -1,0 +1,2 @@
+mode=offscreen-render-target-bitmap
+buildCommit=1281f59d2dfed2e1397824722d45d1204a6ca155

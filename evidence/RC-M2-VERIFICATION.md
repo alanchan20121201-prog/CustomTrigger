@@ -81,3 +81,47 @@ offscreen captures with `--capture`: `01-main`, `02-empty`,
 
 Package hash/count and independent reproducibility results are appended after
 the final rc-m2 publish.
+
+## rc-m2 package result
+
+- Candidate source/build commit: `1281f59d2dfed2e1397824722d45d1204a6ca155`
+- Package: `dist/CustomTrigger-v1.1.0-rc-m2`
+- Package files: **500**
+- Package aggregate:
+  `84a29c5a73187202990fb80319fd1dd8eb436d88bd7f0900b4e01d43d7496f4d`
+- `CustomTrigger.exe` SHA-256:
+  `64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346`
+- `CustomTrigger.dll` SHA-256:
+  `235712906df9a5f0c69285d30edfe9f900f7eb59c7ca58fe8376fddd3c77413a`
+- `PACKAGE-MANIFEST.sha256` SHA-256:
+  `8b5b6c95a663f99e34ea8b392c53c8e8822699421b01abd189d42393d95a4595`
+- `SHA256SUMS.txt` SHA-256:
+  `0695d09454de6b6d4816593d4c0f104cd032c0e3dfe91e6fe4e6cc7a82e6cb88`
+
+`scripts/verify-rc-m2-package.ps1 -BuildCommit 1281f59...` passed:
+onedir contents, the eight required PNG/TXT captures, offscreen capture mode,
+version metadata, no `data/`, no fonts, no PDB/debug symbols, and both checksum
+files. `CustomTrigger.exe --version` exited 0.
+
+Independent clean publishes into temporary sibling directories were
+byte-identical: 479 files each, aggregate
+`a28f0fdb2a914c33544dbe33bf69aa98ff6a40ba0a7bec272c1c7adfd7580883`.
+The exact run log is retained in
+`evidence/rc-m2-reproducibility.txt`.
+
+Required capture paths:
+
+```text
+captures/01-main.png
+captures/02-empty.png
+captures/03-editor-collapsed.png
+captures/04-editor-expanded.png
+captures/05-plus-panel.png
+captures/06-history.png
+captures/07-dialog.png
+captures/08-toast.png
+```
+
+The existing capture harness also retains its frozen
+`09-selected-frame.png` regression capture; it is not one of the eight M2
+delivery captures.

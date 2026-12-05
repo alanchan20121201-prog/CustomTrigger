@@ -1,0 +1,6 @@
+renderSize=640x400
+dpi=96
+buildCommit=1281f59d2dfed2e1397824722d45d1204a6ca155
+fixtureId=rc5-v1
+fixtureSha256=173d62df5f06a331a9e7e641d94791b941d57a827c6517903721d2c6f85f0dc0
+mode=offscreen-render-target-bitmap
