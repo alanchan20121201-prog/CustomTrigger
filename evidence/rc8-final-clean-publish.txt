@@ -1,0 +1,10 @@
+CustomTrigger M1.5 rc8 final clean publish
+commit=1fd3ee6ccb39852cec656ebf8be4ee7524c8dbb9
+sdk=10.0.401
+output=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\dist\CustomTrigger-m15-rc8
+Removed rc8 src/test bin and obj directories from C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev
+  正在判斷要還原的專案...
+  已還原 C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\CustomTrigger.csproj (142 毫秒 內)。
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\bin\Release\net10.0-windows\win-x64\CustomTrigger.dll
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\dist\CustomTrigger-m15-rc8\
+PUBLISH: PASS; exe_sha256=64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346; dll_sha256=67e254bac0d674f837f7f303e1c4aca3ff2dd625527b67eb66777705b5d55647

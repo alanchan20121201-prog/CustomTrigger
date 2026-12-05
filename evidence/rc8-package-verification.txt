@@ -1,0 +1,11 @@
+CustomTrigger M1.5 rc8 package verification
+commit=1fd3ee6ccb39852cec656ebf8be4ee7524c8dbb9
+sdk=
+10.0.401
+CustomTrigger.exe 64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346
+CustomTrigger.dll 67e254bac0d674f837f7f303e1c4aca3ff2dd625527b67eb66777705b5d55647
+PACKAGE-MANIFEST.sha256 f2e4816d01035068c71191fb269debcd0c661ad8f6ead012263aeb2b82c01091
+SHA256SUMS.txt 8f7586516c5cd8d4a69d440501d4190166d1b4b5df7d18da9b0adc6771cd68b3
+file_count=498
+package_aggregate=5daa2a244037e7e63ca0fc78cd68fbb0fc32d328318b4add126173642859cf9e
+PASS: rc8 files, eight PNG/TXT captures, protected packages, branch metadata, and checksums

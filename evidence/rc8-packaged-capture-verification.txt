@@ -1,0 +1,6 @@
+CustomTrigger rc8 packaged offscreen capture verification
+commit=1fd3ee6ccb39852cec656ebf8be4ee7524c8dbb9
+package=dist\CustomTrigger-m15-rc8
+captures=8 PNG/TXT pairs
+PASS  packaged captures: 8 images, zero stray insertion lines
+PACKAGED_CAPTURE_EXIT_CODE=0

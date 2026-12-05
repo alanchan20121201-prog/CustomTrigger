@@ -1,0 +1,7 @@
+CustomTrigger M1.5 rc8 static verification
+sdk: 10.0.401
+instance-scope: data-directory hash plus per-process smoke suffix
+expansion: stable-ID initial realization; incremental card content updates
+hit-testing: stable IDs require finite, nonzero, on-screen bounds
+checks-failed: 0
+PASS: rc8 isolation, expansion, hit-testing, selectors, AST, and XML

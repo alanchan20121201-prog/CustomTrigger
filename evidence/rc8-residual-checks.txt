@@ -1,0 +1,19 @@
+CustomTrigger M1.5 rc8 residual checks
+timestamp=2026-12-06T03:38:00+08:00
+candidate=1fd3ee6ccb39852cec656ebf8be4ee7524c8dbb9
+customtrigger_processes=0
+focused_v001_v002_owned_sessions=2
+focused_v001_v002_result=PASS
+focused_v003_owned_sessions=1
+focused_v003_result=PASS
+focused_v010_owned_sessions=1
+focused_v010_result=PASS
+v002_distinct_config_directories=PASS
+v002_second_instance_main_content=PASS
+v003_structure_unchanged=7->7
+v010_structure_unchanged=True
+v010_hittable_target_rect=x=427,y=546,w=1090,h=5
+pre_existing_verify_drag_temp_directories=4
+final_harness_reuses_random_config_names=False
+protected_packages_unchanged=PASS
+package_manifest_verified=PASS

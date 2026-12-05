@@ -1,0 +1,25 @@
+CustomTrigger M1.5 rc8 reproducible clean-build proof
+commit=1fd3ee6ccb39852cec656ebf8be4ee7524c8dbb9
+sdk=10.0.401
+repro_root=C:\Users\alanc\AppData\Local\Temp\CustomTrigger-rc8-repro-20261206-033751
+Removed rc8 src/test bin and obj directories from C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev
+  正在判斷要還原的專案...
+  已還原 C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\CustomTrigger.csproj (726 毫秒 內)。
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\bin\Release\net10.0-windows\win-x64\CustomTrigger.dll
+  CustomTrigger -> C:\Users\alanc\AppData\Local\Temp\CustomTrigger-rc8-repro-20261206-033751\run1\
+run1=C:\Users\alanc\AppData\Local\Temp\CustomTrigger-rc8-repro-20261206-033751\run1
+run1_aggregate=d4c68994af62aec4f70ad39b4e2f6c547dc8077f7667f56013f0eb996a4f1346
+run1_exe=64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346
+run1_dll=67e254bac0d674f837f7f303e1c4aca3ff2dd625527b67eb66777705b5d55647
+Removed rc8 src/test bin and obj directories from C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev
+  正在判斷要還原的專案...
+  已還原 C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\CustomTrigger.csproj (161 毫秒 內)。
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\bin\Release\net10.0-windows\win-x64\CustomTrigger.dll
+  CustomTrigger -> C:\Users\alanc\AppData\Local\Temp\CustomTrigger-rc8-repro-20261206-033751\run2\
+run2=C:\Users\alanc\AppData\Local\Temp\CustomTrigger-rc8-repro-20261206-033751\run2
+run2_aggregate=d4c68994af62aec4f70ad39b4e2f6c547dc8077f7667f56013f0eb996a4f1346
+run2_exe=64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346
+run2_dll=67e254bac0d674f837f7f303e1c4aca3ff2dd625527b67eb66777705b5d55647
+aggregate_equal=True
+manifest_differences=0
+REPRODUCIBILITY: PASS
