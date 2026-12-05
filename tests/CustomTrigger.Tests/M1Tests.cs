@@ -904,6 +904,59 @@ internal static partial class Program
         return Task.CompletedTask;
     }
 
+    private static Task TestV058Async()
+    {
+        Rule reorderRule = RuleWith(
+            Block("first", RuleTypes.Notify),
+            Block("second", RuleTypes.Wait),
+            Block("third", RuleTypes.Notify));
+        BlockEditorModel reorder = new(reorderRule);
+        True(reorder.MoveBlock("second",
+            new BlockDropTarget(new BlockSequenceAddress(null, BlockSequenceKind.Root), 0)),
+            "Moving index 1 to index 0 should succeed.");
+        Equal("second,first,third",
+            string.Join(",", reorderRule.Blocks.Select(block => block.Id)));
+
+        Rule intoRule = RuleWith(
+            Block("payload", RuleTypes.Notify),
+            Block("container", RuleTypes.Repeat));
+        intoRule.Blocks[0].Params["title"] = "payload-preserved";
+        BlockEditorModel into = new(intoRule);
+        True(into.MoveBlock("payload",
+            new BlockDropTarget(new BlockSequenceAddress("container", BlockSequenceKind.Body), 0)),
+            "Moving a root block into a container should succeed.");
+        Equal("container", intoRule.Blocks.Single().Id);
+        Equal("payload", intoRule.Blocks.Single().Body.Single().Id);
+        Equal("payload-preserved",
+            intoRule.Blocks.Single().Body.Single().Params["title"]?.ToString());
+
+        Rule outRule = RuleWith(Block("container", RuleTypes.Repeat), Block("last", RuleTypes.Notify));
+        StepDefinition nestedPayload = Block("nested", RuleTypes.Notify);
+        nestedPayload.Params["body"] = "payload-preserved";
+        outRule.Blocks[0].Body.Add(nestedPayload);
+        BlockEditorModel outOfContainer = new(outRule);
+        True(outOfContainer.MoveBlock("nested",
+            new BlockDropTarget(new BlockSequenceAddress(null, BlockSequenceKind.Root), 2)),
+            "Moving a child back to the root should succeed.");
+        Equal("container,last,nested",
+            string.Join(",", outRule.Blocks.Select(block => block.Id)));
+        Equal(0, outRule.Blocks[0].Body.Count);
+        Equal("payload-preserved", outRule.Blocks[2].Params["body"]?.ToString());
+
+        Rule invalidRule = RuleWith(Block("container", RuleTypes.Repeat), Block("power", RuleTypes.Power));
+        string before = JsonSerializer.Serialize(invalidRule.Blocks);
+        BlockEditorModel invalid = new(invalidRule);
+        BlockDropDecision decision = invalid.EvaluateDrop("power",
+            new BlockDropTarget(new BlockSequenceAddress("container", BlockSequenceKind.Body), 0));
+        True(!decision.IsAllowed, "Power must be rejected inside a container.");
+        True(!invalid.MoveBlock("power",
+            new BlockDropTarget(new BlockSequenceAddress("container", BlockSequenceKind.Body), 0)),
+            "A rejected terminal drag must return false.");
+        Equal(before, JsonSerializer.Serialize(invalidRule.Blocks));
+        Equal(2, invalid.BlockCount);
+        return Task.CompletedTask;
+    }
+
     private static Rule IfRule(string leftValue, string rightValue, bool includeElse,
         string elseIfRight = "2")
     {

@@ -11,14 +11,21 @@ using CustomTrigger.Models;
 using CustomTrigger.Services;
 using MediaColor = System.Windows.Media.Color;
 using WpfCursors = System.Windows.Input.Cursors;
-using WpfDataObject = System.Windows.DataObject;
-using WpfDragAction = System.Windows.DragAction;
 using WpfRectangle = System.Windows.Shapes.Rectangle;
 
 namespace CustomTrigger;
 
+public sealed record BlockDragTrace(
+    string Event,
+    string? SourceId,
+    BlockDropTarget? Target,
+    string? Detail = null);
+
 public partial class RuleEditorWindow : Window
 {
+    private const double DragThreshold = 4;
+    private const double DragDeleteDistance = 80;
+
     private static readonly Dictionary<string, string> TriggerNames = new()
     {
         [RuleTypes.Usb] = "USB 可掛載磁碟插入",
@@ -34,8 +41,15 @@ public partial class RuleEditorWindow : Window
     private readonly Dictionary<string, Border> _blockCards = new(StringComparer.OrdinalIgnoreCase);
     private bool _suppressModelChanged;
     private bool _dragCommitted;
+    private bool _dragCandidate;
+    private bool _dragActive;
+    private bool _endingDrag;
     private bool _recordingHotkey;
     private string? _dragBlockId;
+    private Button? _dragHandle;
+    private BlockDropTarget? _dragTarget;
+    private BlockDropTarget? _lastTraceTarget;
+    private string? _lastTraceDetail;
     private Point _dragStart;
     private ValidationResult? _lastValidation;
 
@@ -58,15 +72,16 @@ public partial class RuleEditorWindow : Window
             Array.IndexOf(RuleTypes.TriggerTypes, _model.Rule.Trigger.Type));
         _suppressModelChanged = false;
         _model.Changed += Model_Changed;
-        AllowDrop = true;
-        PreviewDragOver += Window_PreviewDragOver;
-        Drop += Window_Drop;
+        PreviewMouseMove += Window_PreviewMouseMove;
+        PreviewMouseLeftButtonUp += Window_PreviewMouseLeftButtonUp;
+        LostMouseCapture += Window_LostMouseCapture;
         BuildTriggerEditor();
         BuildPalette();
         RebuildCanvas();
     }
 
     public Rule DraftRule => _model.Rule.Clone();
+    public event EventHandler<BlockDragTrace>? DragTrace;
 
     public bool SmokeInsertAndMove()
     {
@@ -395,13 +410,10 @@ public partial class RuleEditorWindow : Window
             Padding = new Thickness(0),
             Margin = new Thickness(depth * 16, 0, 0, 4),
             Focusable = true,
-            AllowDrop = true,
             Tag = new BlockVisualTag(block, address, index)
         };
         AutomationProperties.SetName(card, BuildAutomationName(block, index, depth));
         card.GotKeyboardFocus += (_, _) => _model.Select(block.Id);
-        card.Drop += BlockCard_Drop;
-        card.DragOver += BlockCard_DragOver;
 
         Grid outer = new();
         outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
@@ -424,15 +436,6 @@ public partial class RuleEditorWindow : Window
         };
         AutomationProperties.SetName(handle, $"拖曳 {BlockCatalog.Find(block.Type)?.Name}");
         handle.PreviewMouseLeftButtonDown += (_, args) => BeginDrag(handle, block.Id, args);
-        handle.PreviewMouseMove += (_, args) => ContinueDrag(handle, block.Id, args);
-        DragDrop.AddQueryContinueDragHandler(handle, (_, args) =>
-        {
-            if (Keyboard.IsKeyDown(Key.Escape))
-            {
-                args.Action = WpfDragAction.Cancel;
-                _model.CancelDrag();
-            }
-        });
         header.Children.Add(handle);
 
         TextBlock typeName = new()
@@ -575,7 +578,6 @@ public partial class RuleEditorWindow : Window
             Padding = new Thickness(8, 6, 0, 4),
             Margin = new Thickness(8, 9, 0, 0),
             Background = Brushes.Transparent,
-            AllowDrop = true,
             MinHeight = 42,
             Tag = new BlockSequenceAddress(block.Id, kind, branchIndex)
         };
@@ -594,8 +596,6 @@ public partial class RuleEditorWindow : Window
             BuildSequence(sequencePanel, sequence, address, depth);
         }
         area.Child = sequencePanel;
-        area.Drop += ChildArea_Drop;
-        area.DragOver += ChildArea_DragOver;
         area.MouseLeftButtonDown += (_, args) =>
         {
             if (args.OriginalSource is Border)
@@ -968,193 +968,286 @@ public partial class RuleEditorWindow : Window
 
     private void BeginDrag(Button handle, string blockId, MouseButtonEventArgs args)
     {
-        _dragStart = args.GetPosition(this);
+        if (args.ChangedButton != MouseButton.Left ||
+            args.ButtonState != MouseButtonState.Pressed)
+        {
+            return;
+        }
+
+        _dragCandidate = true;
+        _dragActive = false;
         _dragBlockId = blockId;
+        _dragHandle = handle;
+        _dragStart = args.GetPosition(this);
+        _dragTarget = null;
         _dragCommitted = false;
-    }
-
-    private void ContinueDrag(Button handle, string blockId, System.Windows.Input.MouseEventArgs args)
-    {
-        if (_dragBlockId != blockId || args.LeftButton != MouseButtonState.Pressed)
-        {
-            return;
-        }
-        Point current = args.GetPosition(this);
-        if (Math.Abs(current.X - _dragStart.X) < 4 && Math.Abs(current.Y - _dragStart.Y) < 4)
-        {
-            return;
-        }
-        _suppressModelChanged = true;
-        _model.BeginDrag(blockId, Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
         DragOverlay.Visibility = Visibility.Collapsed;
-        try
+        if (!handle.CaptureMouse())
         {
-            DragDrop.DoDragDrop(handle,
-                new WpfDataObject(typeof(string), blockId),
-                Keyboard.Modifiers.HasFlag(ModifierKeys.Control)
-                    ? DragDropEffects.Copy
-                    : DragDropEffects.Move);
+            ResetDragState();
+            return;
         }
-        finally
+        TraceDrag("pointer_down", blockId, null);
+        args.Handled = true;
+    }
+
+    private void Window_PreviewMouseMove(object sender, System.Windows.Input.MouseEventArgs args)
+    {
+        if (!_dragCandidate || _dragBlockId is null)
         {
-            _suppressModelChanged = false;
-            if (!_dragCommitted)
+            return;
+        }
+        if (args.LeftButton != MouseButtonState.Pressed)
+        {
+            CancelPointerDrag();
+            args.Handled = true;
+            return;
+        }
+
+        Point current = args.GetPosition(this);
+        if (!_dragActive)
+        {
+            if (Math.Abs(current.X - _dragStart.X) < DragThreshold &&
+                Math.Abs(current.Y - _dragStart.Y) < DragThreshold)
             {
-                _model.CancelDrag();
+                return;
             }
-            _dragBlockId = null;
-            RebuildCanvas();
+            _dragActive = true;
+            _suppressModelChanged = true;
+            _model.BeginDrag(_dragBlockId, Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
+            TraceDrag("drag_start", _dragBlockId, null,
+                handleCaptured: _dragHandle?.IsMouseCaptured == true);
         }
+
+        UpdateDragFeedback(current);
+        args.Handled = true;
     }
 
-    private string? DragSourceId(DragEventArgs args) =>
-        args.Data.GetDataPresent(typeof(string)) ? args.Data.GetData(typeof(string)) as string : null;
-
-    private void BlockCard_DragOver(object sender, DragEventArgs args)
+    private void Window_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs args)
     {
-        if (sender is not Border { Tag: BlockVisualTag tag } || DragSourceId(args) is not string sourceId)
+        if (!_dragCandidate || args.ChangedButton != MouseButton.Left)
         {
-            args.Effects = DragDropEffects.None;
-            args.Handled = true;
             return;
         }
-        Point point = args.GetPosition((Border)sender);
-        BlockDropTarget target = new(tag.Address,
-            point.Y < ((Border)sender).ActualHeight / 2 ? tag.Index : tag.Index + 1);
-        ApplyDropDecision(sourceId, target, args);
+        args.Handled = true;
+        if (_dragActive)
+        {
+            CommitPointerDrag(args.GetPosition(this));
+        }
+        else
+        {
+            CancelPointerDrag();
+        }
     }
 
-    private void ChildArea_DragOver(object sender, DragEventArgs args)
+    private void Window_LostMouseCapture(object sender, System.Windows.Input.MouseEventArgs args)
     {
-        if (sender is not Border area || area.Tag is not BlockSequenceAddress address ||
-            DragSourceId(args) is not string sourceId)
+        if (!_endingDrag && _dragHandle is { IsMouseCaptured: false })
         {
-            args.Effects = DragDropEffects.None;
-            args.Handled = true;
+            CancelPointerDrag();
+        }
+    }
+
+    private void UpdateDragFeedback(Point windowPoint)
+    {
+        double distance = DistanceOutsideCanvas(windowPoint);
+        bool outsideWindow = windowPoint.X < 0 || windowPoint.Y < 0 ||
+                             windowPoint.X > ActualWidth || windowPoint.Y > ActualHeight;
+        bool delete = outsideWindow && distance >= DragDeleteDistance;
+        _model.UpdateDragDistance(delete ? distance : 0);
+        _dragTarget = null;
+
+        if (delete)
+        {
+            UpdateDropFeedback(null, null);
+            DragOverlayText.Text = "放開以刪除";
+            DragOverlay.Visibility = Visibility.Visible;
+            TraceFeedback(null, "delete");
             return;
         }
-        int count = SequenceCount(address);
-        ApplyDropDecision(sourceId, new BlockDropTarget(address, count), args);
-    }
 
-    private void Canvas_DragOver(object sender, DragEventArgs args)
-    {
-        string? sourceId = DragSourceId(args);
-        if (sourceId is null)
+        BlockDropTarget? target = ResolveDropTarget(windowPoint);
+        if (target is null || _dragBlockId is null)
         {
-            args.Effects = DragDropEffects.None;
+            UpdateDropFeedback(null, null);
+            TraceFeedback(null, null);
             return;
         }
-        BlockDropTarget target = BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count);
-        ApplyDropDecision(sourceId, target, args);
-    }
 
-    private void ApplyDropDecision(string sourceId, BlockDropTarget target, DragEventArgs args)
-    {
-        BlockDropDecision decision = _model.EvaluateDrop(sourceId, target,
+        BlockDropDecision decision = _model.EvaluateDrop(_dragBlockId, target,
             Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
         if (!decision.IsAllowed)
         {
-            args.Effects = DragDropEffects.None;
-            args.Handled = true;
-            ShowValidationMessage(decision.Reason ?? "此位置不能放入積木。", isError: true);
-            UpdateDropFeedback(null, decision.Reason);
+            UpdateDropFeedback(null, decision.Reason ?? "此位置不能放入積木。");
+            TraceFeedback(null, decision.Reason);
             return;
         }
+
+        _dragTarget = target;
         _model.SetInsertionTarget(target);
         UpdateDropFeedback(target, null);
-        args.Effects = Keyboard.Modifiers.HasFlag(ModifierKeys.Control)
-            ? DragDropEffects.Copy
-            : DragDropEffects.Move;
-        args.Handled = true;
+        TraceFeedback(target, null);
     }
 
-    private void BlockCard_Drop(object sender, DragEventArgs args)
+    private void CommitPointerDrag(Point windowPoint)
     {
-        if (sender is not Border { Tag: BlockVisualTag tag } || DragSourceId(args) is not string sourceId)
+        if (!_dragActive || _dragBlockId is null)
         {
+            CancelPointerDrag();
             return;
         }
-        Point point = args.GetPosition((Border)sender);
-        BlockDropTarget target = new(tag.Address,
-            point.Y < ((Border)sender).ActualHeight / 2 ? tag.Index : tag.Index + 1);
-        CommitDrop(sourceId, target, args);
-    }
 
-    private void ChildArea_Drop(object sender, DragEventArgs args)
-    {
-        if (sender is not Border { Tag: BlockSequenceAddress address } ||
-            DragSourceId(args) is not string sourceId)
-        {
-            return;
-        }
-        CommitDrop(sourceId, new BlockDropTarget(address, SequenceCount(address)), args);
-    }
+        UpdateDragFeedback(windowPoint);
+        bool outsideWindow = windowPoint.X < 0 || windowPoint.Y < 0 ||
+                             windowPoint.X > ActualWidth || windowPoint.Y > ActualHeight;
+        bool delete = _model.DeleteOnDrop && outsideWindow;
+        string sourceId = _dragBlockId;
+        BlockDropTarget? target = _dragTarget;
+        bool copy = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
 
-    private void Canvas_Drop(object sender, DragEventArgs args)
-    {
-        if (DragSourceId(args) is string sourceId)
-        {
-            CommitDrop(sourceId, BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count), args);
-        }
-    }
-
-    private void CommitDrop(string sourceId, BlockDropTarget target, DragEventArgs args)
-    {
-        if (_model.DeleteOnDrop)
+        if (delete)
         {
             _dragCommitted = _model.ApplyDragOutDelete(sourceId);
         }
-        else
+        else if (target is not null)
         {
-            _dragCommitted = _model.Drop(sourceId, target,
-                args.Effects.HasFlag(DragDropEffects.Copy) &&
-                Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
+            _dragCommitted = copy
+                ? _model.Drop(sourceId, target, copy: true)
+                : _model.MoveBlock(sourceId, target);
         }
+
         if (!_dragCommitted)
         {
-            ShowValidationMessage(_model.LastError ?? _model.DragMessage ?? "拖曳未完成。",
-                isError: true);
+            _model.CancelDrag();
+        }
+        bool committed = _dragCommitted;
+        TraceDrag(committed ? "drop_committed" : "drop_rejected", sourceId, target,
+            delete ? "delete" : null);
+        FinishPointerDrag();
+        if (committed)
+        {
+            ShowValidationMessage(delete ? "已移除積木。" : "積木已移動。", isError: false);
         }
         else
         {
-            ShowValidationMessage(_model.DragMessage ?? "積木已移動。", isError: false);
+            ShowValidationMessage(_model.LastError ?? _model.DragMessage ??
+                                  "拖曳未完成；積木已保留。", isError: true);
         }
-        args.Handled = true;
     }
 
-    private void Window_PreviewDragOver(object sender, DragEventArgs args)
+    private void CancelPointerDrag()
     {
-        if (_dragBlockId is null && DragSourceId(args) is null)
+        TraceDrag("drag_cancel", _dragBlockId, _dragTarget);
+        if (_dragActive)
+        {
+            _model.CancelDrag();
+        }
+        FinishPointerDrag();
+    }
+
+    private void FinishPointerDrag()
+    {
+        if (!_dragCandidate && !_dragActive)
         {
             return;
         }
-        Point point = args.GetPosition(CanvasScroller);
+        Button? handle = _dragHandle;
+        ResetDragState();
+        _suppressModelChanged = false;
+        _endingDrag = true;
+        try
+        {
+            handle?.ReleaseMouseCapture();
+        }
+        finally
+        {
+            _endingDrag = false;
+        }
+        RebuildCanvas();
+    }
+
+    private void ResetDragState()
+    {
+        _dragCandidate = false;
+        _dragActive = false;
+        _dragBlockId = null;
+        _dragHandle = null;
+        _dragTarget = null;
+        _lastTraceTarget = null;
+        _lastTraceDetail = null;
+        _dragCommitted = false;
+        DragOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private void TraceFeedback(BlockDropTarget? target, string? detail)
+    {
+        if (target == _lastTraceTarget && detail == _lastTraceDetail)
+        {
+            return;
+        }
+        _lastTraceTarget = target;
+        _lastTraceDetail = detail;
+        TraceDrag(detail is null ? "drag_target" : "drag_invalid", _dragBlockId, target, detail);
+    }
+
+    private void TraceDrag(string eventName, string? sourceId, BlockDropTarget? target,
+        string? detail = null, bool? handleCaptured = null)
+    {
+        DragTrace?.Invoke(this, new BlockDragTrace(eventName, sourceId, target,
+            handleCaptured is null ? detail : $"{detail};captured={handleCaptured}"));
+    }
+
+    private BlockDropTarget? ResolveDropTarget(Point windowPoint)
+    {
+        Point scrollerPoint = CanvasScroller.PointFromScreen(PointToScreen(windowPoint));
+        if (scrollerPoint.X < 0 || scrollerPoint.Y < 0 ||
+            scrollerPoint.X > CanvasScroller.ActualWidth ||
+            scrollerPoint.Y > CanvasScroller.ActualHeight)
+        {
+            return null;
+        }
+
+        Point canvasPoint = CanvasRoot.PointFromScreen(PointToScreen(windowPoint));
+        var hit = VisualTreeHelper.HitTest(CanvasRoot, canvasPoint);
+        for (DependencyObject? current = hit?.VisualHit;
+             current is not null;
+             current = VisualTreeHelper.GetParent(current))
+        {
+            if (current is FrameworkElement { Tag: BlockDropTarget marker })
+            {
+                return marker;
+            }
+            if (current is Border { Tag: BlockVisualTag tag } card)
+            {
+                Point cardPoint = card.PointFromScreen(PointToScreen(windowPoint));
+                int index = cardPoint.Y < card.ActualHeight / 2 ? tag.Index : tag.Index + 1;
+                return new BlockDropTarget(tag.Address, index);
+            }
+            if (current is FrameworkElement { Tag: BlockSequenceAddress address } area)
+            {
+                Point areaPoint = area.PointFromScreen(PointToScreen(windowPoint));
+                if (areaPoint.X >= 0 && areaPoint.Y >= 0 &&
+                    areaPoint.X <= area.ActualWidth && areaPoint.Y <= area.ActualHeight)
+                {
+                    return new BlockDropTarget(address, SequenceCount(address));
+                }
+            }
+            if (ReferenceEquals(current, CanvasRoot))
+            {
+                break;
+            }
+        }
+        return BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count);
+    }
+
+    private double DistanceOutsideCanvas(Point windowPoint)
+    {
+        Point point = CanvasScroller.PointFromScreen(PointToScreen(windowPoint));
         double dx = point.X < 0 ? -point.X :
             point.X > CanvasScroller.ActualWidth ? point.X - CanvasScroller.ActualWidth : 0;
         double dy = point.Y < 0 ? -point.Y :
             point.Y > CanvasScroller.ActualHeight ? point.Y - CanvasScroller.ActualHeight : 0;
-        double distance = Math.Sqrt(dx * dx + dy * dy);
-        _model.UpdateDragDistance(distance);
-        DragOverlay.Visibility = _model.DeleteOnDrop ? Visibility.Visible : Visibility.Collapsed;
-        if (_model.DeleteOnDrop)
-        {
-            DragOverlayText.Text = "放開以刪除";
-        }
-    }
-
-    private void Window_Drop(object sender, DragEventArgs args)
-    {
-        if (args.Handled || DragSourceId(args) is not string sourceId)
-        {
-            return;
-        }
-        if (_model.DeleteOnDrop)
-        {
-            _dragCommitted = _model.ApplyDragOutDelete(sourceId);
-            args.Handled = true;
-            RebuildCanvas();
-        }
+        return Math.Sqrt(dx * dx + dy * dy);
     }
 
     private void UpdateDropFeedback(BlockDropTarget? target, string? invalidReason)
@@ -1204,6 +1297,12 @@ public partial class RuleEditorWindow : Window
         }
         if (args.Key == Key.Escape)
         {
+            if (_dragCandidate || _dragActive)
+            {
+                CancelPointerDrag();
+                args.Handled = true;
+                return;
+            }
             if (_model.SelectedBlockId is string selectedId && _model.IsExpanded(selectedId))
             {
                 _model.SetExpanded(selectedId, false);

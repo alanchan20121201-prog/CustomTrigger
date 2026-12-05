@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Interop;
@@ -25,6 +26,8 @@ public partial class App : System.Windows.Application
     private bool _ownsMutex;
     private AppController? _controller;
     private MainWindow? _mainWindow;
+    private RuleEditorWindow? _dragAcceptanceEditor;
+    private string? _dragAcceptanceLogPath;
     private TrayIconService? _tray;
     private CoreAudioMuteController? _muteController;
 
@@ -43,18 +46,25 @@ public partial class App : System.Windows.Application
             argument.Equals("--tray-exit-smoke-test", StringComparison.OrdinalIgnoreCase));
         bool oldRuleSmoke = e.Args.Any(argument =>
             argument.Equals("--old-rule-smoke-test", StringComparison.OrdinalIgnoreCase));
+        bool dragAcceptance = e.Args.Any(argument =>
+            argument.Equals("--drag-acceptance-test", StringComparison.OrdinalIgnoreCase));
         string mutexName = trayExitSmoke
             ? $@"Local\CustomTrigger.TrayExitSmoke.{Environment.ProcessId}"
             : oldRuleSmoke
                 ? $@"Local\CustomTrigger.OldRuleSmoke.{Environment.ProcessId}"
-            : SingleInstanceMutexName;
+                : dragAcceptance
+                    ? $@"Local\CustomTrigger.DragAcceptance.{Environment.ProcessId}"
+                    : SingleInstanceMutexName;
+        string showMainWindowEventName = dragAcceptance
+            ? $@"Local\CustomTrigger.ShowDragAcceptance.{Environment.ProcessId}"
+            : ShowMainWindowEventName;
 
         try
         {
             _showMainWindowEvent = new EventWaitHandle(
                 initialState: false,
                 EventResetMode.AutoReset,
-                ShowMainWindowEventName,
+                showMainWindowEventName,
                 out _createdShowMainWindowEvent);
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
@@ -129,6 +139,10 @@ public partial class App : System.Windows.Application
             else if (paths.IsTrayExitSmokeTest)
             {
                 _ = RunTrayExitSmokeTestAsync(paths);
+            }
+            else if (paths.IsDragAcceptanceTest)
+            {
+                _ = RunDragAcceptanceTestAsync(paths);
             }
         }
         catch (Exception exception)
@@ -287,6 +301,113 @@ public partial class App : System.Windows.Application
             AtomicJsonStore.WriteUtf8NoBom(marker, exception + Environment.NewLine);
             Shutdown(3);
         }
+    }
+
+    private async Task RunDragAcceptanceTestAsync(AppPaths paths)
+    {
+        try
+        {
+            await Task.Delay(500);
+            if (_controller is null || _mainWindow is null)
+            {
+                throw new InvalidOperationException("Drag acceptance host was not initialized.");
+            }
+
+            Rule rule = new()
+            {
+                Id = "r_drag_acceptance",
+                Name = "Drag acceptance",
+                Enabled = true,
+                Trigger = new TriggerDefinition
+                {
+                    Type = RuleTypes.Hotkey,
+                    Params = new JsonObject { ["combination"] = "Ctrl+Alt+D" }
+                },
+                Steps =
+                [
+                    new StepDefinition
+                    {
+                        Id = "drag_first",
+                        Type = RuleTypes.Notify,
+                        Params = new JsonObject
+                        {
+                            ["title"] = "First block",
+                            ["body"] = "payload-first"
+                        }
+                    },
+                    new StepDefinition
+                    {
+                        Id = "drag_second",
+                        Type = RuleTypes.Wait,
+                        Params = new JsonObject { ["seconds"] = 2 }
+                    },
+                    new StepDefinition
+                    {
+                        Id = "drag_container",
+                        Type = RuleTypes.Repeat,
+                        Params = new JsonObject { ["count"] = 2 }
+                    }
+                ]
+            };
+
+            _dragAcceptanceLogPath = Path.Combine(paths.DataDirectory, "drag-acceptance.jsonl");
+            AtomicJsonStore.WriteUtf8NoBom(_dragAcceptanceLogPath, "");
+            _mainWindow.Hide();
+
+            _dragAcceptanceEditor = new RuleEditorWindow(_controller, rule)
+            {
+                Title = "CustomTrigger drag acceptance",
+                WindowStartupLocation = WindowStartupLocation.CenterScreen
+            };
+            _dragAcceptanceEditor.DragTrace += DragAcceptanceEditor_DragTrace;
+            _dragAcceptanceEditor.Closed += (_, _) => Shutdown(0);
+            _dragAcceptanceEditor.Show();
+            WriteDragAcceptanceLog("ready");
+        }
+        catch (Exception exception)
+        {
+            AtomicJsonStore.WriteUtf8NoBom(Path.Combine(paths.DataDirectory,
+                    "drag-acceptance-failed.txt"),
+                exception + Environment.NewLine);
+            Shutdown(3);
+        }
+    }
+
+    private void DragAcceptanceEditor_DragTrace(object? sender, BlockDragTrace trace)
+    {
+        WriteDragAcceptanceLog(trace.Event, trace.SourceId, trace.Target, trace.Detail);
+    }
+
+    private void WriteDragAcceptanceLog(string eventName, string? sourceId = null,
+        Editing.BlockDropTarget? target = null, string? detail = null)
+    {
+        if (_dragAcceptanceLogPath is null || _dragAcceptanceEditor is null)
+        {
+            return;
+        }
+
+        JsonObject entry = new()
+        {
+            ["timestamp"] = DateTimeOffset.Now.ToString("O"),
+            ["event"] = eventName,
+            ["source"] = sourceId,
+            ["detail"] = detail,
+            ["blocks"] = JsonNode.Parse(JsonSerializer.Serialize(
+                _dragAcceptanceEditor.DraftRule.Blocks))
+        };
+        if (target is not null)
+        {
+            entry["target"] = new JsonObject
+            {
+                ["parentBlockId"] = target.Address.ParentBlockId,
+                ["kind"] = target.Address.Kind.ToString(),
+                ["branchIndex"] = target.Address.BranchIndex,
+                ["index"] = target.Index
+            };
+        }
+        File.AppendAllText(_dragAcceptanceLogPath,
+            entry.ToJsonString() + Environment.NewLine,
+            new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
     }
 
     private async Task RunOldRuleSmokeTestAsync(AppPaths paths, RuleLoadResult loadResult)

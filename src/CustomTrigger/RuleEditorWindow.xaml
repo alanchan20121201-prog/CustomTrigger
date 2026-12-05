@@ -102,10 +102,7 @@
                 </Border>
 
                 <ScrollViewer x:Name="CanvasScroller" Grid.Row="2"
-                              VerticalScrollBarVisibility="Auto"
-                              AllowDrop="True"
-                              DragOver="Canvas_DragOver"
-                              Drop="Canvas_Drop">
+                              VerticalScrollBarVisibility="Auto">
                     <Grid x:Name="CanvasRoot">
                         <StackPanel x:Name="BlocksPanel" />
                         <Border x:Name="DragOverlay" Visibility="Collapsed"

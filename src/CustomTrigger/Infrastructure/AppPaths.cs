@@ -11,6 +11,7 @@ public sealed class AppPaths
     public bool IsSmokeTest { get; init; }
     public bool IsTrayExitSmokeTest { get; init; }
     public bool IsOldRuleSmokeTest { get; init; }
+    public bool IsDragAcceptanceTest { get; init; }
 
     public static AppPaths FromArgs(string[] args, string baseDirectory)
     {
@@ -20,6 +21,7 @@ public sealed class AppPaths
         bool smoke = false;
         bool trayExitSmoke = false;
         bool oldRuleSmoke = false;
+        bool dragAcceptance = false;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -53,6 +55,10 @@ public sealed class AppPaths
             {
                 oldRuleSmoke = true;
             }
+            else if (args[i].Equals("--drag-acceptance-test", StringComparison.OrdinalIgnoreCase))
+            {
+                dragAcceptance = true;
+            }
         }
 
         Directory.CreateDirectory(dataDirectory);
@@ -71,7 +77,8 @@ public sealed class AppPaths
             LogFileOverride = logsOverride,
             IsSmokeTest = smoke,
             IsTrayExitSmokeTest = trayExitSmoke,
-            IsOldRuleSmokeTest = oldRuleSmoke
+            IsOldRuleSmokeTest = oldRuleSmoke,
+            IsDragAcceptanceTest = dragAcceptance
         };
     }
 

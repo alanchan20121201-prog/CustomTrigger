@@ -215,6 +215,9 @@ public sealed class BlockEditorModel
         return true;
     }
 
+    public bool MoveBlock(string sourceBlockId, BlockDropTarget target) =>
+        Drop(sourceBlockId, target, copy: false);
+
     public void UpdateDragDistance(double distance)
     {
         DragDistanceFromCanvas = Math.Max(0, distance);
