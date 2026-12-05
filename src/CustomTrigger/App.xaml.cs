@@ -1,13 +1,226 @@
-﻿using System.Configuration;
-using System.Data;
+using System.Runtime.InteropServices;
 using System.Windows;
+using CustomTrigger.Actions;
+using CustomTrigger.Execution;
+using CustomTrigger.Infrastructure;
+using CustomTrigger.Models;
+using CustomTrigger.Services;
+using CustomTrigger.Triggers;
+using CustomTrigger.UI;
 
 namespace CustomTrigger;
 
-/// <summary>
-/// Interaction logic for App.xaml
-/// </summary>
-public partial class App : Application
+public partial class App : System.Windows.Application
 {
-}
+    private Mutex? _singleInstanceMutex;
+    private bool _ownsMutex;
+    private AppController? _controller;
+    private MainWindow? _mainWindow;
+    private TrayIconService? _tray;
+    private CoreAudioMuteController? _muteController;
 
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        if (e.Args.Any(argument => argument.Equals("--version", StringComparison.OrdinalIgnoreCase)))
+        {
+            AttachConsole(AttachParentProcess);
+            Console.Out.WriteLine("CustomTrigger 1.0.0");
+            Shutdown(0);
+            return;
+        }
+
+        _singleInstanceMutex = new Mutex(initiallyOwned: true, @"Local\CustomTrigger.1.0.0", out _ownsMutex);
+        if (!_ownsMutex)
+        {
+            MessageBox.Show("CustomTrigger 已經在執行。請從系統匣圖示開啟主視窗。",
+                "CustomTrigger", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown(0);
+            return;
+        }
+
+        try
+        {
+            AppPaths paths = AppPaths.FromArgs(e.Args, AppContext.BaseDirectory);
+            paths.EnsureDirectories();
+            RuleRepository ruleRepository = new(paths);
+            SettingsRepository settingsRepository = new(paths);
+            RuleLoadResult rulesResult = ruleRepository.Load();
+            SettingsLoadResult settingsResult = settingsRepository.Load();
+
+            RunLogStore logStore = new(paths, settingsResult.Settings);
+            _muteController = new CoreAudioMuteController();
+            _tray = new TrayIconService();
+            DefaultStepActionRunner actionRunner = new(_tray, _muteController);
+            ConfirmationService confirmationService = new();
+            RuleExecutionService executionService = new(actionRunner, confirmationService, logStore,
+                settingsResult.Settings);
+
+            AppController? controller = null;
+            TriggerRouter router = new(() => controller?.RulesSnapshot() ?? [], executionService,
+                () => controller?.IsPaused == true);
+            TriggerCoordinator triggerCoordinator = new(() => controller?.RulesSnapshot() ?? [], router,
+                executionService, logStore);
+            controller = new AppController(paths, rulesResult.Document, settingsResult.Settings,
+                ruleRepository, settingsRepository, executionService, triggerCoordinator, _tray);
+            _controller = controller;
+            controller.Initialize(logStore);
+
+            _tray.OpenRequested += Tray_OpenRequested;
+            controller.ExitRequested += Controller_ExitRequested;
+
+            _mainWindow = new MainWindow(controller);
+            MainWindow = _mainWindow;
+            _mainWindow.Show();
+            controller.SetStatus("正在監聽觸發器。關閉視窗會縮到系統匣；從系統匣「結束」才會停止。");
+            ShowLoadNotices(paths, rulesResult, settingsResult);
+
+            if (paths.IsSmokeTest)
+            {
+                _ = RunSmokeTestAsync(paths);
+            }
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                "CustomTrigger 無法啟動。請確認程式旁的 data 資料夾可寫入。\n\n" + exception.Message,
+                "啟動失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _controller?.Dispose();
+        _tray?.Dispose();
+        _muteController?.Dispose();
+        if (_ownsMutex)
+        {
+            _singleInstanceMutex?.ReleaseMutex();
+        }
+        _singleInstanceMutex?.Dispose();
+        base.OnExit(e);
+    }
+
+    private async Task RunSmokeTestAsync(AppPaths paths)
+    {
+        try
+        {
+            await Task.Delay(1200);
+            if (_mainWindow is null || !_mainWindow.IsVisible || _mainWindow.WindowState == WindowState.Minimized)
+            {
+                throw new InvalidOperationException("主視窗未在 smoke test 時顯示。");
+            }
+            if (_controller is null)
+            {
+                throw new InvalidOperationException("AppController 尚未建立。");
+            }
+            Rule editorRule = new()
+            {
+                Id = "r_smoke",
+                Name = "UI Smoke",
+                Trigger = new Models.TriggerDefinition
+                {
+                    Type = Models.RuleTypes.Usb,
+                    Params = new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["volumeLabel"] = "",
+                        ["driveLetter"] = ""
+                    }
+                },
+                Steps =
+                [
+                    new Models.StepDefinition
+                    {
+                        Id = "s_smoke",
+                        Type = Models.RuleTypes.Notify,
+                        Params = new System.Text.Json.Nodes.JsonObject
+                        {
+                            ["title"] = "Smoke",
+                            ["body"] = "No side effects"
+                        }
+                    }
+                ]
+            };
+            Window[] windows =
+            [
+                new RuleEditorWindow(_controller, editorRule),
+                new SettingsWindow(_controller),
+                new HistoryWindow(_controller),
+                new AboutWindow()
+            ];
+            foreach (Window window in windows)
+            {
+                window.Owner = _mainWindow;
+                window.Show();
+                window.UpdateLayout();
+                window.Close();
+            }
+            string marker = Path.Combine(paths.DataDirectory, "smoke-ok.txt");
+            AtomicJsonStore.WriteUtf8NoBom(marker,
+                $"WPF main/editor/settings/history/about smoke passed at {DateTimeOffset.Now:O}{Environment.NewLine}");
+            Shutdown(0);
+        }
+        catch (Exception exception)
+        {
+            string marker = Path.Combine(paths.DataDirectory, "smoke-failed.txt");
+            AtomicJsonStore.WriteUtf8NoBom(marker, exception.ToString() + Environment.NewLine);
+            Shutdown(2);
+        }
+    }
+
+    private void Tray_OpenRequested(object? sender, EventArgs e)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (_mainWindow is null)
+            {
+                return;
+            }
+            _mainWindow.Show();
+            if (_mainWindow.WindowState == WindowState.Minimized)
+            {
+                _mainWindow.WindowState = WindowState.Normal;
+            }
+            _mainWindow.Activate();
+        });
+    }
+
+    private void Controller_ExitRequested(object? sender, EventArgs e)
+    {
+        _mainWindow?.AllowClose();
+        _mainWindow?.Close();
+        Shutdown(0);
+    }
+
+    private void ShowLoadNotices(AppPaths paths, RuleLoadResult rules, SettingsLoadResult settings)
+    {
+        List<string> notices = [];
+        if (rules.Notice is not null)
+        {
+            notices.Add($"{rules.Notice.FileName} 損毀，已改名為 {rules.Notice.BackupPath}，" +
+                        (rules.Notice.UsedLastGoodBackup ? "並從上一份有效備份恢復。" : "並建立空設定。"));
+        }
+        if (rules.Migrated)
+        {
+            notices.Add($"已將 v1.0 actions 遷移為 v1.2 steps。原檔備份：{rules.MigrationBackupPath}");
+        }
+        if (settings.Notice is not null)
+        {
+            notices.Add($"settings.json 損毀，已改名為 {settings.Notice.BackupPath} 並重建預設設定。");
+        }
+        if (notices.Count > 0)
+        {
+            string message = string.Join(Environment.NewLine + Environment.NewLine, notices) +
+                             Environment.NewLine + Environment.NewLine + "資料位置：" + paths.DataDirectory;
+            MessageBox.Show(_mainWindow, message, "資料恢復通知", MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+    }
+
+    private const uint AttachParentProcess = 0xFFFFFFFF;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AttachConsole(uint processId);
+}

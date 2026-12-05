@@ -1,0 +1,65 @@
+<Window x:Class="CustomTrigger.RuleEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="編輯捷徑"
+        Width="860"
+        Height="820"
+        MinWidth="680"
+        MinHeight="600"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <TextBlock Text="名稱" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBox x:Name="NameTextBox" Width="330" />
+                </StackPanel>
+                <TextBlock Text="編輯捷徑" FontSize="26" FontWeight="Bold" />
+            </DockPanel>
+
+            <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                    CornerRadius="14" Padding="18">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock Text="觸發器" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <ComboBox x:Name="TriggerTypeCombo" DockPanel.Dock="Right" Width="210"
+                                  SelectionChanged="TriggerTypeCombo_SelectionChanged" />
+                    </DockPanel>
+                    <TextBlock x:Name="TriggerHelpText" Foreground="{StaticResource MutedBrush}"
+                               Margin="0,8,0,12" TextWrapping="Wrap" />
+                    <StackPanel x:Name="TriggerParamsPanel" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="動作步驟" FontSize="20" FontWeight="SemiBold" Margin="0,18,0,10" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+            <StackPanel x:Name="StepsPanel" />
+        </ScrollViewer>
+
+        <Grid Grid.Row="2" Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <Button x:Name="AddStepButton" Content="＋ 新增步驟" Click="AddStepButton_Click" />
+                <TextBlock x:Name="StepLimitText" Foreground="{StaticResource MutedBrush}" Margin="6,0,0,0" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <Button Content="取消" Click="Cancel_Click" />
+                <Button Content="檢查（無副作用）" Click="Validate_Click" />
+                <Button Content="先試跑一次" Click="Test_Click" />
+                <Button Content="儲存並啟用" Style="{StaticResource PrimaryButton}" Click="Save_Click" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

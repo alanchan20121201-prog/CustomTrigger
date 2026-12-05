@@ -57,7 +57,9 @@ public sealed class RunLogStore
             }
 
             List<RunRecord> records = [];
-            foreach (string file in Directory.EnumerateFiles(_paths.LogsDirectory, "*.jsonl")
+            foreach (string file in Directory.EnumerateFiles(_paths.LogsDirectory, "*")
+                         .Where(file => file.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) ||
+                                        Path.GetFileName(file).StartsWith("trigger.", StringComparison.OrdinalIgnoreCase))
                          .OrderByDescending(File.GetLastWriteTimeUtc))
             {
                 foreach (string line in File.ReadLines(file, Utf8NoBom))
@@ -90,9 +92,19 @@ public sealed class RunLogStore
     public bool HasMissed(string ruleId, DateOnly date, string time)
     {
         string scheduledPrefix = $"{date:yyyy-MM-dd}T{time}";
-        return ReadRecent(_settings.HistoryLimit).Any(record =>
+        return ReadAllRecords().Any(record =>
             record.RuleId == ruleId &&
             record.Result == RunResults.Missed &&
+            record.ScheduledAt?.StartsWith(scheduledPrefix, StringComparison.Ordinal) == true);
+    }
+
+    public bool HasTimeRun(string ruleId, DateOnly date, string time)
+    {
+        string scheduledPrefix = $"{date:yyyy-MM-dd}T{time}";
+        return ReadAllRecords().Any(record =>
+            record.RuleId == ruleId &&
+            record.Trigger == RuleTypes.Time &&
+            record.Result is RunResults.Ok or RunResults.Partial or RunResults.Failed &&
             record.ScheduledAt?.StartsWith(scheduledPrefix, StringComparison.Ordinal) == true);
     }
 
@@ -107,6 +119,43 @@ public sealed class RunLogStore
         return Path.Combine(_paths.LogsDirectory, $"{now:yyyy-MM}.jsonl");
     }
 
+    private IReadOnlyList<RunRecord> ReadAllRecords()
+    {
+        lock (_writeLock)
+        {
+            if (!Directory.Exists(_paths.LogsDirectory))
+            {
+                return [];
+            }
+
+            List<RunRecord> records = [];
+            foreach (string file in Directory.EnumerateFiles(_paths.LogsDirectory, "*")
+                         .Where(file => file.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) ||
+                                        Path.GetFileName(file).StartsWith("trigger.", StringComparison.OrdinalIgnoreCase)))
+            {
+                foreach (string line in File.ReadLines(file, Utf8NoBom))
+                {
+                    if (string.IsNullOrWhiteSpace(line))
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        RunRecord? record = JsonSerializer.Deserialize<RunRecord>(line, JsonDefaults.LineOptions);
+                        if (record is not null)
+                        {
+                            records.Add(record);
+                        }
+                    }
+                    catch (JsonException)
+                    {
+                    }
+                }
+            }
+            return records;
+        }
+    }
+
     private void RotateIfNeeded(string path)
     {
         if (!File.Exists(path) || new FileInfo(path).Length < RotationBytes)
@@ -115,11 +164,9 @@ public sealed class RunLogStore
         }
 
         string directory = Path.GetDirectoryName(path)!;
-        string baseName = Path.GetFileNameWithoutExtension(path);
-        string extension = Path.GetExtension(path);
         for (int index = 3; index >= 1; index--)
         {
-            string source = Path.Combine(directory, $"{baseName}.{index}{extension}");
+            string source = Path.Combine(directory, $"trigger.{index}.log");
             if (index == 3)
             {
                 if (File.Exists(source))
@@ -129,19 +176,21 @@ public sealed class RunLogStore
                 continue;
             }
 
-            string destination = Path.Combine(directory, $"{baseName}.{index + 1}{extension}");
+            string destination = Path.Combine(directory, $"trigger.{index + 1}.log");
             if (File.Exists(source))
             {
                 File.Move(source, destination, true);
             }
         }
-        File.Move(path, Path.Combine(directory, $"{baseName}.1{extension}"), true);
+        File.Move(path, Path.Combine(directory, "trigger.1.log"), true);
     }
 
     private void CleanupOldLogs(DateTime now)
     {
         DateTime threshold = now.Date.AddDays(-_settings.LogRetentionDays);
-        foreach (string file in Directory.EnumerateFiles(_paths.LogsDirectory, "*.jsonl"))
+        foreach (string file in Directory.EnumerateFiles(_paths.LogsDirectory, "*")
+                     .Where(file => file.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) ||
+                                    Path.GetFileName(file).StartsWith("trigger.", StringComparison.OrdinalIgnoreCase)))
         {
             try
             {

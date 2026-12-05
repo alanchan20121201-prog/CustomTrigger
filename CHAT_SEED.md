@@ -7,9 +7,9 @@
 `C:\Users\alanc\Desktop\CustomTrigger`
 
 - `DESIGN.md`（v1.2）
-- `ACCEPTANCE.md`（v1.2，86 條：73 硬／13 建議）
-- `TEST_PLAN.md`（207 條：B 106／M 87／K 14）
-- `MAPPING.md`（86 條驗收 ↔ 測試條，84 直接、2 部分、0 未覆蓋）
+- `ACCEPTANCE.md`（v1.3，92 條：79 硬／13 建議）
+- `TEST_PLAN.md`（v1.5，208 條：B 107／M 87／K 14）
+- `MAPPING.md`（92 條驗收 ↔ 測試條，90 直接、2 部分、0 未覆蓋）
 - `RISKS.md`（三個阻斷風險：免管理員／UAC、參數注入、觸發風暴）
 - `FEASIBILITY.md`（Engineer G1）
 

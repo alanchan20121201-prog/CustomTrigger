@@ -1,1 +1,704 @@
-﻿Console.WriteLine("Hello, World!");
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using CustomTrigger.Actions;
+using CustomTrigger.Execution;
+using CustomTrigger.Infrastructure;
+using CustomTrigger.Models;
+using CustomTrigger.Services;
+
+namespace CustomTrigger.Tests;
+
+internal static class Program
+{
+    private static int _passed;
+    private static int _failed;
+    private static readonly List<string> Failures = [];
+
+    [STAThread]
+    private static async Task<int> Main()
+    {
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+        await RunAsync("version metadata", TestVersionMetadataAsync);
+        await RunAsync("rules v1 actions migration", TestRulesMigrationAsync);
+        await RunAsync("corrupt rules backup recovery", TestCorruptRecoveryAsync);
+        await RunAsync("settings migration and defaults", TestSettingsMigrationAsync);
+        await RunAsync("atomic UTF-8 v2 writes", TestAtomicWriteAsync);
+        await RunAsync("privacy masking", TestPrivacyAsync);
+        await RunAsync("argument boundary without shell", TestArgumentsAsync);
+        await RunAsync("validation and ordering", TestValidationAsync);
+        await RunAsync("stop / continue / first failure", TestFailurePoliciesAsync);
+        await RunAsync("15-second contract timeout path", TestTimeoutAsync);
+        await RunAsync("single-flight busy", TestSingleFlightAsync);
+        await RunAsync("global action serialization", TestGlobalSerializationAsync);
+        await RunAsync("time missed without catch-up", TestMissedAsync);
+        await RunAsync("time once per day persisted across restart", TestTimeRunPersistenceAsync);
+        await RunAsync("timestamp toggle in log", TestTimestampToggleAsync);
+        await RunAsync("JSONL rotation at 5 MB", TestLogRotationAsync);
+        await RunAsync("router cooldown and busy", TestRouterBusyAsync);
+        await RunAsync("hotkey canonical matching", TestHotkeyRouterAsync);
+        await RunAsync("template count and requirements", TestTemplatesAsync);
+        await RunAsync("no network/telemetry source paths", TestNoNetworkCodeAsync);
+
+        Console.WriteLine();
+        Console.WriteLine($"AUTOMATED TESTS: {_passed} passed, {_failed} failed");
+        foreach (string failure in Failures)
+        {
+            Console.WriteLine("FAILED: " + failure);
+        }
+        return _failed == 0 ? 0 : 1;
+    }
+
+    private static async Task RunAsync(string name, Func<Task> test)
+    {
+        try
+        {
+            await test();
+            _passed++;
+            Console.WriteLine($"PASS  {name}");
+        }
+        catch (Exception exception)
+        {
+            _failed++;
+            Failures.Add($"{name}: {exception.Message}");
+            Console.WriteLine($"FAIL  {name}");
+            Console.WriteLine("      " + exception.Message.Replace(Environment.NewLine, Environment.NewLine + "      "));
+        }
+    }
+
+    private static Task TestVersionMetadataAsync()
+    {
+        string root = FindProjectRoot();
+        string projectText = File.ReadAllText(Path.Combine(root, "src", "CustomTrigger", "CustomTrigger.csproj"));
+        Equal("net10.0-windows", Extract(projectText, "TargetFramework"));
+        Equal("1.0.0", Extract(projectText, "Version"));
+        Equal("1.0.0", Extract(projectText, "FileVersion"));
+        Equal("1.0.0", Extract(projectText, "AssemblyVersion"));
+        Equal("false", Extract(projectText, "PublishTrimmed"));
+        Equal("false", Extract(projectText, "PublishSingleFile"));
+        True(projectText.Contains("<UseWPF>true</UseWPF>", StringComparison.Ordinal), "UseWPF must be enabled.");
+        True(projectText.Contains("<UseWindowsForms>true</UseWindowsForms>", StringComparison.Ordinal),
+            "NotifyIcon requires WinForms.");
+        return Task.CompletedTask;
+    }
+
+    private static Task TestRulesMigrationAsync()
+    {
+        using TestArea area = new();
+        string rulesJson = """
+        {
+          "version": 1,
+          "rules": [
+            {
+              "id": "r_legacy",
+              "name": "Legacy",
+              "icon": "usb",
+              "enabled": true,
+              "trigger": { "type": "usb", "params": {}, "cooldownSeconds": 30 },
+              "actions": [
+                {
+                  "id": "a1",
+                  "type": "notify",
+                  "params": { "title": "Legacy", "body": "Migrated" },
+                  "rollback": "unsupported"
+                }
+              ]
+            }
+          ]
+        }
+        """;
+        AtomicJsonStore.WriteUtf8NoBom(area.Paths.RulesFile, rulesJson);
+        RuleRepository repository = new(area.Paths);
+        RuleLoadResult result = repository.Load();
+        True(result.Migrated, "Migration should be reported.");
+        Equal(1, result.Document.Rules.Count);
+        Equal(1, result.Document.Rules[0].Steps.Count);
+        Equal(OnErrorPolicies.Stop, result.Document.Rules[0].Steps[0].OnError);
+        Equal(2, result.Document.SchemaVersion);
+        True(File.Exists(result.MigrationBackupPath), "Migration backup must exist.");
+        JsonObject rewritten = JsonNode.Parse(File.ReadAllText(area.Paths.RulesFile))!.AsObject();
+        True(!rewritten["rules"]![0]!.AsObject().ContainsKey("actions"), "actions must be replaced.");
+        True(rewritten["rules"]![0]!.AsObject().ContainsKey("steps"), "steps must be written.");
+        return Task.CompletedTask;
+    }
+
+    private static Task TestCorruptRecoveryAsync()
+    {
+        using TestArea area = new();
+        RuleRepository repository = new(area.Paths);
+        RulesDocument good = RuleRepository.CreateDefaultDocument();
+        good.Rules.Add(MinimalRule("r_good"));
+        repository.Save(good);
+        repository.Save(good);
+        File.WriteAllText(area.Paths.RulesFile, "{ definitely not json");
+
+        RuleLoadResult result = repository.Load();
+        True(result.Notice is not null, "Corruption notice should be produced.");
+        True(result.Notice!.UsedLastGoodBackup, "Last-good backup should be used.");
+        Equal("r_good", result.Document.Rules.Single().Id);
+        True(Directory.EnumerateFiles(area.Paths.DataDirectory, "rules.json.bak-*").Any(),
+            "Corrupt original should be renamed as .bak-time.");
+        True(File.Exists(area.Paths.RulesFile), "rules.json should be rebuilt.");
+        return Task.CompletedTask;
+    }
+
+    private static Task TestSettingsMigrationAsync()
+    {
+        using TestArea area = new();
+        string legacy = """
+        {
+          "version": 1,
+          "startWithWindows": false,
+          "minimizeToTray": true,
+          "confirmLockAndMute": true,
+          "logTimestamp": true
+        }
+        """;
+        AtomicJsonStore.WriteUtf8NoBom(area.Paths.SettingsFile, legacy);
+        SettingsLoadResult result = new SettingsRepository(area.Paths).Load();
+        True(result.Migrated, "settings v1 migration should be reported.");
+        True(result.Settings.ConfirmLock, "confirmLock should migrate true.");
+        True(result.Settings.ConfirmMute, "confirmMute should migrate true.");
+        True(result.Settings.LogTimestamp, "timestamp default/migration should be true.");
+        True(!result.Settings.StartWithWindows, "startWithWindows default must be false.");
+        Equal(30, result.Settings.LogRetentionDays);
+        Equal(200, result.Settings.HistoryLimit);
+        return Task.CompletedTask;
+    }
+
+    private static Task TestAtomicWriteAsync()
+    {
+        using TestArea area = new();
+        RuleRepository repository = new(area.Paths);
+        RulesDocument document = RuleRepository.CreateDefaultDocument();
+        document.Rules.Add(MinimalRule("r_atomic"));
+        repository.Save(document);
+        byte[] bytes = File.ReadAllBytes(area.Paths.RulesFile);
+        True(bytes.Length > 3 && !(bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF),
+            "JSON must be UTF-8 without BOM.");
+        True(!File.Exists(area.Paths.RulesFile + ".tmp"), "Temporary file must be atomically renamed.");
+        using JsonDocument json = JsonDocument.Parse(bytes);
+        Equal(2, json.RootElement.GetProperty("schemaVersion").GetInt32());
+        Equal(2, json.RootElement.GetProperty("version").GetInt32());
+        return Task.CompletedTask;
+    }
+
+    private static Task TestPrivacyAsync()
+    {
+        Equal("Com***", PrivacyMasker.MaskSsid("CompanyWiFi"));
+        Equal("***", PrivacyMasker.MaskSsid("Wi"));
+        Equal("報表", PrivacyMasker.MaskPath(@"D:\專案\2026\報表"));
+        Equal("<已遮罩；共 2 個參數>", PrivacyMasker.MaskArguments(2));
+        StepDefinition run = new()
+        {
+            Type = RuleTypes.RunProgram,
+            Params = new JsonObject
+            {
+                ["path"] = @"C:\Secret\Folder\tool.exe",
+                ["args"] = "[\"password=abc\",\"token=xyz\"]"
+            }
+        };
+        string summary = PrivacyMasker.BuildStepSummary(run);
+        True(summary.Contains("tool.exe", StringComparison.Ordinal), "Executable leaf may be shown.");
+        True(!summary.Contains(@"C:\Secret\Folder", StringComparison.Ordinal), "Full path must not leak.");
+        True(!summary.Contains("abc", StringComparison.Ordinal) && !summary.Contains("xyz", StringComparison.Ordinal),
+            "Arguments must be masked.");
+        return Task.CompletedTask;
+    }
+
+    private static Task TestArgumentsAsync()
+    {
+        string[] arguments = ["plain value", "a&b", "x|y", "a>b", "q\"quoted\"", "%PATH%"];
+        ProcessStartInfo info = ProgramStartInfoFactory.Create(@"C:\Windows\notepad.exe",
+            JsonSerializer.Serialize(arguments), @"C:\Windows");
+        True(!info.UseShellExecute, "UseShellExecute must be false.");
+        Equal(@"C:\Windows\notepad.exe", info.FileName);
+        Equal(6, info.ArgumentList.Count);
+        for (int index = 0; index < arguments.Length; index++)
+        {
+            Equal(arguments[index], info.ArgumentList[index]);
+        }
+        return Task.CompletedTask;
+    }
+
+    private static Task TestValidationAsync()
+    {
+        Rule rule = MinimalRule("r_validate");
+        True(RuleValidator.Validate(rule).IsValid, "Minimal rule should validate.");
+        while (rule.Steps.Count < 6)
+        {
+            rule.Steps.Add(NotifyStep($"s{rule.Steps.Count + 1}"));
+        }
+        True(!RuleValidator.Validate(rule).IsValid, "Six steps must be rejected.");
+        rule.Steps.RemoveAt(5);
+        rule.Steps.Insert(0, new StepDefinition
+        {
+            Id = "lock",
+            Type = RuleTypes.LockScreen,
+            Params = new JsonObject(),
+            OnError = OnErrorPolicies.Stop
+        });
+        True(RuleValidator.MoveLockStepLast(rule), "Lock step should move.");
+        Equal(RuleTypes.LockScreen, rule.Steps[^1].Type);
+
+        Rule wifi = MinimalRule("r_wifi");
+        wifi.Trigger = new TriggerDefinition
+        {
+            Type = RuleTypes.Wifi,
+            Params = new JsonObject { ["ssids"] = "" }
+        };
+        True(!RuleValidator.Validate(wifi).IsValid, "Wi-Fi without SSID must be rejected.");
+        wifi.Trigger.Params["ssids"] = "Company";
+        True(RuleValidator.Validate(wifi).IsValid, "Wi-Fi with SSID should validate.");
+
+        Rule hotkey = MinimalRule("r_hotkey");
+        hotkey.Trigger = new TriggerDefinition
+        {
+            Type = RuleTypes.Hotkey,
+            Params = new JsonObject { ["combination"] = "Ctrl+T" }
+        };
+        True(!HotkeyGesture.TryParse("Ctrl+T", out _, out _), "Single modifier hotkey must fail.");
+        True(HotkeyGesture.TryParse("Ctrl+Alt+T", out HotkeyGesture? gesture, out _) &&
+             gesture!.Canonical == "Ctrl+Alt+T", "Valid hotkey must canonicalize.");
+        hotkey.Trigger.Params["combination"] = "Alt+Shift+F2";
+        True(RuleValidator.Validate(hotkey).IsValid, "Function-key hotkey should validate.");
+
+        Rule time = MinimalRule("r_time");
+        time.Trigger = new TriggerDefinition
+        {
+            Type = RuleTypes.Time,
+            Params = new JsonObject
+            {
+                ["time"] = "20:30",
+                ["weekdays"] = new JsonArray()
+            }
+        };
+        True(!RuleValidator.Validate(time).IsValid, "An explicit empty weekday list must be rejected.");
+
+        Rule shell = MinimalRule("r_shell");
+        shell.Steps[0] = new StepDefinition
+        {
+            Id = "s_shell",
+            Type = RuleTypes.RunProgram,
+            Params = new JsonObject { ["path"] = @"C:\Windows\System32\cmd.exe" }
+        };
+        True(!RuleValidator.Validate(shell).IsValid, "cmd.exe must be rejected.");
+        shell.Steps[0].Params["path"] = "notepad.exe";
+        True(!RuleValidator.Validate(shell).IsValid, "Relative executable paths must be rejected.");
+        return Task.CompletedTask;
+    }
+
+    private static async Task TestFailurePoliciesAsync()
+    {
+        using TestArea area = new();
+        int calls = 0;
+        ScriptedActionRunner runner = new((step, _) =>
+        {
+            calls++;
+            return Task.FromResult(step.Id == "s2"
+                ? ActionExecutionResult.Failed("path_not_found", "missing")
+                : ActionExecutionResult.Ok());
+        });
+        RuleExecutionService service = NewExecution(area, runner);
+        Rule rule = ThreeStepRule("r_stop");
+        RunRecord stopResult = await service.ExecuteAsync(rule, TestEvent(RuleTypes.Usb));
+        Equal(RunResults.Partial, stopResult.Result);
+        Equal(1, stopResult.CompletedSteps);
+        Equal(2, stopResult.Steps.Count);
+        Equal(2, calls);
+
+        calls = 0;
+        Rule continued = ThreeStepRule("r_continue");
+        continued.Steps[1].OnError = OnErrorPolicies.Continue;
+        RunRecord continueResult = await service.ExecuteAsync(continued, TestEvent(RuleTypes.Usb));
+        Equal(RunResults.Partial, continueResult.Result);
+        Equal(2, continueResult.CompletedSteps);
+        Equal(3, continueResult.Steps.Count);
+        Equal(3, calls);
+
+        calls = 0;
+        Rule first = ThreeStepRule("r_first");
+        first.Steps[0].Id = "s2";
+        RunRecord firstFailed = await service.ExecuteAsync(first, TestEvent(RuleTypes.Usb));
+        Equal(RunResults.Failed, firstFailed.Result);
+        Equal(0, firstFailed.CompletedSteps);
+        Equal(1, firstFailed.Steps.Count);
+    }
+
+    private static async Task TestTimeoutAsync()
+    {
+        using TestArea area = new();
+        ScriptedActionRunner runner = new(async (_, token) =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return ActionExecutionResult.Ok();
+        });
+        Equal(TimeSpan.FromSeconds(15), NewExecution(area, runner).StepTimeout);
+        RuleExecutionService service = NewExecution(area, runner, TimeSpan.FromMilliseconds(80));
+        Rule rule = MinimalRule("r_timeout");
+        RunRecord result = await service.ExecuteAsync(rule, TestEvent(RuleTypes.Time));
+        Equal(RunResults.Failed, result.Result);
+        Equal("timeout", result.Steps.Single().ErrorCode);
+        True(result.Steps.Single().DurationMs >= 60, "Timeout duration should be observed.");
+    }
+
+    private static async Task TestSingleFlightAsync()
+    {
+        using TestArea area = new();
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ScriptedActionRunner runner = new(async (_, _) =>
+        {
+            await release.Task;
+            return ActionExecutionResult.Ok();
+        });
+        RuleExecutionService service = NewExecution(area, runner);
+        Rule rule = MinimalRule("r_busy");
+        Task<RunRecord> first = service.ExecuteAsync(rule, TestEvent(RuleTypes.Usb));
+        await Task.Delay(80);
+        RunRecord second = await service.ExecuteAsync(rule, TestEvent(RuleTypes.Usb));
+        Equal(RunResults.Skipped, second.Result);
+        Equal("busy", second.SkippedReason);
+        release.SetResult();
+        RunRecord firstResult = await first;
+        Equal(RunResults.Ok, firstResult.Result);
+    }
+
+    private static async Task TestGlobalSerializationAsync()
+    {
+        using TestArea area = new();
+        int active = 0;
+        int maxActive = 0;
+        ScriptedActionRunner runner = new(async (_, _) =>
+        {
+            int current = Interlocked.Increment(ref active);
+            UpdateMaximum(ref maxActive, current);
+            await Task.Delay(80);
+            Interlocked.Decrement(ref active);
+            return ActionExecutionResult.Ok();
+        });
+        RuleExecutionService service = NewExecution(area, runner);
+        Task<RunRecord> first = service.ExecuteAsync(MinimalRule("r_a"), TestEvent(RuleTypes.Usb));
+        Task<RunRecord> second = service.ExecuteAsync(MinimalRule("r_b"), TestEvent(RuleTypes.Wifi));
+        await Task.WhenAll(first, second);
+        Equal(1, maxActive);
+    }
+
+    private static Task TestMissedAsync()
+    {
+        using TestArea area = new();
+        RuleExecutionService service = NewExecution(area, ImmediateRunner());
+        Rule rule = new()
+        {
+            Id = "r_missed",
+            Name = "Morning",
+            Enabled = true,
+            Trigger = new TriggerDefinition
+            {
+                Type = RuleTypes.Time,
+                Params = new JsonObject { ["time"] = "07:00" }
+            },
+            Steps = [NotifyStep()]
+        };
+        DateTimeOffset discovered = new(2026, 12, 5, 7, 3, 0, TimeSpan.FromHours(8));
+        RunRecord record = service.RecordMissed(rule, new DateOnly(2026, 12, 5), "07:00", discovered);
+        Equal(RunResults.Missed, record.Result);
+        True(record.Late, "Missed record should be marked late.");
+        Equal("missed", record.SkippedReason);
+        Equal(0, record.Steps.Count);
+        True(area.LogStore.HasMissed("r_missed", new DateOnly(2026, 12, 5), "07:00"),
+            "Missed event should prevent duplicate missed records.");
+        return Task.CompletedTask;
+    }
+
+    private static async Task TestTimestampToggleAsync()
+    {
+        using TestArea area = new();
+        area.Settings.LogTimestamp = false;
+        RuleExecutionService service = NewExecution(area, ImmediateRunner());
+        await service.ExecuteAsync(MinimalRule("r_no_ts"), TestEvent(RuleTypes.Usb));
+        string logFile = Directory.GetFiles(area.Paths.LogsDirectory, "*.jsonl").Single();
+        string line = File.ReadLines(logFile).Last();
+        True(!line.Contains("\"ts\"", StringComparison.Ordinal),
+            "ts field must be omitted when timestamp logging is disabled.");
+    }
+
+    private static async Task TestTimeRunPersistenceAsync()
+    {
+        using TestArea area = new();
+        RuleExecutionService service = NewExecution(area, ImmediateRunner());
+        Rule rule = new()
+        {
+            Id = "r_daily",
+            Name = "Daily",
+            Enabled = true,
+            Trigger = new TriggerDefinition
+            {
+                Type = RuleTypes.Time,
+                Params = new JsonObject { ["time"] = "09:15" }
+            },
+            Steps = [NotifyStep()]
+        };
+        DateTimeOffset scheduledAt = new(2026, 12, 5, 9, 15, 0, TimeSpan.FromHours(8));
+        await service.ExecuteAsync(rule, new TriggerEvent
+        {
+            TriggerType = RuleTypes.Time,
+            Source = RuleTypes.Time,
+            DeduplicationKey = "2026-12-05T09:15",
+            Data = new JsonObject { ["time"] = "09:15" },
+            ScheduledAt = scheduledAt.ToString("O"),
+            DiscoveredAt = scheduledAt.AddSeconds(1)
+        });
+        True(area.LogStore.HasTimeRun("r_daily", new DateOnly(2026, 12, 5), "09:15"),
+            "A completed daily run must be detected after a restart.");
+        True(!area.LogStore.HasTimeRun("r_daily", new DateOnly(2026, 12, 6), "09:15"),
+            "The next day must remain eligible.");
+    }
+
+    private static async Task TestLogRotationAsync()
+    {
+        using TestArea area = new();
+        string current = Path.Combine(area.Paths.LogsDirectory, $"{DateTime.Now:yyyy-MM}.jsonl");
+        using (FileStream filler = new(current, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            filler.SetLength(5L * 1024 * 1024 + 1);
+        }
+        RuleExecutionService service = NewExecution(area, ImmediateRunner());
+        await service.ExecuteAsync(MinimalRule("r_rotate"), TestEvent(RuleTypes.Usb));
+        string rotated = Path.Combine(area.Paths.LogsDirectory, "trigger.1.log");
+        True(File.Exists(rotated), "The full current JSONL file should rotate to trigger.1.log.");
+        True(new FileInfo(rotated).Length > 5L * 1024 * 1024, "Rotated file should retain the full log.");
+        string currentLine = File.ReadLines(current).Last();
+        using JsonDocument parsed = JsonDocument.Parse(currentLine);
+        Equal("r_rotate", parsed.RootElement.GetProperty("ruleId").GetString());
+    }
+
+    private static async Task TestRouterBusyAsync()
+    {
+        using TestArea area = new();
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ScriptedActionRunner runner = new(async (_, _) =>
+        {
+            await release.Task;
+            return ActionExecutionResult.Ok();
+        });
+        RuleExecutionService service = NewExecution(area, runner);
+        Rule rule = MinimalRule("r_router");
+        rule.Trigger.CooldownSeconds = 1;
+        TriggerRouter router = new(() => [rule], service);
+        TriggerEvent firstEvent = TestEvent(RuleTypes.Usb, "D|one");
+        Task<IReadOnlyList<RunRecord>> first = router.DispatchAsync(firstEvent);
+        await Task.Delay(600);
+        IReadOnlyList<RunRecord> second = await router.DispatchAsync(TestEvent(RuleTypes.Usb, "D|two"));
+        Equal(1, second.Count);
+        Equal("busy", second[0].SkippedReason);
+        release.SetResult();
+        await first;
+    }
+
+    private static async Task TestHotkeyRouterAsync()
+    {
+        using TestArea area = new();
+        RuleExecutionService service = NewExecution(area, ImmediateRunner());
+        Rule rule = MinimalRule("r_hotkey_router");
+        rule.Trigger = new TriggerDefinition
+        {
+            Type = RuleTypes.Hotkey,
+            CooldownSeconds = 1,
+            Params = new JsonObject { ["combination"] = "Alt+Ctrl+T" }
+        };
+        TriggerRouter router = new(() => [rule], service);
+        IReadOnlyList<RunRecord> records = await router.DispatchAsync(new TriggerEvent
+        {
+            TriggerType = RuleTypes.Hotkey,
+            Source = "hotkey",
+            DeduplicationKey = "Ctrl+Alt+T",
+            Data = new JsonObject { ["combination"] = "Ctrl+Alt+T" }
+        });
+        Equal(1, records.Count);
+        Equal(RunResults.Ok, records[0].Result);
+    }
+
+    private static Task TestTemplatesAsync()
+    {
+        Equal(3, TemplateFactory.All.Count);
+        Rule usb = TemplateFactory.CloneTemplate("usb");
+        Equal(RuleTypes.Usb, usb.Trigger.Type);
+        Equal(2, usb.Steps.Count);
+        Rule wifi = TemplateFactory.CloneTemplate("wifi");
+        True(!RuleValidator.Validate(wifi).IsValid, "Wi-Fi template requires SSID.");
+        Rule hotkey = TemplateFactory.CloneTemplate("hotkey");
+        Equal(RuleTypes.LockScreen, hotkey.Steps.Single().Type);
+        Equal("Ctrl+Alt+L", PrivacyMasker.GetString(hotkey.Trigger.Params, "combination"));
+        return Task.CompletedTask;
+    }
+
+    private static Task TestNoNetworkCodeAsync()
+    {
+        string root = FindProjectRoot();
+        string[] forbidden =
+        [
+            "System.Net.Http", "HttpClient", "WebRequest", "TcpClient", "UdpClient",
+            "WebSocket", "System.Net.Sockets"
+        ];
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs",
+                     SearchOption.AllDirectories))
+        {
+            string text = File.ReadAllText(file);
+            foreach (string token in forbidden)
+            {
+                True(!text.Contains(token, StringComparison.Ordinal),
+                    $"{Path.GetFileName(file)} contains forbidden network token {token}.");
+            }
+        }
+        return Task.CompletedTask;
+    }
+
+    private static RuleExecutionService NewExecution(TestArea area, IStepActionRunner runner,
+        TimeSpan? timeout = null)
+    {
+        return new RuleExecutionService(runner, new AllowConfirmationService(), area.LogStore, area.Settings)
+        {
+            StepInterval = TimeSpan.FromMilliseconds(5),
+            StepTimeout = timeout ?? TimeSpan.FromSeconds(15),
+            ConfirmationTimeout = TimeSpan.FromMilliseconds(150)
+        };
+    }
+
+    private static ScriptedActionRunner ImmediateRunner() =>
+        new((_, _) => Task.FromResult(ActionExecutionResult.Ok()));
+
+    private static TriggerEvent TestEvent(string type, string key = "test") => new()
+    {
+        TriggerType = type,
+        Source = $"{type}:test",
+        DeduplicationKey = key
+    };
+
+    private static Rule MinimalRule(string id) => new()
+    {
+        Id = id,
+        Name = id,
+        Enabled = true,
+        Trigger = new TriggerDefinition
+        {
+            Type = RuleTypes.Usb,
+            CooldownSeconds = 30,
+            Params = new JsonObject { ["volumeLabel"] = "", ["driveLetter"] = "" }
+        },
+        Steps = [NotifyStep()]
+    };
+
+    private static Rule ThreeStepRule(string id)
+    {
+        Rule rule = MinimalRule(id);
+        rule.Steps =
+        [
+            NotifyStep("s1"),
+            NotifyStep("s2"),
+            NotifyStep("s3")
+        ];
+        return rule;
+    }
+
+    private static StepDefinition NotifyStep(string id = "s1") => new()
+    {
+        Id = id,
+        Type = RuleTypes.Notify,
+        Params = new JsonObject { ["title"] = "CustomTrigger", ["body"] = "test" },
+        OnError = OnErrorPolicies.Stop
+    };
+
+    private static void UpdateMaximum(ref int target, int candidate)
+    {
+        int current;
+        do
+        {
+            current = Volatile.Read(ref target);
+            if (current >= candidate)
+            {
+                return;
+            }
+        } while (Interlocked.CompareExchange(ref target, candidate, current) != current);
+    }
+
+    private static void True(bool condition, string message)
+    {
+        if (!condition)
+        {
+            throw new InvalidOperationException(message);
+        }
+    }
+
+    private static void Equal<T>(T expected, T actual)
+    {
+        if (!EqualityComparer<T>.Default.Equals(expected, actual))
+        {
+            throw new InvalidOperationException($"Expected '{expected}', got '{actual}'.");
+        }
+    }
+
+    private static string Extract(string text, string name)
+    {
+        string open = $"<{name}>";
+        int start = text.IndexOf(open, StringComparison.Ordinal);
+        if (start < 0)
+        {
+            throw new InvalidOperationException($"Missing <{name}>.");
+        }
+        start += open.Length;
+        int end = text.IndexOf($"</{name}>", start, StringComparison.Ordinal);
+        return text[start..end];
+    }
+
+    private static string FindProjectRoot()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "DESIGN.md")))
+            {
+                return directory.FullName;
+            }
+            directory = directory.Parent;
+        }
+        throw new DirectoryNotFoundException("Project root was not found.");
+    }
+
+    private sealed class ScriptedActionRunner(
+        Func<StepDefinition, CancellationToken, Task<ActionExecutionResult>> action) : IStepActionRunner
+    {
+        public Task<ActionExecutionResult> ExecuteAsync(StepDefinition step, CancellationToken cancellationToken) =>
+            action(step, cancellationToken);
+    }
+
+    private sealed class TestArea : IDisposable
+    {
+        private readonly string _root = Path.Combine(Path.GetTempPath(),
+            "CustomTrigger.Tests", Guid.NewGuid().ToString("N"));
+
+        public TestArea()
+        {
+            Directory.CreateDirectory(_root);
+            Paths = AppPaths.FromArgs([], _root);
+            Paths.EnsureDirectories();
+            Settings = new SettingsModel();
+            LogStore = new RunLogStore(Paths, Settings);
+        }
+
+        public AppPaths Paths { get; }
+        public SettingsModel Settings { get; }
+        public RunLogStore LogStore { get; }
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(_root, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+}

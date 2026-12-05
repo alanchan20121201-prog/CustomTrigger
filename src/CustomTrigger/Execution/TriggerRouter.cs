@@ -9,18 +9,26 @@ public sealed class TriggerRouter
 {
     private readonly Func<IReadOnlyList<Rule>> _rulesProvider;
     private readonly RuleExecutionService _executionService;
+    private readonly Func<bool>? _isPaused;
     private readonly ConcurrentDictionary<string, DateTimeOffset> _lastAccepted = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _lastSeen = new();
 
-    public TriggerRouter(Func<IReadOnlyList<Rule>> rulesProvider, RuleExecutionService executionService)
+    public TriggerRouter(Func<IReadOnlyList<Rule>> rulesProvider, RuleExecutionService executionService,
+        Func<bool>? isPaused = null)
     {
         _rulesProvider = rulesProvider;
         _executionService = executionService;
+        _isPaused = isPaused;
     }
 
     public async Task<IReadOnlyList<RunRecord>> DispatchAsync(TriggerEvent triggerEvent,
         CancellationToken cancellationToken = default)
     {
+        if (_isPaused?.Invoke() == true)
+        {
+            return [];
+        }
+
         List<Rule> matches = _rulesProvider()
             .Where(rule => rule.Enabled && Matches(rule, triggerEvent))
             .OrderBy(rule => rule.Steps.Any(step => step.Type == RuleTypes.LockScreen) ? 1 : 0)
@@ -32,7 +40,7 @@ public sealed class TriggerRouter
             cancellationToken.ThrowIfCancellationRequested();
             string dedupeKey = $"{rule.Id}|{triggerEvent.TriggerType}|{triggerEvent.DeduplicationKey}";
             DateTimeOffset now = DateTimeOffset.Now;
-            DateTimeOffset debounce = GetDebounce(triggerEvent.TriggerType);
+            TimeSpan debounce = GetDebounce(triggerEvent.TriggerType);
             if (_lastSeen.TryGetValue(dedupeKey, out DateTimeOffset seen) && now - seen < debounce)
             {
                 continue;
@@ -106,8 +114,14 @@ public sealed class TriggerRouter
             case RuleTypes.Time:
                 return ReadString(parameters, "time") == ReadString(data, "time");
             case RuleTypes.Hotkey:
-                return string.Equals(ReadString(parameters, "combination"),
-                    ReadString(data, "combination"), StringComparison.OrdinalIgnoreCase);
+            {
+                bool expectedParsed = HotkeyGesture.TryParse(ReadString(parameters, "combination"),
+                    out HotkeyGesture? expected, out _);
+                bool actualParsed = HotkeyGesture.TryParse(ReadString(data, "combination"),
+                    out HotkeyGesture? actual, out _);
+                return expectedParsed && actualParsed && expected is not null && actual is not null &&
+                       expected.Modifiers == actual.Modifiers && expected.VirtualKey == actual.VirtualKey;
+            }
             default:
                 return false;
         }

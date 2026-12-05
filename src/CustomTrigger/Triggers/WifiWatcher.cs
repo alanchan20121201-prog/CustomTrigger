@@ -12,7 +12,7 @@ public sealed class WifiWatcher : IDisposable
     private const uint WlanAvailableNetworkConnected = 0x00000001;
     private const uint WlanInterfaceStateConnected = 1;
     private readonly TriggerRouter _router;
-    private readonly Timer _timer;
+    private readonly System.Threading.Timer _timer;
     private readonly SemaphoreSlim _pollGate = new(1, 1);
     private bool? _wasConnected;
     private string _lastSsid = "";

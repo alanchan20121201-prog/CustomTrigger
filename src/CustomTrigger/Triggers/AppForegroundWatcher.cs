@@ -13,7 +13,7 @@ public sealed class AppForegroundWatcher : IDisposable
     private const uint WineventSkipownprocess = 0x0002;
     private readonly TriggerRouter _router;
     private readonly WinEventDelegate _callback;
-    private readonly Timer _fallbackTimer;
+    private readonly System.Threading.Timer _fallbackTimer;
     private IntPtr _hook;
     private string _lastForeground = "";
     private bool _started;

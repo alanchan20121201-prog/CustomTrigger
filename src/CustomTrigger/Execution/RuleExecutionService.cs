@@ -46,14 +46,19 @@ public sealed class RuleExecutionService
             return busy;
         }
 
-        await _globalActionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        bool gateAcquired = false;
         try
         {
+            await _globalActionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            gateAcquired = true;
             return await ExecuteCoreAsync(rule, triggerEvent, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            _globalActionGate.Release();
+            if (gateAcquired)
+            {
+                _globalActionGate.Release();
+            }
             _inFlight.TryRemove(rule.Id, out _);
         }
     }
@@ -99,6 +104,7 @@ public sealed class RuleExecutionService
     private async Task<RunRecord> ExecuteCoreAsync(Rule rule, TriggerEvent triggerEvent,
         CancellationToken cancellationToken)
     {
+        RuleValidator.MoveLockStepLast(rule);
         DateTimeOffset startedAt = DateTimeOffset.Now;
         RunRecord record = new()
         {
@@ -119,6 +125,15 @@ public sealed class RuleExecutionService
         if (triggerEvent.IsSkipped)
         {
             record.Result = RunResults.Skipped;
+            TryAppend(record);
+            Publish(rule, record);
+            return record;
+        }
+
+        if (rule.Steps.Count is < 1 or > 5)
+        {
+            record.Result = RunResults.Failed;
+            record.SkippedReason = "invalid_step_count";
             TryAppend(record);
             Publish(rule, record);
             return record;
@@ -166,7 +181,11 @@ public sealed class RuleExecutionService
             }
 
             Stopwatch stopwatch = Stopwatch.StartNew();
-            Task<ActionExecutionResult> actionTask = _actionRunner.ExecuteAsync(step, cancellationToken);
+            using CancellationTokenSource stepCancellation =
+                CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            stepCancellation.CancelAfter(StepTimeout);
+            Task<ActionExecutionResult> actionTask =
+                _actionRunner.ExecuteAsync(step, stepCancellation.Token);
             try
             {
                 ActionExecutionResult actionResult = await actionTask.WaitAsync(StepTimeout, cancellationToken)
@@ -179,6 +198,7 @@ public sealed class RuleExecutionService
             }
             catch (TimeoutException)
             {
+                stepCancellation.Cancel();
                 stopwatch.Stop();
                 stepRecord.DurationMs = stopwatch.ElapsedMilliseconds;
                 stepRecord.Result = StepResults.Failed;
@@ -188,6 +208,17 @@ public sealed class RuleExecutionService
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (OperationCanceledException)
+            {
+                stopwatch.Stop();
+                stepRecord.DurationMs = stopwatch.ElapsedMilliseconds;
+                stepRecord.Result = StepResults.Failed;
+                stepRecord.ErrorCode = "timeout";
+                stepRecord.Error = "步驟超過 15 秒上限。";
+                _ = actionTask.ContinueWith(task => _ = task.Exception,
+                    CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted,
+                    TaskScheduler.Default);
             }
             catch (Exception exception)
             {

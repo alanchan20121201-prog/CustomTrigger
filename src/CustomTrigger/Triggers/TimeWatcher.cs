@@ -11,7 +11,7 @@ public sealed class TimeWatcher : IDisposable
     private readonly TriggerRouter _router;
     private readonly RuleExecutionService _executionService;
     private readonly RunLogStore _logStore;
-    private readonly Timer _timer;
+    private readonly System.Threading.Timer _timer;
     private readonly HashSet<string> _fired = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _missed = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _tickGate = new(1, 1);
@@ -76,7 +76,18 @@ public sealed class TimeWatcher : IDisposable
                 }
 
                 string fireKey = $"{rule.Id}|{today:yyyy-MM-dd}|{time}";
-                if (now.LocalDateTime - target > TimeSpan.FromMinutes(1) || resumedFromSuspension)
+                if (_fired.Contains(fireKey) || _missed.Contains(fireKey))
+                {
+                    continue;
+                }
+
+                if (_logStore.HasTimeRun(rule.Id, today, time))
+                {
+                    _fired.Add(fireKey);
+                    continue;
+                }
+
+                if (now.LocalDateTime - target > TimeSpan.FromSeconds(15) || resumedFromSuspension)
                 {
                     if (_fired.Contains(fireKey) || _missed.Contains(fireKey) ||
                         _logStore.HasMissed(rule.Id, today, time))

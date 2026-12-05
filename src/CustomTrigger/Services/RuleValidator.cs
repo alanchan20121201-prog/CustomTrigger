@@ -54,15 +54,31 @@ public static class RuleValidator
 
     public static bool MoveLockStepLast(Rule rule)
     {
-        int lastLock = rule.Steps.FindLastIndex(step => step.Type == RuleTypes.LockScreen);
-        if (lastLock < 0 || lastLock == rule.Steps.Count - 1)
+        List<StepDefinition> lockSteps = rule.Steps
+            .Where(step => step.Type == RuleTypes.LockScreen)
+            .ToList();
+        if (lockSteps.Count == 0)
         {
             return false;
         }
 
-        StepDefinition lockStep = rule.Steps[lastLock];
-        rule.Steps.RemoveAt(lastLock);
-        rule.Steps.Add(lockStep);
+        int firstExpectedLockIndex = rule.Steps.Count - lockSteps.Count;
+        bool alreadyLast = true;
+        for (int index = firstExpectedLockIndex; index < rule.Steps.Count; index++)
+        {
+            if (rule.Steps[index].Type != RuleTypes.LockScreen)
+            {
+                alreadyLast = false;
+                break;
+            }
+        }
+        if (alreadyLast)
+        {
+            return false;
+        }
+
+        rule.Steps.RemoveAll(step => step.Type == RuleTypes.LockScreen);
+        rule.Steps.AddRange(lockSteps);
         return true;
     }
 
@@ -99,6 +115,10 @@ public static class RuleValidator
                 if (!TimeOnly.TryParseExact(time, "HH:mm", out _))
                 {
                     result.AddError("時間必須使用 24 小時格式 HH:MM。");
+                }
+                if (parameters["weekdays"] is JsonArray weekdays && weekdays.Count == 0)
+                {
+                    result.AddError("指定時間至少要勾選一個星期。");
                 }
                 break;
             }
@@ -142,6 +162,10 @@ public static class RuleValidator
                 if (string.IsNullOrWhiteSpace(path))
                 {
                     result.AddError("執行程式步驟必須填入完整路徑。");
+                }
+                else if (!Path.IsPathFullyQualified(path))
+                {
+                    result.AddError("執行程式步驟必須使用完整程式路徑。");
                 }
                 else if (string.Equals(fileName, "cmd.exe", StringComparison.OrdinalIgnoreCase) ||
                          string.Equals(fileName, "powershell.exe", StringComparison.OrdinalIgnoreCase) ||

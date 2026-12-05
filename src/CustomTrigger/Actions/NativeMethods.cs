@@ -2,9 +2,9 @@ using System.Runtime.InteropServices;
 
 namespace CustomTrigger.Actions;
 
-internal static partial class NativeMethods
+internal static class NativeMethods
 {
-    [LibraryImport("user32.dll", SetLastError = true)]
+    [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    internal static partial bool LockWorkStation();
+    internal static extern bool LockWorkStation();
 }

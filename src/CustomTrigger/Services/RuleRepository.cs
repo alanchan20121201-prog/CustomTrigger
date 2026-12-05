@@ -74,7 +74,7 @@ public sealed class RuleRepository
         normalized.Rules ??= [];
         if (migrated)
         {
-            _store.Save(_paths.RulesFile, normalized);
+            _store.Save(_paths.RulesFile, normalized, createBackup: false);
         }
 
         return new RuleLoadResult(normalized, notice, migrated, migrationBackup);
