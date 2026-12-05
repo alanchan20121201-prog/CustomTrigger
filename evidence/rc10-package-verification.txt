@@ -1,0 +1,11 @@
+CustomTrigger M1.5 rc10 package verification
+candidate=1d97840b56fc0a09cb683c3c21e13d833ca9e0c3
+package=dist\CustomTrigger-m15-rc10
+verification_exit=0
+CustomTrigger.exe 64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346
+CustomTrigger.dll 46a3ca24f9c32a3d2bf68bd8d118ea9bc95cce003529b2c914fc254ac0b9b7b4
+PACKAGE-MANIFEST.sha256 01bda7921db093db814cbf70b4071838d6dec129a409e7a99eb700c8a76c54f0
+SHA256SUMS.txt ad6cfdaadc152b6d11858c6a140a976fb698bcd467104f9655d33b0d4e481059
+file_count=498
+package_aggregate=aed1853bd1970131d9504fbe7354a6143721b540e83bba9db06ef9af5b26986a
+PASS: rc10 files, eight PNG/TXT captures, protected packages, branch metadata, and checksums

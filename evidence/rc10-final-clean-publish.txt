@@ -1,0 +1,10 @@
+CustomTrigger M1.5 rc10 final clean publish
+candidate=1d97840b56fc0a09cb683c3c21e13d833ca9e0c3
+sdk=10.0.401
+clean=scripts/clean-rc10-build.ps1
+output=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\dist\CustomTrigger-m15-rc10
+publish_exit=0
+  正在判斷要還原的專案...
+  已還原 C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\CustomTrigger.csproj (158 毫秒 內)。
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\src\CustomTrigger\bin\Release\net10.0-windows\win-x64\CustomTrigger.dll
+  CustomTrigger -> C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\dist\CustomTrigger-m15-rc10\

@@ -1,0 +1,11 @@
+CustomTrigger M1.5 rc10 static verification
+sdk: 10.0.401
+A32: measured chips; 638-DIP first line; >638 wraps; +N remains 64
+A45: list-item card peer, explicit focus target, selection without canvas rebuild
+A46: non-virtualized rule cards expose ListItem, Invoke, ScrollItem, finite peer bounds
+keyboard: Left/Right/Up/Down/Home/End/Enter deterministic routing
+stable IDs: Block.<id>, Block.<id>.Grip, RuleCard.<id>, Editor.*, Main.Search
+V-002/V-003/V-004/V-010: existing script and peer readiness only
+foreground: no Show/SendInput/pointer injection in RC10 tests
+checks-failed: 0
+PASS: rc10 focus, peer, A32 width, navigation, stable-ID, script, and XML contracts
