@@ -5,9 +5,17 @@ namespace CustomTrigger.Editing;
 public static class M15DesignSystem
 {
     public const double BlockRowHeight = 40;
+    public const double BlockRowMaxHeight = 64;
+    public const double BlockTwoLineIndent = 48;
+    public const double BlockActionReserve = 48;
+    public const double DisabledAffordanceOpacity = 0.45;
     public const double BlockGap = 6;
     public const double ChipHeight = 20;
+    public const double ChipMaxWidth = 240;
     public const double FieldHeight = 32;
+    public const double FieldMaxHeight = 96;
+    public const double ParamsMaxHeight = 360;
+    public const double BlockMaxHeight = 424;
     public const double IndentStep = 16;
     public const double PanelWidth = 560;
     public const double PanelMaxHeight = 620;
@@ -18,6 +26,8 @@ public static class M15DesignSystem
     public const double HistoryStepHeight = 36;
     public const double ToolbarHeight = 64;
     public const double StatusHeight = 32;
+    public const double TimeColumnWidth = 64;
+    public const double DurationColumnWidth = 56;
     public const double EditorWindowWidth = 1180;
     public const double EditorWindowHeight = 760;
     public const double MainWindowWidth = 1180;
@@ -26,6 +36,9 @@ public static class M15DesignSystem
     public const double MinimumWindowHeight = 600;
     public const double MaximumBlocks = 100;
     public const int MaximumNestedDepth = 5;
+
+    public static double CollapsedRowHeight(bool hasWrappedChips) =>
+        hasWrappedChips ? BlockRowMaxHeight : BlockRowHeight;
 
     public static int RuleColumnCount(double contentWidth) => contentWidth switch
     {

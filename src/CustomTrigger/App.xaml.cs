@@ -41,6 +41,32 @@ public partial class App : System.Windows.Application
             Shutdown(0);
             return;
         }
+        string? captureDirectory = ArgumentValue(e.Args, "--capture");
+        if (!string.IsNullOrWhiteSpace(captureDirectory))
+        {
+            string buildCommit = ArgumentValue(e.Args, "--capture-commit") ??
+                                 "local-development";
+            try
+            {
+                VisualCaptureService.Capture(captureDirectory, buildCommit);
+                File.WriteAllText(Path.Combine(Path.GetFullPath(captureDirectory),
+                        "capture-ok.txt"),
+                    $"mode=offscreen-render-target-bitmap{Environment.NewLine}" +
+                    $"buildCommit={buildCommit}{Environment.NewLine}",
+                    new System.Text.UTF8Encoding(false));
+                Shutdown(0);
+            }
+            catch (Exception exception)
+            {
+                Directory.CreateDirectory(Path.GetFullPath(captureDirectory));
+                File.WriteAllText(Path.Combine(Path.GetFullPath(captureDirectory),
+                        "capture-failed.txt"),
+                    exception + Environment.NewLine,
+                    new System.Text.UTF8Encoding(false));
+                Shutdown(1);
+            }
+            return;
+        }
 
         bool trayExitSmoke = e.Args.Any(argument =>
             argument.Equals("--tray-exit-smoke-test", StringComparison.OrdinalIgnoreCase));
@@ -646,6 +672,18 @@ public partial class App : System.Windows.Application
     }
 
     private const uint AttachParentProcess = 0xFFFFFFFF;
+
+    private static string? ArgumentValue(string[] arguments, string name)
+    {
+        for (int index = 0; index < arguments.Length - 1; index++)
+        {
+            if (arguments[index].Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                return arguments[index + 1];
+            }
+        }
+        return null;
+    }
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

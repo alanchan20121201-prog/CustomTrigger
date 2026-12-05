@@ -51,6 +51,11 @@ internal static partial class Program
         await RunAsync("M15 insertion positions and ordering", TestM15InsertionAsync);
         await RunAsync("M15 plus-panel search and templates", TestM15PlusPanelAsync);
         await RunAsync("M15-A31 trigger parameter chip contract", TestM15A31Async);
+        await RunAsync("M15-A39 to A43 typography and numeric columns", TestM15A39ToA43Async);
+        await RunAsync("M15-A32 to A38 adaptive block geometry", TestM15A32ToA38Async);
+        await RunAsync("M15-A44 to A45 keyboard movement and undo", TestM15A44ToA45Async);
+        await RunAsync("M15-A46 non-virtualized UIA and scrolling", TestM15A46Async);
+        await RunAsync("M15-A47 to A57 polish and microinteractions", TestM15A47ToA57Async);
         await RunAsync("M15 accessibility names and responsive layout", TestM15AccessibilityAsync);
         await RunAsync("M15 history row/filter model", TestM15HistoryAsync);
         await RunAsync("M15 headless window construction", TestM15HeadlessWindowConstructionAsync);
@@ -130,6 +135,7 @@ internal static partial class Program
             _failed++;
             Failures.Add($"{name}: {exception.Message}");
             Console.WriteLine($"FAIL  {name}");
+            Console.WriteLine(exception);
             Console.WriteLine("      " + exception.Message.Replace(Environment.NewLine, Environment.NewLine + "      "));
         }
     }

@@ -28,7 +28,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="CustomTrigger" FontSize="20" FontWeight="SemiBold" />
+                    <TextBlock Text="CustomTrigger" Style="{StaticResource TextRuleStyle}" />
                     <Border Width="1" Height="20" Margin="12,0"
                             Background="{StaticResource BorderBrush}" />
                     <TextBlock Text="當某件事發生，依序做一串事"
@@ -70,8 +70,8 @@
             <Grid x:Name="ContentHost" MaxWidth="1040" Margin="40,36"
                   HorizontalAlignment="Center">
                 <StackPanel x:Name="EmptyPanel" Visibility="Collapsed"
-                            VerticalAlignment="Center" Margin="0,48,0,0">
-                    <Grid Width="250" Height="150" HorizontalAlignment="Center"
+                            VerticalAlignment="Center" Margin="0,120,0,120">
+                    <Grid Width="250" Height="160" HorizontalAlignment="Center"
                           Margin="0,0,0,20" AutomationProperties.Name="空白捷徑插圖">
                         <Border Width="158" Height="34" CornerRadius="10"
                                 Background="{StaticResource SurfaceBrush}"
@@ -92,7 +92,7 @@
                                 Margin="0,0,0,12" />
                     </Grid>
                     <TextBlock x:Name="EmptyTitleText" Text="還沒有捷徑"
-                               FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                               Style="{StaticResource TextHeadingStyle}" HorizontalAlignment="Center" />
                     <TextBlock x:Name="EmptyExplanationText"
                                Text="選一個觸發器，再依序加入動作，就能建立第一個捷徑。"
                                FontSize="{StaticResource TypeBody}"
@@ -114,20 +114,33 @@
                 </StackPanel>
 
                 <StackPanel x:Name="RulesPanel" Visibility="Collapsed">
-                    <DockPanel Margin="0,0,0,24">
+                    <Grid Margin="0,0,0,24">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="我的捷徑" FontSize="{StaticResource TypeH1}"
-                                       FontWeight="SemiBold" />
+                            <TextBlock Text="我的捷徑" Style="{StaticResource TextDisplayStyle}" />
                             <TextBlock Text="本機儲存，不會連上網路。"
                                        FontSize="{StaticResource TypeSecondary}"
                                        Foreground="{StaticResource TextMutedBrush}"
                                        Margin="0,6,0,0" />
                         </StackPanel>
-                        <TextBlock x:Name="RuleCountText" DockPanel.Dock="Right"
-                                   Foreground="{StaticResource TextMutedBrush}"
-                                   VerticalAlignment="Bottom" HorizontalAlignment="Right" />
-                    </DockPanel>
-                    <ItemsControl x:Name="RulesItems">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                    VerticalAlignment="Bottom">
+                            <TextBox x:Name="RuleSearchTextBox" Width="280" Height="36"
+                                     VerticalContentAlignment="Center"
+                                     AutomationProperties.Name="搜尋捷徑"
+                                     AutomationProperties.AutomationId="Main.Search"
+                                     TextChanged="RuleSearch_TextChanged"
+                                     PreviewKeyDown="RuleSearch_PreviewKeyDown" />
+                            <TextBlock x:Name="RuleCountText" Margin="12,0,0,0"
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       VerticalAlignment="Center" HorizontalAlignment="Right" />
+                        </StackPanel>
+                    </Grid>
+                    <ItemsControl x:Name="RulesItems"
+                                  VirtualizingPanel.IsVirtualizing="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <UniformGrid x:Name="RuleGrid" Columns="3" />

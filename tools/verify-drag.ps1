@@ -24,7 +24,8 @@ $script:outputFullPath = $null
 $script:failed = $false
 $script:editor = $null
 $script:mainWindow = $null
-$script:blockGripNamePrefix = -join @([char]0x62D6, [char]0x66F3, [char]0x0020)
+$script:blockGripAutomationIdPrefix = "Block."
+$script:blockGripAutomationIdSuffix = ".Grip"
 
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 if ([string]::IsNullOrWhiteSpace($ExePath)) {
@@ -168,11 +169,11 @@ function Invoke-StaticRuleEntryCheck {
     $gripDeclarationFragment = "Button handle = new()"
     Assert-StaticSourceContains $editorCode $gripDeclarationFragment `
         "the code-built block grip is a Button"
-    $gripNameFragment = 'AutomationProperties.SetName(handle, $"' +
-        $script:blockGripNamePrefix + '{BlockCatalog.Find(block.Type)?.Name}");'
-    Assert-StaticSourceContains $editorCode $gripNameFragment `
-        "the block grip exposes the selector name prefix U+62D6 U+66F3 U+0020"
-    Write-Log ("STATIC selector: PASS; block_grips=ControlType.Button+NamePrefix('U+62D6 U+66F3 U+0020'); " +
+    $gripAutomationIdFragment =
+        'AutomationProperties.SetAutomationId(handle, $"Block.{block.Id}.Grip");'
+    Assert-StaticSourceContains $editorCode $gripAutomationIdFragment `
+        "the block grip exposes the stable Block.<id>.Grip AutomationId"
+    Write-Log ("STATIC selector: PASS; block_grips=ControlType.Button+AutomationId('Block.*.Grip'); " +
         "source=RuleEditorWindow.xaml.cs")
 
     $automationIdFragment =
@@ -1191,9 +1192,11 @@ function Get-BlockGrips {
     $result = New-Object System.Collections.Generic.List[object]
     foreach ($button in (Find-ByControlType $Editor $ControlType::Button)) {
         try {
-            $name = [string]$button.Current.Name
             if ($button.Current.ControlType -eq $ControlType::Button -and
-                $name.StartsWith($script:blockGripNamePrefix, [StringComparison]::Ordinal)) {
+                ([string]$button.Current.AutomationId).StartsWith(
+                    $script:blockGripAutomationIdPrefix, [StringComparison]::Ordinal) -and
+                ([string]$button.Current.AutomationId).EndsWith(
+                    $script:blockGripAutomationIdSuffix, [StringComparison]::Ordinal)) {
                 $result.Add($button)
             }
         }
@@ -1257,8 +1260,10 @@ function Get-NearestSummaryButton {
                 continue
             }
             if ($button.Current.ControlType -eq $ControlType::Button -and
-                $button.Current.Name.StartsWith(
-                    $script:blockGripNamePrefix, [StringComparison]::Ordinal)) {
+                ([string]$button.Current.AutomationId).StartsWith(
+                    $script:blockGripAutomationIdPrefix, [StringComparison]::Ordinal) -and
+                ([string]$button.Current.AutomationId).EndsWith(
+                    $script:blockGripAutomationIdSuffix, [StringComparison]::Ordinal)) {
                 continue
             }
             $candidates.Add($button)

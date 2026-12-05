@@ -1,0 +1,10 @@
+Pre-rc3 protected package aggregate hashes
+aggregate=input SHA-256 of a sorted manifest containing "sha256  relative/path" per file
+
+ff545346b4465506b1d8fcdc298616fc35e865617641359e210fc7b652d8ae09  CustomTrigger-m1 (479 files)
+3124dabb8536b50c3bd23eb834d1dbc8d34c788a73681e61e43e22e65345306a  CustomTrigger-m1-fix (480 files)
+706790e5818f39e66dc466248d5fc909d38a533a82a0611eabac40cba5179f65  CustomTrigger-m1-rc (477 files)
+ecc594bae24024da2d903b926b32e1b445777a8e535c464b6018f1f385bf13eb  CustomTrigger-m1-rc2 (477 files)
+ace9fb56bd10d4b6b32be21d80cf59c2b3fc829b029183572ba25e5384378859  CustomTrigger-m15-rc (481 files)
+ee087b26da98272ecf54b39d4ca3802c30b3bd7a09fe3a9688d711b6d468980e  CustomTrigger-m15-rc2 (480 files)
+a9fc947457090db41d6f2ce9ec0107fe3ba3953dca6d49baa32f07a0286a5ad4  release-v1.1.0-M1 (3 files)

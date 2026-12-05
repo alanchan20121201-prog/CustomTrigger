@@ -16,6 +16,7 @@ namespace CustomTrigger;
 public partial class MainWindow : Window
 {
     private readonly AppController _controller;
+    private readonly List<ScrollableCard> _ruleCards = [];
     private bool _allowClose;
 
     public MainWindow(AppController controller)
@@ -42,21 +43,39 @@ public partial class MainWindow : Window
 
     public int ExistingTemplateEntryCount => 0;
     public int RuleColumnCount => FindRuleGrid()?.Columns ?? 0;
+    public int RenderedRuleCount => _ruleCards.Count;
 
     public void Refresh()
     {
-        RulesItems.Items.Clear();
-        foreach (Rule rule in _controller.Rules)
-        {
-            RulesItems.Items.Add(CreateRuleCard(rule));
-        }
+        RenderRuleCards();
 
         bool empty = _controller.Rules.Count == 0;
         EmptyPanel.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         RulesPanel.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-        RuleCountText.Text = $"{_controller.Rules.Count} 條捷徑";
         PauseBanner.Visibility = _controller.IsPaused ? Visibility.Visible : Visibility.Collapsed;
         StatusText.Text = _controller.StatusMessage;
+        UpdateResponsiveGrid();
+    }
+
+    private void RenderRuleCards()
+    {
+        RulesItems.Items.Clear();
+        _ruleCards.Clear();
+        string query = RuleSearchTextBox?.Text.Trim() ?? "";
+        List<Rule> visible = _controller.Rules.Where(rule =>
+                query.Length == 0 ||
+                rule.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                TriggerSentence(rule).Contains(query, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        foreach (Rule rule in visible)
+        {
+            ScrollableCard card = CreateRuleCard(rule);
+            _ruleCards.Add(card);
+            RulesItems.Items.Add(card);
+        }
+        RuleCountText.Text = query.Length == 0
+            ? $"{_controller.Rules.Count} 條捷徑"
+            : $"{visible.Count} / {_controller.Rules.Count} 條捷徑";
         UpdateResponsiveGrid();
     }
 
@@ -66,10 +85,6 @@ public partial class MainWindow : Window
 
     private UniformGrid? FindRuleGrid()
     {
-        if (!RulesItems.IsLoaded)
-        {
-            return null;
-        }
         return FindVisualChild<UniformGrid>(RulesItems);
     }
 
@@ -101,12 +116,13 @@ public partial class MainWindow : Window
         grid.Columns = M15DesignSystem.RuleColumnCount(Math.Max(0, ContentHost.ActualWidth));
     }
 
-    private Border CreateRuleCard(Rule rule)
+    private ScrollableCard CreateRuleCard(Rule rule)
     {
         bool failed = rule.LastResult is RunResults.Failed or RunResults.Partial;
         bool waiting = rule.LastResult is null or RunResults.Missed or RunResults.Skipped;
         bool paused = !rule.Enabled || _controller.IsPaused;
-        Border card = new()
+        RuleAccent accent = RuleVisualPalette.For(rule.Id);
+        ScrollableCard card = new()
         {
             MinHeight = M15DesignSystem.RuleCardMinHeight,
             Margin = new Thickness(0, 0, 18, 18),
@@ -134,7 +150,7 @@ public partial class MainWindow : Window
         {
             card.BorderBrush = failed
                 ? (Brush)FindResource("DangerBrush")
-                : (Brush)FindResource("BorderStrongBrush");
+                : (Brush)FindResource("RuleCardHoverBorderBrush");
             card.Effect = new DropShadowEffect
             {
                 Color = MediaColor.FromRgb(16, 24, 40),
@@ -143,6 +159,7 @@ public partial class MainWindow : Window
                 Direction = 270,
                 Opacity = 0.08
             };
+            MotionBehavior.AnimateCardLift(card, hovered: true);
         };
         card.MouseLeave += (_, _) =>
         {
@@ -157,7 +174,22 @@ public partial class MainWindow : Window
                 Direction = 270,
                 Opacity = 0.04
             };
+            MotionBehavior.AnimateCardLift(card, hovered: false);
         };
+        card.PreviewMouseLeftButtonDown += (_, _) =>
+        {
+            MotionPreferences.AnimateTranslate(card, 0, MotionPreferences.Timings.Press);
+            card.Effect = new DropShadowEffect
+            {
+                Color = MediaColor.FromRgb(16, 24, 40),
+                BlurRadius = 2,
+                ShadowDepth = 1,
+                Direction = 270,
+                Opacity = 0.04
+            };
+        };
+        card.PreviewMouseLeftButtonUp += (_, _) =>
+            MotionPreferences.AnimateTranslate(card, -1, MotionPreferences.Timings.Release);
         Grid grid = new();
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -172,17 +204,15 @@ public partial class MainWindow : Window
             Width = 42,
             Height = 42,
             CornerRadius = new CornerRadius(11),
-            Background = paused
-                ? new SolidColorBrush(MediaColor.FromRgb(241, 243, 247))
-                : (Brush)FindResource("TriggerCategoryTintBrush"),
+            Background = RuleVisualPalette.Gradient(accent, paused),
             Child = new TextBlock
             {
                 Text = TriggerIcon(rule.Trigger.Type),
-                FontSize = 11,
+                FontSize = 18,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = paused
-                    ? (Brush)FindResource("TextMutedBrush")
-                    : (Brush)FindResource("TriggerCategoryBrush"),
+                    ? (Brush)FindResource("PausedRuleIconBrush")
+                    : new SolidColorBrush(accent.Foreground),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             }
@@ -192,11 +222,10 @@ public partial class MainWindow : Window
         TextBlock title = new()
         {
             Text = rule.Name,
-            FontSize = 15,
-            FontWeight = FontWeights.SemiBold,
-            TextWrapping = TextWrapping.Wrap,
-            MaxHeight = 44,
+            Style = (Style)FindResource("TextRuleStyle"),
+            TextWrapping = TextWrapping.NoWrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
+            ToolTip = rule.Name,
             Margin = new Thickness(12, 1, 10, 0),
             Foreground = paused
                 ? (Brush)FindResource("TextSecondaryBrush")
@@ -235,9 +264,15 @@ public partial class MainWindow : Window
         {
             Text = rule.LastRunAt is null
                 ? "尚未執行"
-                : $"上次 {rule.LastRunAt.Value.ToLocalTime():MM-dd HH:mm}",
-            FontSize = 12,
+                : $"上次 {rule.LastRunAt.Value.ToLocalTime():HH:mm}",
+            ToolTip = rule.LastRunAt is null
+                ? "尚未執行"
+                : $"上次 {rule.LastRunAt.Value.ToLocalTime():yyyy-MM-dd HH:mm}",
+            Style = (Style)FindResource("TextCaptionStyle"),
             Foreground = (Brush)FindResource("TextMutedBrush"),
+            Width = M15DesignSystem.TimeColumnWidth,
+            TextAlignment = TextAlignment.Right,
+            HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center
         };
         footer.Children.Add(lastRun);
@@ -261,6 +296,10 @@ public partial class MainWindow : Window
                 Foreground = statusFore
             }
         };
+        status.Opacity = 0;
+        status.Loaded += (_, _) =>
+            MotionPreferences.AnimateOpacity(status, 0, 1,
+                MotionPreferences.Timings.StatusChange);
         Grid.SetColumn(status, 1);
         footer.Children.Add(status);
         grid.Children.Add(footer);
@@ -290,14 +329,68 @@ public partial class MainWindow : Window
         };
         card.KeyDown += (_, args) =>
         {
+            int index = _ruleCards.IndexOf(card);
+            int columns = Math.Max(1, RuleColumnCount);
+            int destination = args.Key switch
+            {
+                System.Windows.Input.Key.Left => index - 1,
+                System.Windows.Input.Key.Right => index + 1,
+                System.Windows.Input.Key.Up => index - columns,
+                System.Windows.Input.Key.Down => index + columns,
+                System.Windows.Input.Key.Home => 0,
+                System.Windows.Input.Key.End => _ruleCards.Count - 1,
+                _ => index
+            };
             if (args.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)
             {
                 OpenEditor(rule.Clone());
                 args.Handled = true;
             }
+            else if (destination != index && destination >= 0 &&
+                     destination < _ruleCards.Count)
+            {
+                FocusRuleCard(destination);
+                args.Handled = true;
+            }
         };
         card.Focusable = true;
         return card;
+    }
+
+    private void FocusRuleCard(int index)
+    {
+        if (index < 0 || index >= _ruleCards.Count)
+        {
+            return;
+        }
+        ScrollableCard card = _ruleCards[index];
+        card.BringIntoView();
+        card.Focus();
+    }
+
+    private void RuleSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (RuleSearchTextBox is not null && RulesItems is not null)
+        {
+            RenderRuleCards();
+        }
+    }
+
+    private void RuleSearch_PreviewKeyDown(object sender,
+        System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Down && _ruleCards.Count > 0)
+        {
+            FocusRuleCard(0);
+            e.Handled = true;
+        }
+        else if (e.Key == System.Windows.Input.Key.Enter && _ruleCards.Count > 0 &&
+                 _ruleCards[0].Tag is string id &&
+                 _controller.FindRule(id) is Rule rule)
+        {
+            OpenEditor(rule.Clone());
+            e.Handled = true;
+        }
     }
 
     private void NewButton_Click(object sender, RoutedEventArgs e)

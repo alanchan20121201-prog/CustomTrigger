@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -11,6 +12,7 @@ using CustomTrigger.Actions;
 using CustomTrigger.Editing;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
+using CustomTrigger.UI;
 using MediaColor = System.Windows.Media.Color;
 using WpfCursors = System.Windows.Input.Cursors;
 using WpfRectangle = System.Windows.Shapes.Rectangle;
@@ -42,6 +44,8 @@ public partial class RuleEditorWindow : Window
     private readonly BlockEditorModel _model;
     private readonly List<MarkerInfo> _markers = [];
     private readonly Dictionary<string, Border> _blockCards = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, WpfRectangle> _containerOutlines =
+        new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Button> _panelItemButtons = [];
     private readonly List<Button> _triggerChipButtons = [];
     private bool _suppressModelChanged;
@@ -51,10 +55,13 @@ public partial class RuleEditorWindow : Window
     private bool _endingDrag;
     private bool _recordingHotkey;
     private bool _showTriggerParameters;
+    private bool _closingTriggerParameters;
     private bool _isDirty;
     private bool _suppressDirty;
+    private bool _closingPanel;
     private string? _dragBlockId;
     private Button? _dragHandle;
+    private Border? _dragSourceCard;
     private BlockDropTarget? _dragTarget;
     private BlockDropTarget? _lastTraceTarget;
     private string? _lastTraceDetail;
@@ -65,6 +72,7 @@ public partial class RuleEditorWindow : Window
     private Button? _addBlockButton;
     private int _panelSelectedIndex = -1;
     private int _activeTriggerChipIndex;
+    private DispatcherTimer? _toastTimer;
 
     public RuleEditorWindow(AppController controller, Rule rule,
         PlusPanelTab? initialPanelTab = null)
@@ -75,6 +83,7 @@ public partial class RuleEditorWindow : Window
         InitializeComponent();
         _suppressDirty = true;
         NameTextBox.Text = _model.Rule.Name;
+        NameTextBox.ToolTip = _model.Rule.Name;
         _suppressDirty = false;
         _model.Changed += Model_Changed;
         PreviewMouseMove += Window_PreviewMouseMove;
@@ -96,10 +105,16 @@ public partial class RuleEditorWindow : Window
     public bool CanSaveOrRun => CanSaveOrRunRule(_model.Rule);
     public bool IsBlankCanvasHintVisible => BlankCanvasHintText.Visibility == Visibility.Visible;
     public bool IsBottomAddRowEnabled => _addBlockButton?.IsEnabled == true;
+    public bool IsBottomAddRowFocusable => _addBlockButton?.Focusable == true;
+    public string BottomAddAutomationName =>
+        _addBlockButton is null ? "" : AutomationProperties.GetName(_addBlockButton);
+    public string BottomAddHelpText =>
+        _addBlockButton is null ? "" : AutomationProperties.GetHelpText(_addBlockButton);
     public bool IsSaveEnabled => SaveButton.IsEnabled;
     public bool IsTestEnabled => TestButton.IsEnabled;
     public bool IsPlusPanelOpen => ModalLayer.Visibility == Visibility.Visible;
     public PlusPanelTab CurrentPlusPanelTab => SelectedPanelTab;
+    public int RenderedBlockCount => _blockCards.Count;
     public event EventHandler<BlockDragTrace>? DragTrace;
 
     public static bool CanSaveOrRunRule(Rule rule) =>
@@ -108,6 +123,50 @@ public partial class RuleEditorWindow : Window
     internal void SelectTriggerForSmoke(string type)
     {
         ApplyTriggerType(type, preserveParametersForSameType: true);
+    }
+
+    internal void PrepareCaptureState(string? expandedBlockId, bool openTriggerParameters)
+    {
+        if (!HasSelectedTrigger)
+        {
+            ApplyTriggerType(RuleTypes.Usb, preserveParametersForSameType: true);
+        }
+        if (expandedBlockId is not null)
+        {
+            _model.SetExpanded(expandedBlockId, true);
+            _model.Select(expandedBlockId);
+        }
+        _showTriggerParameters = openTriggerParameters;
+        BuildTriggerEditor();
+        RebuildCanvas();
+    }
+
+    internal void PrepareCapturePlusPanel(string query)
+    {
+        if (!HasSelectedTrigger)
+        {
+            ApplyTriggerType(RuleTypes.Usb, preserveParametersForSameType: true);
+        }
+        OpenPlusPanel(PlusPanelTab.Blocks,
+            BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count),
+            TriggerRow, panelOpenedByControlF: false);
+        PanelSearchTextBox.Text = query;
+        BuildPanelContent();
+        PanelScrim.Opacity = 1;
+        PlusPanel.Opacity = 1;
+        PlusPanelScale.ScaleX = 1;
+        PlusPanelScale.ScaleY = 1;
+    }
+
+    internal void ShowCaptureToast(string message) => ShowToast(message);
+
+    internal void PrepareCaptureToast(string message)
+    {
+        _toastTimer?.Stop();
+        ToastText.Text = message;
+        ToastHost.Visibility = Visibility.Visible;
+        ToastHost.Opacity = 1;
+        ToastHost.RenderTransform = new TranslateTransform();
     }
 
     public bool SmokeInsertAndMove()
@@ -134,6 +193,7 @@ public partial class RuleEditorWindow : Window
     {
         if (_model is not null)
         {
+            NameTextBox.ToolTip = NameTextBox.Text;
             if (_model.Rule.Name != NameTextBox.Text)
             {
                 _model.Rule.Name = NameTextBox.Text;
@@ -227,7 +287,15 @@ public partial class RuleEditorWindow : Window
             Width = multiline ? 560 : 300,
             AcceptsReturn = multiline,
             TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
-            MinHeight = multiline ? 54 : 0,
+            Height = multiline ? double.NaN : M15DesignSystem.FieldHeight,
+            MinHeight = M15DesignSystem.FieldHeight,
+            MaxHeight = multiline ? M15DesignSystem.FieldMaxHeight : M15DesignSystem.FieldHeight,
+            VerticalScrollBarVisibility = multiline
+                ? ScrollBarVisibility.Auto
+                : ScrollBarVisibility.Hidden,
+            VerticalContentAlignment = multiline
+                ? VerticalAlignment.Top
+                : VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Left
         };
         textBox.TextChanged += (_, _) =>
@@ -295,6 +363,7 @@ public partial class RuleEditorWindow : Window
     private void OpenPlusPanel(PlusPanelTab tab, BlockDropTarget target,
         FrameworkElement focusSource, bool panelOpenedByControlF)
     {
+        _closingPanel = false;
         if (tab != PlusPanelTab.Templates && !HasSelectedTrigger)
         {
             ShowValidationMessage("先選擇觸發器，再加入積木。", isError: true);
@@ -323,6 +392,7 @@ public partial class RuleEditorWindow : Window
         BuildPanelContent();
         ModalLayer.Visibility = Visibility.Visible;
         ContentRoot.IsHitTestVisible = false;
+        AnimatePlusPanelOpen();
         KeyboardNavigation.SetTabNavigation(PlusPanel, KeyboardNavigationMode.Cycle);
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
         {
@@ -497,8 +567,9 @@ public partial class RuleEditorWindow : Window
             copy.Children.Add(new TextBlock
             {
                 Text = template.Title,
-                FontSize = 14,
-                FontWeight = FontWeights.SemiBold,
+                Style = (Style)FindResource("TextRuleStyle"),
+                TextWrapping = TextWrapping.NoWrap,
+                ToolTip = template.Title,
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
             copy.Children.Add(new TextBlock
@@ -522,6 +593,7 @@ public partial class RuleEditorWindow : Window
             content.Children.Add(apply);
             Button button = new()
             {
+                Style = (Style)FindResource("ListRowButton"),
                 Height = 72,
                 MinWidth = 0,
                 Padding = new Thickness(10, 0, 10, 0),
@@ -634,6 +706,7 @@ public partial class RuleEditorWindow : Window
         content.Children.Add(englishText);
         Button button = new()
         {
+            Style = (Style)FindResource("ListRowButton"),
             Height = height,
             MinWidth = 0,
             Padding = new Thickness(10, 0, 10, 0),
@@ -731,6 +804,7 @@ public partial class RuleEditorWindow : Window
         }
         ClosePlusPanel();
         StatusMessageText.Text = $"已插入：{item.Name}（Ctrl+Z 可復原）";
+        ShowToast($"已插入：{item.Name}");
         _model.SetInsertionTarget(BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count));
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(FocusSelected));
     }
@@ -779,6 +853,43 @@ public partial class RuleEditorWindow : Window
         PanelSearchTextBox.Focus();
     }
 
+    private void ShowToast(string message)
+    {
+        _toastTimer?.Stop();
+        ToastText.Text = message;
+        ToastHost.Visibility = Visibility.Visible;
+        ToastHost.Opacity = 0;
+        ToastHost.RenderTransform = new TranslateTransform(0, MotionPreferences.Reduced ? 0 : 8);
+        MotionTimings timings = MotionPreferences.Timings;
+        MotionPreferences.AnimateOpacity(ToastHost, 0, 1, timings.ToastIn);
+        MotionPreferences.AnimateTranslate(ToastHost, 0, timings.ToastIn);
+        _toastTimer = new DispatcherTimer { Interval = MotionPreferences.ToastDuration };
+        _toastTimer.Tick += (_, _) =>
+        {
+            _toastTimer?.Stop();
+            void Hide()
+            {
+                ToastHost.Visibility = Visibility.Collapsed;
+                ToastHost.Opacity = 1;
+            }
+            if (timings.ToastOut <= TimeSpan.Zero)
+            {
+                Hide();
+                return;
+            }
+            MotionPreferences.AnimateOpacity(ToastHost, ToastHost.Opacity, 0, timings.ToastOut);
+            MotionPreferences.AnimateTranslate(ToastHost, 8, timings.ToastOut);
+            DispatcherTimer hideTimer = new() { Interval = timings.ToastOut };
+            hideTimer.Tick += (_, _) =>
+            {
+                hideTimer.Stop();
+                Hide();
+            };
+            hideTimer.Start();
+        };
+        _toastTimer.Start();
+    }
+
     private void ClosePanel_Click(object sender, RoutedEventArgs e) => ClosePlusPanel();
 
     private void Scrim_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -789,27 +900,71 @@ public partial class RuleEditorWindow : Window
 
     private void ClosePlusPanel(FrameworkElement? focusOverride = null)
     {
-        if (ModalLayer.Visibility != Visibility.Visible)
+        if (ModalLayer.Visibility != Visibility.Visible || _closingPanel)
         {
             return;
         }
         FrameworkElement? focus = focusOverride ?? _panelFocusSource;
-        ModalLayer.Visibility = Visibility.Collapsed;
-        ContentRoot.IsHitTestVisible = true;
-        _pendingInsertionTarget = BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count);
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        void CompleteClose()
         {
-            if (focus is { IsVisible: true })
+            ModalLayer.Visibility = Visibility.Collapsed;
+            PanelScrim.Opacity = 1;
+            PlusPanel.Opacity = 1;
+            PlusPanelScale.ScaleX = 1;
+            PlusPanelScale.ScaleY = 1;
+            ContentRoot.IsHitTestVisible = true;
+            _pendingInsertionTarget = BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count);
+            _closingPanel = false;
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
             {
-                focus.Focus();
-            }
-        }));
+                if (focus is { IsVisible: true })
+                {
+                    focus.Focus();
+                }
+            }));
+        }
+        _closingPanel = true;
+        MotionTimings timings = MotionPreferences.Timings;
+        if (timings.PanelClose <= TimeSpan.Zero)
+        {
+            CompleteClose();
+            return;
+        }
+        MotionPreferences.AnimateOpacity(PanelScrim, PanelScrim.Opacity, 0, timings.PanelClose);
+        MotionPreferences.AnimateOpacity(PlusPanel, PlusPanel.Opacity, 0, timings.PanelClose);
+        MotionPreferences.AnimateDouble(PlusPanelScale, ScaleTransform.ScaleXProperty,
+            PlusPanelScale.ScaleX, 0.98, timings.PanelClose);
+        MotionPreferences.AnimateDouble(PlusPanelScale, ScaleTransform.ScaleYProperty,
+            PlusPanelScale.ScaleY, 0.98, timings.PanelClose);
+        DispatcherTimer closeTimer = new() { Interval = timings.PanelClose };
+        closeTimer.Tick += (_, _) =>
+        {
+            closeTimer.Stop();
+            CompleteClose();
+        };
+        closeTimer.Start();
+    }
+
+    private void AnimatePlusPanelOpen()
+    {
+        MotionTimings timings = MotionPreferences.Timings;
+        PanelScrim.Opacity = 0;
+        PlusPanel.Opacity = 0;
+        PlusPanelScale.ScaleX = 0.98;
+        PlusPanelScale.ScaleY = 0.98;
+        MotionPreferences.AnimateOpacity(PanelScrim, 0, 1, timings.PanelOpen);
+        MotionPreferences.AnimateOpacity(PlusPanel, 0, 1, timings.PanelOpen);
+        MotionPreferences.AnimateDouble(PlusPanelScale, ScaleTransform.ScaleXProperty,
+            0.98, 1, timings.PanelOpen);
+        MotionPreferences.AnimateDouble(PlusPanelScale, ScaleTransform.ScaleYProperty,
+            0.98, 1, timings.PanelOpen);
     }
 
     private void RebuildCanvas()
     {
         _markers.Clear();
         _blockCards.Clear();
+        _containerOutlines.Clear();
         BlocksPanel.Children.Clear();
         BuildTriggerRow();
         BuildSequence(BlocksPanel, _model.Rule.Blocks,
@@ -824,10 +979,27 @@ public partial class RuleEditorWindow : Window
             BorderThickness = new Thickness(1),
             Foreground = (Brush)FindResource("TextSecondaryBrush"),
             Margin = new Thickness(0, 0, 0, 0),
-            ToolTip = HasSelectedTrigger ? "新增到最外層最後" : "先選擇觸發器",
-            IsEnabled = HasSelectedTrigger
+            ToolTip = HasSelectedTrigger
+                ? _model.BlockCount >= BlockEditorModel.MaximumBlocks
+                    ? $"最多 {BlockEditorModel.MaximumBlocks} 塊，已無法再加入"
+                    : "新增到最外層最後"
+                : "先選擇觸發器",
+            IsEnabled = HasSelectedTrigger && _model.BlockCount < BlockEditorModel.MaximumBlocks,
+            Focusable = HasSelectedTrigger && _model.BlockCount < BlockEditorModel.MaximumBlocks,
+            IsTabStop = HasSelectedTrigger && _model.BlockCount < BlockEditorModel.MaximumBlocks,
+            Opacity = 1
         };
-        AutomationProperties.SetName(_addBlockButton, "加入積木");
+        ToolTipService.SetShowOnDisabled(_addBlockButton, true);
+        AutomationProperties.SetName(_addBlockButton, HasSelectedTrigger
+            ? _model.BlockCount >= BlockEditorModel.MaximumBlocks
+                ? $"加入積木，停用，最多 {BlockEditorModel.MaximumBlocks} 塊"
+                : "加入積木"
+            : "加入積木，停用，先選擇觸發器");
+        AutomationProperties.SetHelpText(_addBlockButton, HasSelectedTrigger
+            ? _model.BlockCount >= BlockEditorModel.MaximumBlocks
+                ? $"已達 {BlockEditorModel.MaximumBlocks} 塊上限；請先移除積木。"
+                : "開啟新增積木面板，插入到最外層最後。"
+            : "目前沒有觸發器。請先選擇觸發器，才會啟用加入積木。");
         AutomationProperties.SetAutomationId(_addBlockButton, "Editor.AddBlock");
         _addBlockButton.Click += AddBlockButton_Click;
         BlocksPanel.Children.Add(_addBlockButton);
@@ -856,8 +1028,25 @@ public partial class RuleEditorWindow : Window
             : Visibility.Collapsed;
         if (_addBlockButton is not null)
         {
-            _addBlockButton.IsEnabled = hasTrigger &&
-                                        _model.BlockCount < BlockEditorModel.MaximumBlocks;
+            bool enabled = hasTrigger && _model.BlockCount < BlockEditorModel.MaximumBlocks;
+            _addBlockButton.IsEnabled = enabled;
+            _addBlockButton.Focusable = enabled;
+            _addBlockButton.IsTabStop = enabled;
+            _addBlockButton.ToolTip = enabled
+                ? "新增到最外層最後"
+                : hasTrigger
+                    ? $"最多 {BlockEditorModel.MaximumBlocks} 塊，已無法再加入"
+                    : "先選擇觸發器";
+            AutomationProperties.SetName(_addBlockButton, enabled
+                ? "加入積木"
+                : hasTrigger
+                    ? $"加入積木，停用，最多 {BlockEditorModel.MaximumBlocks} 塊"
+                    : "加入積木，停用，先選擇觸發器");
+            AutomationProperties.SetHelpText(_addBlockButton, enabled
+                ? "開啟新增積木面板，插入到最外層最後。"
+                : hasTrigger
+                    ? $"已達 {BlockEditorModel.MaximumBlocks} 塊上限；請先移除積木。"
+                    : "目前沒有觸發器。請先選擇觸發器，才會啟用加入積木。");
         }
         SaveButton.IsEnabled = CanSaveOrRun;
         TestButton.IsEnabled = CanSaveOrRun;
@@ -865,9 +1054,8 @@ public partial class RuleEditorWindow : Window
 
     private void AddBlockButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!HasSelectedTrigger)
+        if (!HasSelectedTrigger || _model.BlockCount >= BlockEditorModel.MaximumBlocks)
         {
-            ShowValidationMessage("先選擇觸發器，再加入積木。", isError: true);
             return;
         }
         BlockDropTarget target = BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count);
@@ -881,11 +1069,19 @@ public partial class RuleEditorWindow : Window
     {
         TriggerRowContent.Children.Clear();
         _triggerChipButtons.Clear();
-        TriggerRow.Height = HasSelectedTrigger ? 40 : 44;
+        TriggerRow.Height = double.NaN;
+        TriggerRow.MinHeight = M15DesignSystem.BlockRowHeight;
+        TriggerRow.MaxHeight = M15DesignSystem.BlockRowMaxHeight;
         Grid grid = new();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(M15DesignSystem.BlockTwoLineIndent)
+        });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(M15DesignSystem.BlockActionReserve)
+        });
         Border tile = new()
         {
             Width = 26,
@@ -904,11 +1100,10 @@ public partial class RuleEditorWindow : Window
         };
         grid.Children.Add(tile);
 
-        StackPanel content = new()
+        AdaptiveChipPanel content = new()
         {
-            Orientation = Orientation.Horizontal,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(10, 0, 8, 0),
+            Margin = new Thickness(0, 0, 4, 0),
             ClipToBounds = true
         };
         if (HasSelectedTrigger)
@@ -920,7 +1115,7 @@ public partial class RuleEditorWindow : Window
                 FontWeight = FontWeights.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 280
+                TextWrapping = TextWrapping.NoWrap
             });
             int chipIndex = 0;
             foreach (string chipText in TriggerChips().Take(2))
@@ -947,19 +1142,8 @@ public partial class RuleEditorWindow : Window
                 chip.Click += (_, args) =>
                 {
                     args.Handled = true;
-                    _showTriggerParameters = !_showTriggerParameters;
                     _activeTriggerChipIndex = currentChipIndex;
-                    RebuildCanvas();
-                    if (_showTriggerParameters)
-                    {
-                        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
-                            FindVisualChild<TextBox>(TriggerParamsContentPanel)?.Focus()));
-                    }
-                    else
-                    {
-                        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
-                            FocusTriggerChip(_activeTriggerChipIndex)));
-                    }
+                    SetTriggerParametersVisible(!_showTriggerParameters, currentChipIndex);
                 };
                 content.Children.Add(chip);
                 _triggerChipButtons.Add(chip);
@@ -991,8 +1175,12 @@ public partial class RuleEditorWindow : Window
             Content = "＋",
             Style = (Style)FindResource("MiniIconButton"),
             ToolTip = HasSelectedTrigger ? "插入到最前面" : "先選擇觸發器",
-            Opacity = HasSelectedTrigger ? 1 : 0.45
+            Opacity = 1,
+            IsEnabled = HasSelectedTrigger,
+            Focusable = HasSelectedTrigger,
+            IsTabStop = HasSelectedTrigger
         };
+        ToolTipService.SetShowOnDisabled(plus, true);
         AutomationProperties.SetName(plus, "在觸發器後插入積木");
         AutomationProperties.SetAutomationId(plus, "Editor.Trigger.Add");
         plus.Click += (_, args) =>
@@ -1008,8 +1196,14 @@ public partial class RuleEditorWindow : Window
             _model.SetInsertionTarget(target);
             OpenPlusPanel(PlusPanelTab.Blocks, target, plus, panelOpenedByControlF: false);
         };
-        Grid.SetColumn(plus, 2);
-        grid.Children.Add(plus);
+        Grid actions = new()
+        {
+            Width = M15DesignSystem.BlockActionReserve,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        actions.Children.Add(plus);
+        Grid.SetColumn(actions, 2);
+        grid.Children.Add(actions);
         TriggerRowContent.Children.Add(grid);
         AutomationProperties.SetName(TriggerRow, HasSelectedTrigger
             ? $"觸發器：{TriggerNames[_model.Rule.Trigger.Type]}"
@@ -1021,6 +1215,11 @@ public partial class RuleEditorWindow : Window
         if (e.OriginalSource is Button)
         {
             return;
+        }
+        if (_showTriggerParameters)
+        {
+            _showTriggerParameters = false;
+            RebuildCanvas();
         }
         OpenPlusPanel(PlusPanelTab.Trigger,
             BlockDropTarget.EndOfRoot(_model.Rule.Blocks.Count), TriggerRow,
@@ -1077,6 +1276,7 @@ public partial class RuleEditorWindow : Window
         {
             Height = target.InsertionLineThickness,
             Background = (Brush)FindResource("AccentBrush"),
+            CornerRadius = new CornerRadius(3),
             VerticalAlignment = VerticalAlignment.Center,
             Visibility = _model.InsertionTarget == target ? Visibility.Visible : Visibility.Collapsed
         };
@@ -1092,7 +1292,7 @@ public partial class RuleEditorWindow : Window
         bool hasError = _lastValidation?.Issues.Any(issue => issue.BlockId == block.Id) == true;
         bool expanded = _model.IsExpanded(block.Id);
         bool container = RuleTypes.ContainerTypes.Contains(block.Type);
-        Border card = new()
+        ScrollableCard card = new()
         {
             Background = (Brush)FindResource("SurfaceBrush"),
             BorderBrush = hasError
@@ -1101,7 +1301,10 @@ public partial class RuleEditorWindow : Window
             BorderThickness = new Thickness(hasError || selected ? 2 : 1),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(0),
-            Height = expanded ? double.NaN : M15DesignSystem.BlockRowHeight,
+            MinHeight = M15DesignSystem.BlockRowHeight,
+            MaxHeight = expanded
+                ? container ? double.PositiveInfinity : M15DesignSystem.BlockMaxHeight
+                : M15DesignSystem.BlockRowMaxHeight,
             Margin = new Thickness(depth * M15DesignSystem.IndentStep, 0, 0,
                 M15DesignSystem.BlockGap),
             Focusable = true,
@@ -1126,30 +1329,38 @@ public partial class RuleEditorWindow : Window
         Grid.SetColumn(body, 1);
         Grid header = new()
         {
-            Height = 40,
+            MinHeight = M15DesignSystem.BlockRowHeight,
+            MaxHeight = M15DesignSystem.BlockRowMaxHeight,
             Background = Brushes.Transparent,
             ToolTip = "在原位展開參數；不會另開視窗"
         };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+        header.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(M15DesignSystem.BlockTwoLineIndent)
+        });
         header.ColumnDefinitions.Add(new ColumnDefinition());
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(M15DesignSystem.BlockActionReserve)
+        });
 
         Button handle = new()
         {
             Content = "⋮⋮",
             Style = (Style)FindResource("IconButton"),
-            Width = 18,
-            Height = 28,
-            MinWidth = 18,
+            Width = 16,
+            Height = 40,
+            MinWidth = 16,
             FontSize = 9,
             Padding = new Thickness(0),
             Opacity = 0,
             ToolTip = "拖曳積木"
         };
+        handle.HorizontalAlignment = HorizontalAlignment.Left;
+        handle.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetName(handle, $"拖曳 {BlockCatalog.Find(block.Type)?.Name}");
+        AutomationProperties.SetAutomationId(handle, $"Block.{block.Id}.Grip");
+        AutomationProperties.SetHelpText(handle, "拖曳，或使用 Alt+上/下與 Ctrl+上/下移動");
         handle.PreviewMouseLeftButtonDown += (_, args) => BeginDrag(handle, block.Id, args);
         header.Children.Add(handle);
 
@@ -1170,14 +1381,15 @@ public partial class RuleEditorWindow : Window
                 VerticalAlignment = VerticalAlignment.Center
             }
         };
-        Grid.SetColumn(icon, 1);
+        icon.HorizontalAlignment = HorizontalAlignment.Right;
+        icon.Margin = new Thickness(0, 0, 6, 0);
+        Grid.SetColumn(icon, 0);
         header.Children.Add(icon);
 
-        StackPanel titleArea = new()
+        AdaptiveChipPanel titleArea = new()
         {
-            Orientation = Orientation.Horizontal,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(8, 0, 4, 0),
+            Margin = new Thickness(0, 0, 4, 0),
             ClipToBounds = true
         };
         TextBlock typeName = new()
@@ -1187,13 +1399,25 @@ public partial class RuleEditorWindow : Window
             FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 210
+            TextWrapping = TextWrapping.NoWrap
         };
+        AutomationProperties.SetName(typeName, typeName.Text);
+        AutomationProperties.SetHelpText(typeName, typeName.Text);
+        typeName.ToolTip = typeName.Text;
         titleArea.Children.Add(typeName);
+        if (hasError)
+        {
+            Border warning = ParameterChip("!");
+            warning.Background = (Brush)FindResource("DangerTintBrush");
+            warning.BorderBrush = (Brush)FindResource("DangerBrush");
+            warning.ToolTip = "這個積木有驗證錯誤";
+            AutomationProperties.SetName(warning, "積木錯誤");
+            titleArea.Children.Add(warning);
+        }
         if (!expanded)
         {
             IReadOnlyList<string> chips = ParameterChips(block);
-            foreach (string text in chips.Take(2))
+            foreach (string text in chips)
             {
                 Border chip = ParameterChip(text);
                 chip.MouseLeftButtonUp += (_, args) =>
@@ -1205,34 +1429,23 @@ public partial class RuleEditorWindow : Window
                 };
                 titleArea.Children.Add(chip);
             }
-            if (chips.Count > 2)
-            {
-                titleArea.Children.Add(ParameterChip($"+{chips.Count - 2}"));
-            }
             if (container)
             {
                 titleArea.Children.Add(ParameterChip(
                     $"{M15DesignSystem.ChildCount(block)} 個積木"));
             }
         }
-        Grid.SetColumn(titleArea, 2);
+        Grid.SetColumn(titleArea, 1);
         header.Children.Add(titleArea);
 
-        if (hasError)
+        StackPanel actions = new()
         {
-            TextBlock warning = new()
-            {
-                Text = "!",
-                Width = 18,
-                FontWeight = FontWeights.Bold,
-                Foreground = (Brush)FindResource("DangerBrush"),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            AutomationProperties.SetName(warning, "積木錯誤");
-            Grid.SetColumn(warning, 3);
-            header.Children.Add(warning);
-        }
-
+            Width = M15DesignSystem.BlockActionReserve,
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Height = M15DesignSystem.BlockRowHeight
+        };
         Button plus = new()
         {
             Content = "＋",
@@ -1249,8 +1462,7 @@ public partial class RuleEditorWindow : Window
             _model.SetInsertionTarget(target);
             OpenPlusPanel(PlusPanelTab.Blocks, target, plus, panelOpenedByControlF: false);
         };
-        Grid.SetColumn(plus, 4);
-        header.Children.Add(plus);
+        actions.Children.Add(plus);
 
         Button more = new()
         {
@@ -1299,8 +1511,9 @@ public partial class RuleEditorWindow : Window
             menu.PlacementTarget = more;
             menu.IsOpen = true;
         };
-        Grid.SetColumn(more, 5);
-        header.Children.Add(more);
+        actions.Children.Add(more);
+        Grid.SetColumn(actions, 2);
+        header.Children.Add(actions);
 
         header.MouseLeftButtonUp += (_, args) =>
         {
@@ -1321,15 +1534,25 @@ public partial class RuleEditorWindow : Window
                 BorderBrush = (Brush)FindResource("BorderSoftBrush"),
                 BorderThickness = new Thickness(0, 1, 0, 0),
                 Padding = new Thickness(12),
-                Background = (Brush)FindResource("SurfaceAltBrush")
+                Background = (Brush)FindResource("SurfaceAltBrush"),
+                MaxHeight = container ? double.PositiveInfinity : M15DesignSystem.BlockMaxHeight
             };
             StackPanel parameters = new();
             BuildParameters(parameters, block, typeName);
+            ScrollViewer parameterScroller = new()
+            {
+                MaxHeight = M15DesignSystem.ParamsMaxHeight,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = parameters
+            };
+            StackPanel parameterContent = new();
+            parameterContent.Children.Add(parameterScroller);
             if (container)
             {
-                BuildChildren(parameters, block, depth);
+                BuildChildren(parameterContent, block, depth);
             }
-            parametersBorder.Child = parameters;
+            parametersBorder.Child = parameterContent;
             body.Children.Add(parametersBorder);
         }
 
@@ -1338,6 +1561,10 @@ public partial class RuleEditorWindow : Window
             handle.Opacity = 1;
             plus.Opacity = 1;
             more.Opacity = 1;
+            if (!_dragActive)
+            {
+                card.Background = (Brush)FindResource("BlockHoverBackgroundBrush");
+            }
         }
 
         void HideActions()
@@ -1345,6 +1572,10 @@ public partial class RuleEditorWindow : Window
             handle.Opacity = 0;
             plus.Opacity = 0;
             more.Opacity = 0;
+            if (!_dragActive)
+            {
+                card.Background = (Brush)FindResource("SurfaceBrush");
+            }
         }
 
         card.MouseEnter += (_, _) => ShowActions();
@@ -1364,6 +1595,12 @@ public partial class RuleEditorWindow : Window
             }
         };
         HideActions();
+        card.PreviewMouseLeftButtonDown += (_, _) =>
+            card.Background = (Brush)FindResource("BlockPressedBackgroundBrush");
+        card.PreviewMouseLeftButtonUp += (_, _) =>
+            card.Background = (Brush)FindResource(card.IsMouseOver
+                ? "BlockHoverBackgroundBrush"
+                : "SurfaceBrush");
 
         if (container && !expanded)
         {
@@ -1372,6 +1609,24 @@ public partial class RuleEditorWindow : Window
         }
 
         outer.Children.Add(body);
+        if (container)
+        {
+            WpfRectangle outline = new()
+            {
+                Stroke = (Brush)FindResource("PrimaryBrush"),
+                StrokeThickness = 2,
+                StrokeDashArray = new DoubleCollection([2, 2]),
+                Fill = new SolidColorBrush(MediaColor.FromArgb(10, 37, 99, 235)),
+                Opacity = 1,
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+                RadiusX = 10,
+                RadiusY = 10
+            };
+            System.Windows.Controls.Panel.SetZIndex(outline, 10);
+            outer.Children.Add(outline);
+            _containerOutlines[block.Id] = outline;
+        }
         card.Child = outer;
         _blockCards[block.Id] = card;
         return card;
@@ -1380,6 +1635,7 @@ public partial class RuleEditorWindow : Window
     private Border ParameterChip(string text) => new()
     {
         Height = 20,
+        MaxWidth = M15DesignSystem.ChipMaxWidth,
         Padding = new Thickness(6, 0, 6, 0),
         Margin = new Thickness(4, 0, 0, 0),
         CornerRadius = new CornerRadius(6),
@@ -1387,6 +1643,7 @@ public partial class RuleEditorWindow : Window
         BorderBrush = (Brush)FindResource("BorderSoftBrush"),
         BorderThickness = new Thickness(1),
         VerticalAlignment = VerticalAlignment.Center,
+        ToolTip = text,
         Child = new TextBlock
         {
             Text = text,
@@ -1394,7 +1651,8 @@ public partial class RuleEditorWindow : Window
             Foreground = (Brush)FindResource("TextSecondaryBrush"),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 180
+            TextWrapping = TextWrapping.NoWrap,
+            MaxWidth = M15DesignSystem.ChipMaxWidth - 14
         }
     };
 
@@ -1785,7 +2043,15 @@ public partial class RuleEditorWindow : Window
             HorizontalAlignment = HorizontalAlignment.Left,
             AcceptsReturn = multiline,
             TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
-            MinHeight = multiline ? 56 : 0
+            Height = multiline ? double.NaN : M15DesignSystem.FieldHeight,
+            MinHeight = M15DesignSystem.FieldHeight,
+            MaxHeight = multiline ? M15DesignSystem.FieldMaxHeight : M15DesignSystem.FieldHeight,
+            VerticalScrollBarVisibility = multiline
+                ? ScrollBarVisibility.Auto
+                : ScrollBarVisibility.Hidden,
+            VerticalContentAlignment = multiline
+                ? VerticalAlignment.Top
+                : VerticalAlignment.Center
         };
         AutomationProperties.SetName(textBox, label);
         textBox.TextChanged += (_, _) =>
@@ -1906,6 +2172,8 @@ public partial class RuleEditorWindow : Window
             _dragActive = true;
             _suppressModelChanged = true;
             _model.BeginDrag(_dragBlockId, Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
+            FreezeDragRowHeights();
+            ShowDragGhost(_dragBlockId);
             TraceDrag("drag_start", _dragBlockId, null,
                 handleCaptured: _dragHandle?.IsMouseCaptured == true);
         }
@@ -1941,6 +2209,7 @@ public partial class RuleEditorWindow : Window
 
     private void UpdateDragFeedback(Point windowPoint)
     {
+        DragGhost.Margin = new Thickness(windowPoint.X + 12, windowPoint.Y + 12, 0, 0);
         double distance = DistanceOutsideCanvas(windowPoint);
         bool outsideWindow = windowPoint.X < 0 || windowPoint.Y < 0 ||
                              windowPoint.X > ActualWidth || windowPoint.Y > ActualHeight;
@@ -2057,18 +2326,56 @@ public partial class RuleEditorWindow : Window
         RebuildCanvas();
     }
 
+    private void FreezeDragRowHeights()
+    {
+        if (TriggerRow.ActualHeight > 0)
+        {
+            TriggerRow.Height = TriggerRow.ActualHeight;
+        }
+        foreach (Border card in _blockCards.Values)
+        {
+            if (card.ActualHeight > 0)
+            {
+                card.Height = card.ActualHeight;
+            }
+        }
+    }
+
     private void ResetDragState()
     {
         _dragCandidate = false;
         _dragActive = false;
         _dragBlockId = null;
         _dragHandle = null;
+        if (_dragSourceCard is not null)
+        {
+            _dragSourceCard.Opacity = 1;
+            _dragSourceCard = null;
+        }
         _dragTarget = null;
         _lastTraceTarget = null;
         _lastTraceDetail = null;
         _dragCommitted = false;
         DragOverlay.Visibility = Visibility.Collapsed;
+        DragGhost.Visibility = Visibility.Collapsed;
         SetInvalidDragCursor(false);
+    }
+
+    private void ShowDragGhost(string blockId)
+    {
+        StepDefinition? block = BlockEditorModel.FindBlock(_model.Rule.Blocks, blockId);
+        if (block is null || !_blockCards.TryGetValue(blockId, out Border? source))
+        {
+            return;
+        }
+        _dragSourceCard = source;
+        source.Opacity = 0.4;
+        string name = BlockCatalog.Find(block.Type)?.Name ?? block.Type;
+        DragGhost.Width = Math.Min(480, Math.Max(240, source.ActualWidth));
+        DragGhost.Height = Math.Min(M15DesignSystem.BlockRowMaxHeight,
+            Math.Max(M15DesignSystem.BlockRowHeight, source.ActualHeight));
+        DragGhostText.Text = $"{name} · {BuildSummary(block)}";
+        DragGhost.Visibility = Visibility.Visible;
     }
 
     private void TraceFeedback(BlockDropTarget? target, string? detail)
@@ -2161,6 +2468,12 @@ public partial class RuleEditorWindow : Window
                     ? (Brush)FindResource("AccentBrush")
                     : (Brush)FindResource("LineBrush");
         }
+        foreach ((string id, WpfRectangle outline) in _containerOutlines)
+        {
+            outline.Visibility = target?.Address.ParentBlockId == id
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
         DragOverlay.Visibility = invalidReason is null ? Visibility.Collapsed : Visibility.Visible;
         if (invalidReason is not null)
         {
@@ -2243,10 +2556,7 @@ public partial class RuleEditorWindow : Window
             }
             if (_showTriggerParameters && TriggerParamsPanel.IsKeyboardFocusWithin)
             {
-                _showTriggerParameters = false;
-                RebuildCanvas();
-                Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
-                    FocusTriggerChip(_activeTriggerChipIndex)));
+                SetTriggerParametersVisible(false, _activeTriggerChipIndex);
                 args.Handled = true;
                 return;
             }
@@ -2270,6 +2580,21 @@ public partial class RuleEditorWindow : Window
         {
             return;
         }
+        if (args.Key is Key.Up or Key.Down && (alt || control))
+        {
+            KeyboardMoveDirection direction = (args.Key, control, alt) switch
+            {
+                (Key.Up, false, true) => KeyboardMoveDirection.SiblingUp,
+                (Key.Down, false, true) => KeyboardMoveDirection.SiblingDown,
+                (Key.Down, true, false) => KeyboardMoveDirection.IntoFollowingContainer,
+                (Key.Up, true, false) => KeyboardMoveDirection.OutOfContainer,
+                _ => KeyboardMoveDirection.SiblingDown
+            };
+            KeyboardMoveResult result = _model.MoveSelectedByKeyboard(direction);
+            PresentKeyboardMove(result);
+            args.Handled = true;
+            return;
+        }
         if (!_model.IsExpanded(_model.SelectedBlockId ?? "") &&
             args.Key == Key.Enter)
         {
@@ -2279,12 +2604,10 @@ public partial class RuleEditorWindow : Window
         }
         bool handled = args.Key switch
         {
-            Key.Up when control => _model.IndentSelection(),
-            Key.Down when control => _model.OutdentSelection(),
-            Key.Up when alt => _model.MoveSelection(-1),
-            Key.Down when alt => _model.MoveSelection(1),
-            Key.Up => _model.SelectSibling(-1),
-            Key.Down => _model.SelectSibling(1),
+            Key.Up => SelectDocumentBlock(-1),
+            Key.Down => SelectDocumentBlock(1),
+            Key.Home => SelectDocumentBlockToBoundary(first: true),
+            Key.End => SelectDocumentBlockToBoundary(first: false),
             Key.Enter => ToggleSelectedBlock(),
             Key.D when control => _model.DuplicateSelected(),
             Key.C when control => _model.CopySelected(),
@@ -2302,6 +2625,39 @@ public partial class RuleEditorWindow : Window
         }
     }
 
+    private void PresentKeyboardMove(KeyboardMoveResult result)
+    {
+        StatusMessageText.Text = result.Message;
+        ShowValidationMessage(result.Message, isError: result.IsRejection);
+        if (!result.Changed)
+        {
+            AnnounceAutomation(result.Message);
+            return;
+        }
+
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        {
+            FocusSelected();
+            AnnounceAutomation(result.Message);
+        }));
+    }
+
+    private void AnnounceAutomation(string message)
+    {
+        if (_model.SelectedBlockId is null ||
+            !_blockCards.TryGetValue(_model.SelectedBlockId, out Border? card))
+        {
+            return;
+        }
+        AutomationPeer? peer = UIElementAutomationPeer.FromElement(card) ??
+                               UIElementAutomationPeer.CreatePeerForElement(card);
+        peer?.RaiseNotificationEvent(
+            AutomationNotificationKind.ActionCompleted,
+            AutomationNotificationProcessing.ImportantMostRecent,
+            message,
+            "BlockMove");
+    }
+
     private bool ToggleSelectedBlock()
     {
         if (_model.SelectedBlockId is null)
@@ -2309,6 +2665,42 @@ public partial class RuleEditorWindow : Window
             return false;
         }
         _model.ToggleExpanded(_model.SelectedBlockId);
+        return true;
+    }
+
+    private bool SelectDocumentBlock(int direction)
+    {
+        IReadOnlyList<StepDefinition> flat = BlockEditorModel.Flatten(_model.Rule.Blocks);
+        int current = _model.SelectedBlockId is null
+            ? -1
+            : flat.ToList().FindIndex(block => block.Id == _model.SelectedBlockId);
+        for (int index = current + direction;
+             index >= 0 && index < flat.Count;
+             index += direction)
+        {
+            if (!_blockCards.ContainsKey(flat[index].Id))
+            {
+                continue;
+            }
+            _model.Select(flat[index].Id);
+            FocusSelected();
+            return true;
+        }
+        return false;
+    }
+
+    private bool SelectDocumentBlockToBoundary(bool first)
+    {
+        IReadOnlyList<StepDefinition> flat = BlockEditorModel.Flatten(_model.Rule.Blocks);
+        IEnumerable<StepDefinition> candidates = first ? flat : flat.Reverse();
+        StepDefinition? target = candidates.FirstOrDefault(block =>
+            _blockCards.ContainsKey(block.Id));
+        if (target is null)
+        {
+            return false;
+        }
+        _model.Select(target.Id);
+        FocusSelected();
         return true;
     }
 
@@ -2332,6 +2724,56 @@ public partial class RuleEditorWindow : Window
             card.Focus();
             card.BringIntoView();
         }
+    }
+
+    private void SetTriggerParametersVisible(bool visible, int chipIndex)
+    {
+        if (_closingTriggerParameters)
+        {
+            return;
+        }
+        _activeTriggerChipIndex = chipIndex;
+        if (visible)
+        {
+            _showTriggerParameters = true;
+            RebuildCanvas();
+            MotionTimings timings = MotionPreferences.Timings;
+            TriggerParamsPanel.Opacity = 0;
+            TriggerParamsScale.ScaleY = 0.96;
+            MotionPreferences.AnimateOpacity(TriggerParamsPanel, 0, 1, timings.ChipOpen);
+            MotionPreferences.AnimateDouble(TriggerParamsScale, ScaleTransform.ScaleYProperty,
+                0.96, 1, timings.ChipOpen);
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                FindVisualChild<TextBox>(TriggerParamsContentPanel)?.Focus()));
+            return;
+        }
+
+        void CompleteClose()
+        {
+            _showTriggerParameters = false;
+            _closingTriggerParameters = false;
+            RebuildCanvas();
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                FocusTriggerChip(chipIndex)));
+        }
+        MotionTimings closeTimings = MotionPreferences.Timings;
+        if (closeTimings.ChipClose <= TimeSpan.Zero)
+        {
+            CompleteClose();
+            return;
+        }
+        _closingTriggerParameters = true;
+        MotionPreferences.AnimateOpacity(TriggerParamsPanel, TriggerParamsPanel.Opacity, 0,
+            closeTimings.ChipClose);
+        MotionPreferences.AnimateDouble(TriggerParamsScale, ScaleTransform.ScaleYProperty,
+            TriggerParamsScale.ScaleY, 0.96, closeTimings.ChipClose);
+        DispatcherTimer timer = new() { Interval = closeTimings.ChipClose };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            CompleteClose();
+        };
+        timer.Start();
     }
 
     private void FocusTriggerChip(int index)
@@ -2680,35 +3122,58 @@ public partial class RuleEditorWindow : Window
     private static IReadOnlyList<string> ParameterChips(StepDefinition block)
     {
         JsonObject p = block.Params;
-        string? chip = block.Type switch
+        string[] chips = block.Type switch
         {
-            RuleTypes.OpenFolder or RuleTypes.OpenFile or RuleTypes.RunProgram =>
+            RuleTypes.OpenFolder or RuleTypes.OpenFile =>
+                [PrivacyMasker.MaskPath(Get(p, "path"))],
+            RuleTypes.RunProgram =>
+            [
                 PrivacyMasker.MaskPath(Get(p, "path")),
-            RuleTypes.Notify => Truncate(Get(p, "title"), 28),
-            RuleTypes.Mute => Get(p, "mode") switch
+                Truncate(Get(p, "args"), 80),
+                PrivacyMasker.MaskPath(Get(p, "workingDir"))
+            ],
+            RuleTypes.Notify =>
+            [
+                Truncate(Get(p, "title"), 120),
+                Truncate(Get(p, "body"), 200),
+                $"聲音：{Get(p, "sound")}"
+            ],
+            RuleTypes.Mute => new[] { Get(p, "mode") switch
             {
                 "unmute" => "取消靜音",
                 "untilManual" => "直到手動取消",
                 _ => $"{Get(p, "muteFor")} 分鐘"
-            },
-            RuleTypes.Power => $"{Get(p, "mode")} · {Get(p, "delaySeconds")} 秒",
+            }},
+            RuleTypes.Power => [$"{Get(p, "mode")} · {Get(p, "delaySeconds")} 秒"],
             RuleTypes.FileOp =>
-                $"{Get(p, "mode")} · {PrivacyMasker.MaskPath(Get(p, "destination"))}",
+            [
+                Get(p, "mode"),
+                PrivacyMasker.MaskPath(Get(p, "source")),
+                PrivacyMasker.MaskPath(Get(p, "destination"))
+            ],
             RuleTypes.WriteFile =>
-                $"{Get(p, "mode")} · {PrivacyMasker.MaskPath(Get(p, "path"))}",
-            RuleTypes.Clipboard => Get(p, "mode") == "read" ? "讀取" : "寫入",
-            RuleTypes.PlaySound => Get(p, "sound"),
-            RuleTypes.Dialog => Truncate(Get(p, "title"), 28),
-            RuleTypes.Wait => $"{Get(p, "seconds")} 秒",
-            RuleTypes.Repeat => $"{Get(p, "count")} 次",
-            RuleTypes.ForEach => "逐項執行",
-            RuleTypes.If => Get(p, "match") == "any" ? "任一條件" : "全部條件",
-            RuleTypes.Menu => $"{GetStringArray(p["options"]).Length} 個選項",
-            RuleTypes.Stop => "停止整條捷徑",
-            RuleTypes.Skip => "略過本輪剩餘",
-            _ => null
+            [
+                Get(p, "mode"),
+                PrivacyMasker.MaskPath(Get(p, "path")),
+                Truncate(Get(p, "content"), 200)
+            ],
+            RuleTypes.Clipboard => [Get(p, "mode") == "read" ? "讀取" : "寫入"],
+            RuleTypes.PlaySound => [Get(p, "sound"), PrivacyMasker.MaskPath(Get(p, "path"))],
+            RuleTypes.Dialog =>
+            [
+                Truncate(Get(p, "title"), 120),
+                Truncate(Get(p, "body"), 200)
+            ],
+            RuleTypes.Wait => [$"{Get(p, "seconds")} 秒"],
+            RuleTypes.Repeat => [$"{Get(p, "count")} 次"],
+            RuleTypes.ForEach => ["逐項執行"],
+            RuleTypes.If => [Get(p, "match") == "any" ? "任一條件" : "全部條件"],
+            RuleTypes.Menu => [$"{GetStringArray(p["options"]).Length} 個選項"],
+            RuleTypes.Stop => ["停止整條捷徑"],
+            RuleTypes.Skip => ["略過本輪剩餘"],
+            _ => []
         };
-        return string.IsNullOrWhiteSpace(chip) ? [] : [chip];
+        return chips.Where(chip => !string.IsNullOrWhiteSpace(chip)).ToList();
     }
 
     private static int MaximumDepth(IEnumerable<StepDefinition> blocks)

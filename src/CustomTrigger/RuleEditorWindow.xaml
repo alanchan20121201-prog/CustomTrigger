@@ -33,7 +33,9 @@
                         <Border Width="1" Height="20" Margin="10,0,12,0"
                                 Background="{StaticResource BorderBrush}" />
                         <TextBox x:Name="NameTextBox" Width="260" Height="36"
-                                 FontSize="15" FontWeight="SemiBold"
+                                 FontSize="{StaticResource TypeWindow}" FontWeight="SemiBold"
+                                 TextWrapping="NoWrap"
+                                 VerticalScrollBarVisibility="Hidden"
                                  AutomationProperties.Name="捷徑名稱"
                                  TextChanged="NameTextBox_TextChanged" />
                     </StackPanel>
@@ -66,14 +68,15 @@
                     </Grid.RowDefinitions>
 
                     <Border x:Name="TriggerRow" Grid.Row="0"
-                            Height="44" CornerRadius="{StaticResource RadiusBlock}"
+                            MinHeight="40" MaxHeight="64"
+                            CornerRadius="{StaticResource RadiusBlock}"
                             Background="{StaticResource SurfaceBrush}"
                             BorderBrush="{StaticResource BorderStrongBrush}"
                             BorderThickness="1"
                             AutomationProperties.AutomationId="Editor.Trigger"
                             Focusable="True"
                             MouseLeftButtonUp="TriggerRow_MouseLeftButtonUp">
-                        <Grid x:Name="TriggerRowContent" Margin="10,0,6,0" />
+                        <Grid x:Name="TriggerRowContent" />
                     </Border>
 
                     <StackPanel Grid.Row="1">
@@ -84,8 +87,17 @@
                                 BorderThickness="1"
                                 CornerRadius="{StaticResource RadiusBlock}"
                                 Padding="12" Margin="0,4,0,0"
+                                MaxHeight="{StaticResource ParamsMaxHeight}"
+                                RenderTransformOrigin="0.5,0"
                                 AutomationProperties.Name="觸發器參數面板">
-                            <StackPanel x:Name="TriggerParamsContentPanel" />
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="TriggerParamsScale"
+                                                ScaleX="1" ScaleY="1" />
+                            </Border.RenderTransform>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel x:Name="TriggerParamsContentPanel" />
+                            </ScrollViewer>
                         </Border>
                         <TextBlock x:Name="BlankCanvasHintText"
                                    Text="先選擇觸發器，再依序加入要做的事。"
@@ -115,7 +127,8 @@
                         </Border>
                     </StackPanel>
 
-                    <StackPanel x:Name="BlocksPanel" Grid.Row="2" Margin="0,12,0,0" />
+                    <StackPanel x:Name="BlocksPanel" Grid.Row="2" Margin="0,12,0,0"
+                                VirtualizingPanel.IsVirtualizing="False" />
                 </Grid>
             </ScrollViewer>
 
@@ -128,6 +141,7 @@
                                Foreground="{StaticResource TextSecondaryBrush}" />
                     <TextBlock x:Name="StatusMessageText" DockPanel.Dock="Right"
                                Text="已儲存"
+                               AutomationProperties.LiveSetting="Polite"
                                VerticalAlignment="Center" HorizontalAlignment="Right"
                                FontSize="{StaticResource TypeCaption}"
                                Foreground="{StaticResource TextMutedBrush}" />
@@ -146,11 +160,49 @@
                 <TextBlock x:Name="DragOverlayText" Foreground="White"
                            FontWeight="SemiBold" />
             </Border>
+
+            <Border x:Name="DragGhost" Grid.Row="1" Visibility="Collapsed"
+                    IsHitTestVisible="False" Opacity="0.6"
+                    Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource BorderStrongBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusBlock}"
+                    HorizontalAlignment="Left" VerticalAlignment="Top"
+                    Padding="12,8" Panel.ZIndex="95"
+                    RenderTransformOrigin="0,0">
+                <Border.RenderTransform>
+                    <ScaleTransform ScaleX="1.01" ScaleY="1.01" />
+                </Border.RenderTransform>
+                <Border.Effect>
+                    <DropShadowEffect Color="#101828" BlurRadius="32"
+                                      ShadowDepth="12" Direction="270" Opacity="0.18" />
+                </Border.Effect>
+                <TextBlock x:Name="DragGhostText" TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis" />
+            </Border>
+
+            <Border x:Name="ToastHost" Grid.Row="1" Visibility="Collapsed"
+                    IsHitTestVisible="False" Panel.ZIndex="90"
+                    Height="40" MaxWidth="480" MinWidth="240"
+                    Margin="24,0,24,56" Padding="14,0"
+                    HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                    Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="10"
+                    AutomationProperties.LiveSetting="Polite">
+                <Border.Effect>
+                    <DropShadowEffect Color="#101828" BlurRadius="24"
+                                      ShadowDepth="8" Direction="270" Opacity="0.12" />
+                </Border.Effect>
+                <TextBlock x:Name="ToastText" FontSize="13"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+            </Border>
         </Grid>
 
         <Grid x:Name="ModalLayer" Grid.RowSpan="3" Visibility="Collapsed"
               Panel.ZIndex="100">
-            <Border Background="#570F172A" MouseLeftButtonDown="Scrim_MouseLeftButtonDown" />
+            <Border x:Name="PanelScrim" Background="#570F172A"
+                    MouseLeftButtonDown="Scrim_MouseLeftButtonDown" />
             <Border x:Name="PlusPanel"
                     Width="{StaticResource PanelWidth}"
                     MaxHeight="{StaticResource PanelMaxHeight}"
@@ -160,8 +212,12 @@
                     BorderThickness="1"
                     CornerRadius="{StaticResource RadiusPanel}"
                     KeyboardNavigation.TabNavigation="Cycle"
+                    RenderTransformOrigin="0.5,0.5"
                     AutomationProperties.Name="新增積木"
                     AutomationProperties.AutomationId="PlusPanel">
+                <Border.RenderTransform>
+                    <ScaleTransform x:Name="PlusPanelScale" ScaleX="1" ScaleY="1" />
+                </Border.RenderTransform>
                 <Border.Effect>
                     <DropShadowEffect Color="#101828" BlurRadius="48"
                                       ShadowDepth="12" Direction="270" Opacity="0.22" />
@@ -180,7 +236,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="新增積木" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="新增積木" Style="{StaticResource TextWindowStyle}" />
                             <TextBlock x:Name="PanelTargetText" FontSize="13"
                                        Foreground="{StaticResource TextMutedBrush}"
                                        Margin="0,4,0,0" />

@@ -42,7 +42,7 @@ internal static partial class Program
         foreach (string token in new[]
                  {
                      "#FFF4F5F8", "#FFFFFFFF", "#FFE6E9EF", "#FFEEF0F5", "#FF1B2230",
-                     "#FF5B6475", "#FF8A93A3", "#FF2563EB", "#FF12855B", "#FFB45309",
+                     "#FF5B6475", "#FF68707E", "#FF2563EB", "#FF0F7A52", "#FFB45309",
                      "#FFC03030", "#FF6D4AD8"
                  })
         {
@@ -51,7 +51,7 @@ internal static partial class Program
         }
         foreach (string token in new[]
                  {
-                     "TypeH1\">28", "TypeH2\">20", "TypeBody\">14", "TypeSecondary\">13",
+                     "TypeH1\">28", "TypeH2\">22", "TypeBody\">14", "TypeSecondary\">13",
                      "TypeCaption\">12", "BlockRowHeight\">40", "BlockColumnGap\">6",
                      "ChipHeight\">20", "FieldHeight\">32", "IndentStep\">16",
                      "PanelWidth\">560", "EditorContentMaxWidth\">920",
@@ -283,13 +283,16 @@ internal static partial class Program
              xaml.Contains("AutomationProperties.Name=\"觸發器參數面板\"",
                  StringComparison.Ordinal),
             "Trigger parameters must use 12px padding and 4px spacing in one named panel.");
-        True(source.Contains("TriggerRow.Height = HasSelectedTrigger ? 40 : 44",
-                StringComparison.Ordinal),
-            "A selected trigger row must remain 40px while its chip toggles parameters.");
+        True(source.Contains("TriggerRow.MinHeight = M15DesignSystem.BlockRowHeight",
+                StringComparison.Ordinal) &&
+             source.Contains("TriggerRow.MaxHeight = M15DesignSystem.BlockRowMaxHeight",
+                StringComparison.Ordinal) &&
+             source.Contains("TriggerRow.Height = double.NaN", StringComparison.Ordinal),
+            "A trigger row must remain adaptive at 40/64px while its chip toggles parameters.");
         True(source.Contains("Style = (Style)FindResource(\"ChipButton\")",
                 StringComparison.Ordinal) &&
              source.Contains("_triggerChipButtons.Add(chip)", StringComparison.Ordinal) &&
-             source.Contains("_showTriggerParameters = !_showTriggerParameters",
+             source.Contains("SetTriggerParametersVisible(!_showTriggerParameters",
                  StringComparison.Ordinal) &&
              !source.Contains("Content = \"參數\"", StringComparison.Ordinal),
             "Every visible parameter chip must open the same panel without an extra button.");
@@ -304,7 +307,9 @@ internal static partial class Program
             "Trigger parameter chips need stateful UIA names and stable automation IDs.");
         True(source.Contains("if (_showTriggerParameters && TriggerParamsPanel.IsKeyboardFocusWithin)",
                 StringComparison.Ordinal) &&
-             source.Contains("FocusTriggerChip(_activeTriggerChipIndex)",
+             source.Contains("SetTriggerParametersVisible(false, _activeTriggerChipIndex)",
+                 StringComparison.Ordinal) &&
+             source.Contains("FocusTriggerChip(chipIndex)",
                  StringComparison.Ordinal),
             "Esc from trigger fields must collapse the panel and return focus to its chip.");
         return Task.CompletedTask;
@@ -378,13 +383,36 @@ internal static partial class Program
 
             MainWindow main = new(controller);
             RuleEditorWindow editor = new(controller, TemplateFactory.NewBlankRule());
+            Rule hundredBlockRule = TemplateFactory.NewBlankRule();
+            hundredBlockRule.Trigger.Type = RuleTypes.Usb;
+            for (int index = 0; index < BlockEditorModel.MaximumBlocks; index++)
+            {
+                hundredBlockRule.Blocks.Add(new StepDefinition
+                {
+                    Id = $"hundred_{index + 1}",
+                    Type = RuleTypes.Wait,
+                    Params = new System.Text.Json.Nodes.JsonObject { ["seconds"] = 1 }
+                });
+            }
+            RuleEditorWindow hundredBlockEditor = new(controller, hundredBlockRule);
             HistoryWindow history = new(controller);
+
+            True(!editor.IsBottomAddRowEnabled && !editor.IsBottomAddRowFocusable &&
+                 editor.IsBlankCanvasHintVisible &&
+                 editor.BottomAddAutomationName.Contains("先選擇觸發器",
+                     StringComparison.Ordinal) &&
+                 editor.BottomAddHelpText.Contains("目前沒有觸發器",
+                     StringComparison.Ordinal),
+                "A04 disabled add row must stay visible, unfocusable, explained, and paired with the persistent hint.");
+
             editor.SelectTriggerForSmoke(RuleTypes.Usb);
 
             ((FrameworkElement)main.Content).Measure(new WpfSize(1180, 760));
             ((FrameworkElement)main.Content).Arrange(new WpfRect(0, 0, 1180, 760));
             ((FrameworkElement)editor.Content).Measure(new WpfSize(1180, 760));
             ((FrameworkElement)editor.Content).Arrange(new WpfRect(0, 0, 1180, 760));
+            ((FrameworkElement)hundredBlockEditor.Content).Measure(new WpfSize(1180, 760));
+            ((FrameworkElement)hundredBlockEditor.Content).Arrange(new WpfRect(0, 0, 1180, 760));
             ((FrameworkElement)history.Content).Measure(new WpfSize(1024, 720));
             ((FrameworkElement)history.Content).Arrange(new WpfRect(0, 0, 1024, 720));
 
@@ -394,6 +422,8 @@ internal static partial class Program
                 "Headless editor construction must wire trigger-dependent controls.");
             True(history.Content is not null,
                 "Headless history construction must load its root visual.");
+            True(hundredBlockEditor.RenderedBlockCount == BlockEditorModel.MaximumBlocks,
+                "The editor must realize all 100 blocks for UIA and keyboard reachability.");
             tray.Dispose();
         });
         return Task.CompletedTask;

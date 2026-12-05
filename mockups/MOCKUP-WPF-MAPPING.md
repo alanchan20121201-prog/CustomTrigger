@@ -43,10 +43,10 @@
 <Color x:Key="BorderColor">#FFE6E9EF</Color>
 <Color x:Key="TextColor">#FF1A1F2B</Color>
 <Color x:Key="Text2Color">#FF596174</Color>
-<Color x:Key="MutedColor">#FF8B93A3</Color>
+<Color x:Key="MutedColor">#FF68707E</Color>
 <Color x:Key="PrimaryColor">#FF2563EB</Color>
 <Color x:Key="PrimaryTintColor">#FFEEF4FF</Color>
-<Color x:Key="SuccessColor">#FF12855B</Color>
+<Color x:Key="SuccessColor">#FF0F7A52</Color>
 <Color x:Key="WarningColor">#FFB45309</Color>
 <Color x:Key="DangerColor">#FFC03030</Color>
 ```
@@ -58,7 +58,7 @@
 ### 2.2 字型
 
 ```xml
-<TextBlock FontFamily="Segoe UI, Microsoft JhengHei UI"
+<TextBlock FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft JhengHei UI, Microsoft YaHei UI"
            FontSize="14" LineHeight="22"
            LineStackingStrategy="BlockLineHeight"
            TextOptions.TextFormattingMode="Display"
@@ -229,3 +229,40 @@
 **依賴**：0 → 1 → 2 → 3 → 4 → 5 → 6。2 與 3 都依賴 1；4 依賴 3 的畫布與插入點；5 可在 4 之後獨立做。總計 **4–5 工程日**（含 spike；不含 M1 收尾與 B 段深色）。
 
 **每段要附的量測**：列高、圓角、卡片寬、1px 線在 100%／150% 的截圖；面板焦點去向；M15 對應條目的 pass/fail。
+
+
+## 8. 自適應與全視窗排版（2026-12-06 追加）
+
+### 8.1 自適應積木
+
+- 標題列用 `Height="Auto"`＋`MinHeight=40`＋`MaxHeight=64`；名稱 `TextTrimming=CharacterEllipsis`、`TextWrapping=NoWrap`；chips 放 `WrapPanel`，第二行縮排 48。
+- 右側 ＋／⋯ 保留固定 48px（`Width=48`），只切換 `Visibility`／`Opacity`，避免 hover 造成重排；握把用 `Adorner`／絕對定位，不佔版面。
+- 拖曳開始時把每列 `Height` 固定為當下 `ActualHeight`，放開後恢復 `Auto`；不做高度動畫。
+- 參數欄：`TextBox MinHeight=32 MaxHeight=96 TextWrapping=Wrap VerticalScrollBarVisibility=Auto`；下拉／開關固定 32。
+- 參數區外層 `ScrollViewer MaxHeight=360`；積木 `MaxHeight=424`。錯誤訊息 `TextWrapping=Wrap`。
+- 100 塊／100 條規則：`VirtualizingPanel.IsVirtualizing="False"`，全部 realize；容器用 `ScrollViewer`，UIA 才拿得到 BoundingRectangle。
+- **代價：中**（模板改 Auto 高度、拖曳凍結、文字換行）；估 1.5–2 天含回歸。
+
+### 8.2 全視窗排版
+
+- 字型 fallback：`Segoe UI Variable Text, Segoe UI, Microsoft JhengHei UI, Microsoft JhengHei, Microsoft YaHei UI, Microsoft YaHei`；H1 可用 `Segoe UI Variable Display`。
+- 用 §2.2 的 token 做成 `Typography.xaml` 的 `Style`（`TextBlock` 的 FontSize／LineHeight／FontWeight／Foreground），不要每個畫面手寫。
+- 行高 `LineHeight`＋`LineStackingStrategy=BlockLineHeight`；段落 `TextWrapping=Wrap`＋`MaxWidth=420/520`。
+- 截斷 `TextTrimming=CharacterEllipsis`＋`ToolTip`；參數欄用 `Wrap` 不用 trimming。
+- 數字：時間／耗時用固定 `Width`＋`TextAlignment=Right`；WPF 無 tabular-nums，不引入字型。
+- 對比：`#68707E`（muted）、`#0F7A52`（success）為 AA 值；不得再調淡。
+- **代價：低–中**（主要是套 Style 與逐畫面走查）；估 0.5–1 天。
+
+### 8.3 對 §7 的影響
+
+若 M1.5 補做，插在「3 編輯器」與「4 ＋面板」之間：3b 自適應＋字型 token（2–3 天），再驗 A32–A46；總工期變 **7–9 工程日**（含 spike、V-006 與回歸）。若排不進，建議 M1.5.1 補，不拖到 M2。
+
+
+### 8.4 微互動（WPF）
+
+- 卡片 hover：`RenderTransform` `TranslateTransform Y=-1`，`DoubleAnimation 120ms`；`IsMouseOver` Trigger；減少動畫時不啟用。
+- 按鈕 press：`TranslateTransform Y=1`、80ms；`IsPressed` Trigger；放開反向 120ms。
+- 面板／Toast：`Opacity`＋`ScaleTransform`／`TranslateTransform`，180/120ms；`Popup` 或最上層 Grid。
+- 捲軸：自訂 `ScrollBar` 模板寬 8、`Thumb` r 4、最小長 32；`ScrollViewer` 不改內容寬。
+- Toast：`Border` 底部置中、`Margin=0,0,0,56`（狀態列 32＋24）、`MaxWidth=480`、2.6s `DispatcherTimer`；一次一個，不搶焦點。
+- 這些全是 UI 層，不改引擎；預估已含在 §8.1–8.2 的 2–3 天。

@@ -36,6 +36,20 @@ public sealed record BlockDropDecision(
 
 public sealed record BlockLocation(BlockSequenceAddress Address, int Index);
 
+public enum KeyboardMoveDirection
+{
+    SiblingUp,
+    SiblingDown,
+    IntoFollowingContainer,
+    OutOfContainer
+}
+
+public sealed record KeyboardMoveResult(
+    bool Changed,
+    bool IsRejection,
+    string Message,
+    string? BlockId = null);
+
 public sealed class BlockEditorModel
 {
     public const int MaximumBlocks = 100;
@@ -351,6 +365,143 @@ public sealed class BlockEditorModel
         sequence.Insert(destination, selected);
         Commit();
         return true;
+    }
+
+    public KeyboardMoveResult MoveSelectedByKeyboard(KeyboardMoveDirection direction)
+    {
+        StepDefinition? selected = SelectedBlock;
+        if (selected is null)
+        {
+            return new(false, true, "請先選取要移動的積木。");
+        }
+        SequenceLocation? location = FindLocation(Rule.Blocks, selected,
+            new BlockSequenceAddress(null, BlockSequenceKind.Root));
+        if (location is null)
+        {
+            return new(false, true, "找不到積木目前的位置。", selected.Id);
+        }
+
+        return direction switch
+        {
+            KeyboardMoveDirection.SiblingUp =>
+                MoveSiblingByKeyboard(selected, location, -1),
+            KeyboardMoveDirection.SiblingDown =>
+                MoveSiblingByKeyboard(selected, location, 1),
+            KeyboardMoveDirection.IntoFollowingContainer =>
+                MoveIntoFollowingContainerByKeyboard(selected, location),
+            KeyboardMoveDirection.OutOfContainer =>
+                MoveOutOfContainerByKeyboard(selected, location),
+            _ => new(false, true, "不支援這個移動方向。", selected.Id)
+        };
+    }
+
+    private KeyboardMoveResult MoveSiblingByKeyboard(StepDefinition selected,
+        SequenceLocation location, int delta)
+    {
+        int sourceIndex = location.Sequence.IndexOf(selected);
+        int destinationIndex = sourceIndex + delta;
+        if (destinationIndex < 0)
+        {
+            return new(false, false, "已到最上面。", selected.Id);
+        }
+        if (destinationIndex >= location.Sequence.Count)
+        {
+            return new(false, false, "已到最下面。", selected.Id);
+        }
+
+        Snapshot();
+        location.Sequence.RemoveAt(sourceIndex);
+        location.Sequence.Insert(destinationIndex, selected);
+        SelectedBlockId = selected.Id;
+        LastError = null;
+        Commit();
+        string depth = DepthOfSequence(location.Address) is int level && level > 0
+            ? $"，第 {level} 層"
+            : "";
+        return new(true, false,
+            $"已移到第 {destinationIndex + 1} 塊{depth}", selected.Id);
+    }
+
+    private KeyboardMoveResult MoveIntoFollowingContainerByKeyboard(StepDefinition selected,
+        SequenceLocation location)
+    {
+        int sourceIndex = location.Sequence.IndexOf(selected);
+        StepDefinition? preceding = sourceIndex > 0
+            ? location.Sequence[sourceIndex - 1]
+            : null;
+        StepDefinition? following = sourceIndex + 1 < location.Sequence.Count
+            ? location.Sequence[sourceIndex + 1]
+            : null;
+        StepDefinition? container = preceding is not null &&
+                                   RuleTypes.ContainerTypes.Contains(preceding.Type)
+            ? preceding
+            : following is not null && RuleTypes.ContainerTypes.Contains(following.Type)
+                ? following
+                : null;
+        if (container is null)
+        {
+            return new(false, false, "上方沒有可放入的容器。", selected.Id);
+        }
+        if (RuleTypes.TerminalActionTypes.Contains(selected.Type))
+        {
+            return new(false, true,
+                "鎖屏／電源只能放在最外層序列，不能放進容器。", selected.Id);
+        }
+        if (!CanContain(container.Type, selected.Type))
+        {
+            return new(false, true, "這個容器不能放入此積木。", selected.Id);
+        }
+        if (selected.Type == RuleTypes.Skip &&
+            container.Type is not RuleTypes.Repeat and not RuleTypes.ForEach)
+        {
+            return new(false, true,
+                "「跳過本輪」只能放在重複或對每個裡面。", selected.Id);
+        }
+
+        int containerDepth = DepthOfBlock(Rule.Blocks, container);
+        int resultingDepth = containerDepth + SubtreeDepth(selected);
+        if (resultingDepth > MaximumNestedDepth)
+        {
+            return new(false, true, $"最多 {MaximumNestedDepth} 層。", selected.Id);
+        }
+
+        Snapshot();
+        location.Sequence.RemoveAt(sourceIndex);
+        GetPrimaryBody(container).Add(selected);
+        SelectedBlockId = selected.Id;
+        LastError = null;
+        Commit();
+        return new(true, false,
+            $"已放入「{BlockCatalog.Find(container.Type)?.Name ?? container.Type}」，最後一塊，第 {containerDepth + 1} 層",
+            selected.Id);
+    }
+
+    private KeyboardMoveResult MoveOutOfContainerByKeyboard(StepDefinition selected,
+        SequenceLocation location)
+    {
+        if (location.Address.Kind == BlockSequenceKind.Root ||
+            location.Address.ParentBlockId is not string parentId)
+        {
+            return new(false, false, "已是最外層。", selected.Id);
+        }
+        StepDefinition? parent = FindBlock(Rule.Blocks, parentId);
+        List<StepDefinition>? parentSequence = parent is null
+            ? null
+            : FindSequence(Rule.Blocks, parent);
+        if (parent is null || parentSequence is null)
+        {
+            return new(false, true, "找不到上層容器。", selected.Id);
+        }
+
+        Snapshot();
+        location.Sequence.Remove(selected);
+        int parentIndex = parentSequence.IndexOf(parent);
+        parentSequence.Insert(parentIndex + 1, selected);
+        SelectedBlockId = selected.Id;
+        LastError = null;
+        Commit();
+        int newPosition = parentSequence.IndexOf(selected) + 1;
+        return new(true, false, $"已移出容器，第 {newPosition} 塊", selected.Id);
     }
 
     public bool SelectSibling(int delta)

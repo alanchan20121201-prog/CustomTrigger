@@ -1,187 +1,272 @@
-# CustomTrigger M1.5 implementation and verification
+# CustomTrigger M1.5 rc3 implementation and verification
 
-Date: 2026-12-06  
-Branch: `v1.1-dev`  
-Starting commit: `cf2922abd1704b574632f78360e6db4a329c4c94`
+Date: 2026-12-06
+Branch: `v1.1-dev`
+Starting verifier head: `b06d00d870ba459244f6532c3fa2ad9d287bfeca`
+Frozen design baseline: `a88cf67f6cfff098a1a1901076fd80294a70601e`
 
 ## Frozen design resolution
 
-The worktree was clean at the required starting commit. `git fetch --all --prune --tags`
-was run before implementation. Local `master` was newer than `origin/master`; its
-approved design content was copied forward as a non-destructive cherry-pick rather
-than changing `master`.
+`DESIGN.md` v1.10, `VISUAL-DESIGN.md` v1.6,
+`mockups/MOCKUP-WPF-MAPPING.md`, and `mockups/RC3-AUDIT.md` were copied
+byte-for-byte from `a88cf67`. The working blobs match the frozen commit.
 
-- Final design source commit: `941bdecd91d40840abd6ab3818db8e3c91ff3eab`
-- Incorporated implementation commit: `7c1ee4f`
-- Incorporated design commit on `v1.1-dev`: `7a27524`
-- Frozen specifications: `DESIGN.md` v1.7 and `VISUAL-DESIGN.md` v1.3
-- `master`, `v1.0.0`, and published package directories were not modified.
+The earlier rule-name conflict was resolved by Tech Lead ruling and design
+commit `15ee9b6`: rule names are always single-line with character ellipsis and
+a full-text tooltip in main cards, history rows, the editor toolbar, and block
+names. Only a card description that is not the rule name may use up to two
+lines. `a88cf67` carries the same rule forward as v1.5/v1.6 and adds A47-A57.
 
-The final Tech Lead ruling was applied as follows:
+No prebuilt rules, sample data, logs, settings, fonts, or user data were added
+to the application.
 
-- Add-panel scrim: `rgba(15,23,42,0.34)`, represented as `#570F172A`.
-- Trigger parameters: only the visible parameter chips open the inline parameter
-  panel. There is no extra “參數” button.
-- The chip is keyboard-focusable; opening schedules focus to the first field.
-- Esc from that field collapses the panel and schedules focus back to the chip.
-- The selected trigger row remains 40px whether its parameter panel is open or closed.
-- M15-A31 was added from `VISUAL-DESIGN.md` v1.3 section 11.7.
+## Five-stage implementation
 
-## Sequence 0–6
+| Stage | Scope | Release evidence | Result |
+|---|---|---|---|
+| 1 | `VISUAL-DESIGN` v1.6 typography, six-family system fallback, 12 semantic text tokens, line-width/truncation rules, muted/success colors, 64/56 numeric columns | `dotnet build CustomTrigger.slnx -c Release` | Pass, 0 warnings, 0 errors |
+| 2 | A32-A38 adaptive trigger/block rows, 40/64px bounds, 48px two-line indent and action reserve, bounded fields/parameters, internal scrolling, drag-height freeze | Release build | Pass, 0 warnings, 0 errors |
+| 3 | A04 disabled add-block guidance, 45% disabled affordance, no focus/click, disabled tooltip, persistent hint and UIA explanation, no toast | Release build | Pass, 0 warnings, 0 errors |
+| 4 | V-006/A44-A45 keyboard movement, hierarchy validation, one undo entry, dirty state, visible/UIA reasons, field/chip/button key ownership | Release build | Pass, 0 warnings, 0 errors |
+| 5 | A46 non-virtualized 100-rule/100-block lists, real WPF `ScrollItemPattern`, card/search/editor keyboard navigation, graph navigation, stable grip AutomationIds | Release build | Pass, 0 warnings, 0 errors |
 
-| Stage | Implementation | Evidence |
-|---|---|---|
-| 0. Spike skeleton | 64px toolbar, responsive rule-card host, 40px collapsible row model, 44/40px trigger row, 36px add row, and 560×620 add-panel structure | `M15 semantic tokens and 10-block layout`, `M15 collapsed-by-default and expansion memory`, and `M15 headless window construction` |
-| 1. Semantic tokens | [SemanticTokens.xaml](src/CustomTrigger/Themes/SemanticTokens.xaml) defines colors, typography, spacing, radii, borders, focus visuals, durations, and layout dimensions | `M15 semantic tokens and 10-block layout`; `scripts/verify-m15-static.ps1` |
-| 2. Main screen | 1180×760 responsive 3/2-column card grid, empty state, no main-screen template cards, “從範本開始” opens the add panel's template tab | `M15 accessibility names and responsive layout`, `M15-A01 fresh data functional empty state`, `M15-A21 delete last rule returns to empty state` |
-| 3. Editor | Single centered canvas, no permanent palette, 40px collapsed rows, inline parameter expansion, container indentation/connectors, branch-tail add rows, trigger-chip parameter panel | `M15 collapsed-by-default and expansion memory`, `M15 insertion positions and ordering`, `M15-A31 trigger parameter chip contract` |
-| 4. Add panel | Modal/focus-trapped panel, trigger/block/template tabs, search, empty and unreleased-feature states, insertion context, keyboard selection, template application, focus-return scheduling | `M15 insertion positions and ordering`, `M15 plus-panel search and templates`, `M15-A31 trigger parameter chip contract` |
-| 5. History | 64px records, 36px steps, all/success/failure/waiting filters, date/rule filters, expansion and duration totals | `M15 history row/filter model`, `M15 headless window construction` |
-| 6. Regression | 100-block limit, collapsed-by-default behavior, responsive DIP layout, UIA names/IDs, complete M1 unit suite, and A01–A31 mapping | Full headless suite below; `scripts/verify-m15-static.ps1` |
+After the frozen design advanced to v1.6/v1.10, A47-A57 were added and the full
+solution was again built in Release with 0 warnings and 0 errors.
 
-## Changed implementation files
+## Implemented contracts
 
-- `src/CustomTrigger/App.xaml`
-- `src/CustomTrigger/AssemblyInfo.cs`
-- `src/CustomTrigger/Editing/BlockCatalog.cs`
-- `src/CustomTrigger/Editing/BlockEditorModel.cs`
-- `src/CustomTrigger/Editing/M15DesignSystem.cs`
-- `src/CustomTrigger/HistoryWindow.xaml`
-- `src/CustomTrigger/HistoryWindow.xaml.cs`
-- `src/CustomTrigger/MainWindow.xaml`
-- `src/CustomTrigger/MainWindow.xaml.cs`
-- `src/CustomTrigger/RuleEditorWindow.xaml`
-- `src/CustomTrigger/RuleEditorWindow.xaml.cs`
-- `src/CustomTrigger/Services/HistoryViewLogic.cs`
-- `src/CustomTrigger/Themes/SemanticTokens.xaml`
-- `src/CustomTrigger/CustomTrigger.csproj`
-- `src/CustomTrigger/app.manifest`
-- `tests/CustomTrigger.Tests/M1Tests.cs`
-- `tests/CustomTrigger.Tests/M15ManifestTests.cs`
-- `tests/CustomTrigger.Tests/M15Tests.cs`
-- `tests/CustomTrigger.Tests/Program.cs`
-- `DESIGN.md`
-- `VISUAL-DESIGN.md`
-- `M15-VERIFICATION.md`
-- `scripts/verify-m15-static.ps1`
+### A32-A43: adaptive layout and typography
 
-## D-M15-01 DPI manifest remediation
+- Collapsed rows use `MinHeight=40`, `MaxHeight=64`, and only snap to 40 or 64.
+- Chips wrap once at a 48px name-aligned second-line indent. The right action
+  region reserves 48px; hover changes visibility/opacity only.
+- Containers and trigger rows use the same adaptive header path.
+- Multiline fields are 32-96px with wrapping and vertical internal scrolling.
+  Parameter regions cap at 360px and non-container blocks cap at 424px.
+- Drag start freezes every realized row at its actual height; drop/cancel rebuild
+  restores automatic height. No height animation is used.
+- The fallback chain is exactly: `Segoe UI Variable Text` -> `Segoe UI` ->
+  `Microsoft JhengHei UI` -> `Microsoft JhengHei` -> `Microsoft YaHei UI` ->
+  `Microsoft YaHei`.
+- Twelve semantic typography styles cover display, heading, window, rule,
+  body-strong, body, secondary, caption, pill, chip, label, and mono roles.
+- `TextMuted=#68707E` and `Success=#0F7A52` are shared tokens.
+- Rule names are single-line ellipsis with full tooltips. Descriptions and
+  wrapping paragraphs continue to wrap within their frozen line widths.
+- History time and duration columns are right-aligned at 64px and 56px.
+- No source or packaged font files are allowed; both the DLL suite and static
+  verifier reject `.ttf/.otf/.ttc/.woff/.woff2`.
 
-`src/CustomTrigger/app.manifest` preserves the existing `MyApplication.app`
-assembly identity and `asInvoker` trust declaration while adding
-`dpiAware=true/pm` and `dpiAwareness=PerMonitorV2`. The project embeds it through
-`ApplicationManifest`.
+### A04: no-trigger add guidance
 
-`built EXE RT_MANIFEST PerMonitorV2` is part of the normal suite. It opens the
-built `CustomTrigger.exe` as a data file, extracts resource name `1` of type
-`RT_MANIFEST` (`24`) through Win32 resource APIs, parses the PE resource, and
-asserts the identity, trust, `true/pm`, and `PerMonitorV2` values. It therefore
-tests the embedded executable resource rather than the source manifest.
+The constructed “＋ 加入積木” row remains present with the frozen 45% disabled
+visual. It is not focusable or a tab stop, cannot open the panel, shows its
+reason while disabled, and exposes the same reason through UIA HelpText. The
+persistent trigger hint stays visible. Clicking cannot emit a toast or mutate
+the rule.
 
-The D-M15-01 Release build completed with 0 warnings and 0 errors. Its headless
-suite completed with 72 passed, 0 failed, and 1 deferred foreground WPF smoke.
-No foreground WPF smoke, application launch, keyboard or mouse input, or real
-DPI observation was performed.
+### A44-A45: keyboard ordering
+
+- Alt+Up/Down moves one sibling, carries a container subtree, leaves focus on
+  the moved block, and does not wrap at either boundary.
+- Ctrl+Down moves a block adjacent to a container into that container’s
+  primary body tail, matching the A45 “container-behind block” case.
+- Ctrl+Up moves a child after its parent container.
+- Depth above five, lock/power into a container, invalid skip placement, and
+  missing adjacent containers are rejected with readable reasons.
+- One successful key press creates one undo snapshot. The existing model change
+  path marks the editor unsaved.
+- Status/validation text is a live region and the block automation peer raises
+  an `ActionCompleted` notification containing the new position or reason.
+- Key handling exits before movement when focus is in a TextBox, ComboBox, or
+  Button, so fields, chips, and buttons retain their normal keys.
+
+### A46: non-virtualized reachability
+
+- Main rule cards and editor blocks explicitly set
+  `VirtualizingPanel.IsVirtualizing=False` within the 100-item cap.
+- Main and block cards use the real production `ScrollableCard` peer, which
+  implements `IScrollItemProvider.ScrollIntoView`.
+- Main rules support search, Down+Enter, Left/Right, Up/Down by grid row,
+  Home/End, and Enter.
+- The editor supports realized document-order Up/Down, Home/End, Enter expansion,
+  and `BringIntoView`.
+- Every grip exposes `Block.<blockId>.Grip`; `tools/verify-drag.ps1` locates
+  grips by that AutomationId rather than glyph text.
+- Established `Editor.Save`, `Editor.Validate`, `Editor.Test`, and
+  `Editor.Trigger` IDs remain unchanged.
+
+### A47-A57: rc3 polish and microinteractions
+
+- Shared hover/pressed/focus/disabled tokens match `VISUAL-DESIGN` §4.3.
+  Keyboard focus uses the 2px Primary visual with 2px offset; disabled uses 45%.
+- Rule cards lift -1px, deepen their shadow for 120ms, and return on leave.
+  Buttons translate +1px for 80ms and release in 120ms.
+- Trigger chip parameters expand in 140ms and close in 120ms using opacity and
+  scale transforms. Only one trigger-parameter panel exists; row height never
+  changes. Esc reverses, then returns focus to the opening chip.
+- The plus panel uses the approved 34% scrim, 180ms scrim/opacity/scale
+  `.98 -> 1`, and 120ms close. Focus returns to the opener after close.
+- One toast exists at bottom-center, 24px above the 32px status bar, max 480px
+  wide, 40px high, 13px text, 2.6s dwell, 160ms in, 120ms out, and non-hit-testable.
+- Drag feedback uses a 60% ghost scaled 1.01, a 40% source row, a 3px insertion
+  line, and a 2px dashed container outline with 4% tint. Row heights remain frozen.
+- Scrollbars are 8px with the frozen thumb/track colors and a 32px minimum thumb.
+- Rule icon tiles are 42px/radius 11 with deterministic per-rule blue, cyan,
+  purple, amber, or green 145-degree 14%-to-4% tints; paused rules are gray.
+- Empty state uses a static 250x160 illustration and at least 120 DIP vertical
+  padding.
+- Status pills fade over 160ms. Errors retain red border, icon, and text.
+- `SystemParameters.ClientAreaAnimation` and
+  `CUSTOMTRIGGER_REDUCE_MOTION=1` force every duration to zero, remove movement,
+  and preserve focus/functionality. No third-party animation library is used.
 
 ## Acceptance mapping
 
-“Static/headless” means code inspection, model tests, WPF construction without
-showing a window, or calculated DIP geometry. It does not claim the deferred
-foreground measurements.
-
-| ID | Implementation evidence | Status |
+| ID | Deterministic evidence | Remaining foreground evidence |
 |---|---|---|
-| M15-A01 | Fresh repository starts with `rules: []`; headless main window retains functional empty state | Static/headless pass |
-| M15-A02 | Blank rule starts with no trigger/blocks; save, test, and add gating are tested; no auto modal/tour | Static/headless pass; real first-add flow deferred |
-| M15-A03 | Editor XAML has one max-920 canvas and no palette/280px sidebar; headless construction succeeds | Static/headless pass; UIA tree confirmation deferred |
-| M15-A04 | Add/add-row handlers reject before trigger selection and open the panel after selection | Static pass; real click/focus deferred |
-| M15-A05 | `InsertionDescription.After` and panel target text produce “插入到第 2 塊之後”; Esc close path preserves model order | Model/static pass; hover and focus return deferred |
-| M15-A06 | Inserting Wait at the calculated target yields A/B/Wait/C; new block is expanded and selected; panel closes with undo status | Model/static pass; real search/Enter/focus deferred |
-| M15-A07 | Trigger-row plus targets root index 0; test verifies new JSON first block | Model/static pass |
-| M15-A08 | Branch-tail target resolves to Repeat body end; exact title and 16px indent token are tested | Model/static pass; actual row geometry deferred |
-| M15-A09 | Ctrl+F target-after-selection path, panel Enter activation, and non-drag insertion are wired and model-tested | Static/model pass; real Tab/arrow/Enter sequence deferred |
-| M15-A10 | Empty search renders suggestion text and a clear-search action without closing the panel | Static pass; real clearing/input deferred |
-| M15-A11 | Script/data searches produce the M3/M4 unavailable message and no activatable item | Model/static pass |
-| M15-A12 | Templates tab is enabled only for a completely blank rule; disabled tab style uses 45% opacity and tooltip | Static pass; visual opacity/tooltip deferred |
-| M15-A13 | USB template has trigger + 2 blocks, naming rule is implemented, expansion resets, and status text reports application | Model/static pass; real focus/status rendering deferred |
-| M15-A14 | Existing rules start fully collapsed; collapsed cards use the 40px token | Model/headless pass; UIA BoundingRectangle deferred |
-| M15-A15 | Header click/Enter toggle is isolated from the parameter area; expansion state is in memory only | Static/model pass; real pointer/key input deferred |
-| M15-A16 | New editor/model starts collapsed; serialized rule contains no expanded-state field | Automated pass |
-| M15-A17 | Container and child state are modeled separately; collapsed container hides the child sequence and retains child count | Model/static pass; visual row height deferred |
-| M15-A18 | Ten-block formula is 542px against 632px available; 10 rows + trigger + add row are laid out without marker height | Static/headless layout pass; real scrolling deferred |
-| M15-A19 | Tokens are 40/6/20/10/12/32; cards, chips, padding, and fields use them | Static pass; real UIA measurement deferred |
-| M15-A20 | Main XAML/code contains no template-card host; secondary empty-state link opens a blank editor on the Templates tab | Static/headless pass |
-| M15-A21 | Controller test deletes the last rule and confirms reload is empty | Automated pass |
-| M15-A22 | Panel stores its opener and schedules focus to it on close | Static pass; real focus-return deferred |
-| M15-A23 | DIP layout logic and horizontal-scroll suppression are present | Static pass; actual 150%/200% rendering deferred |
-| M15-A24 | Unit test verifies collapsed/expanded names, container count, and panel item “name, category” names | Unit/static pass; real UIA tree deferred |
-| M15-A25 | Blank editor has exactly one NoWrap guidance line and no guide/tour window | Automated/static pass |
-| M15-A26 | Trigger row opens trigger tab; same-type parameter preservation and different-type reset are explicit | Model/static pass; real panel interaction deferred |
-| M15-A27 | 1024/900 layouts use two columns, no main/editor horizontal scrolling, and MaxWidth constraints | Static/headless pass; real clipping/scrollbars deferred |
-| M15-A28 | No main-screen template cards; template list is constructed only in the add-panel Templates tab | Static pass |
-| M15-A29 | History filter/status/duration model tested; records use 64px and steps 36px; visible history text uses TextSecondary for contrast | Model/static pass; real row geometry/contrast tooling deferred |
-| M15-A30 | Column-count helper returns 3 for 1180 content and 2 for 1024/900 content; cards use 146px minimum, radius 14, one shadow, hover border/shadow | Static/headless pass; actual hover/render measurements deferred |
-| M15-A31 | Scrim `#570F172A`; chip-only parameter opener; stateful UIA names/IDs; 12px panel padding; 4px spacing; first-field and Esc-chip focus paths; selected row remains 40px | Static/headless contract pass; real Tab/Enter/Space/focus/row geometry deferred |
+| A32 | 40/64 constants; adaptive panel test renders wrapping at 64 with second row Y=40 inside a 48px indent; complete Notify parameters provide three chips | Exact 900x600 UIA geometry, hover jump, long-tooltip behavior |
+| A33 | Multiline controls use `MinHeight=32`, `MaxHeight=96`, Wrap, vertical Auto; parameter scroller max 360 | Typing 500 characters and observing internal scroll/caret |
+| A34 | Parameter max 360 and block max 424 constants and static bounds | Four 96px fields visual measurement |
+| A35 | Trigger row XAML 40/64; container/block share adaptive builder and 16px sequence indent | Real overlap/chevron/child geometry |
+| A36 | Editor/root horizontal scrolling disabled; action reserve 48; internal parameter scrolling | 900x600 clipping measurement |
+| A37 | Drag freeze method and drop rebuild; no height animation; drag ghost 60%/1.01 | Real hover/drag row-height sampling |
+| A38 | 40/64 DIP constants; UIA names include index/depth/collapse state; chips visual 20 with 32 target floor | Actual DPI, hit targets, focus stability |
+| A39 | Twelve semantic styles and cross-window rule/time/pill tokens | Screenshot/font metric comparison |
+| A40 | Exact muted #68707E and success #0F7A52; contrast values frozen | Independent pixel/contrast measurement |
+| A41 | Empty max width 420; dialog paragraph max width 520 and wrapping | Screenshot line-length count |
+| A42 | Single-line ellipsis and full tooltip in main, history, toolbar, block name; no two-line name implementation | Real 200-character rendering |
+| A43 | Exact six-family chain; 64/56 right-aligned columns; no font files | DPI fallback and exact font selection |
+| A44 | Alt sibling/boundary/subtree/undo tests; field key ownership static check | Real Alt key and UIA speech |
+| A45 | Adjacent-container in/out, depth-five rejection, terminal rejection, one undo, automation notification | Real Ctrl key, drag-equivalence and UIA speech |
+| A46 | 100 realized headless blocks, non-virtualization static checks, real ScrollItemPattern peer, keyboard/search wiring | Real 100-rule geometry, ScrollIntoView rectangle, UIA key sequence |
+| A47 | Shared dimensions/state token assertions | Four-window pixel comparison |
+| A48 | Exact state colors and 120/80ms timings; reduced-motion zeros | Real color transition, focus modality, rectangle stability |
+| A49 | -1px card lift behavior and 120ms timing | Real hover shadow/neighbor stability |
+| A50 | +1px press behavior and 80/120ms timings | Real pointer press/release |
+| A51 | 140/120ms chip timing, one panel, row-height invariant, Esc return | Real focus and timing recording |
+| A52 | 34% scrim, 180/120ms plus-panel transition, focus return | Real focus-return and no-flash observation |
+| A53 | 480x40 toast, 24px offset, 2.6s dwell, 160/120ms, hit-test false | Real timing/non-blocking observation |
+| A54 | Ghost 60%/1.01, source 40%, 3px line, dashed 2px outline, frozen heights | Real drag and cursor observation |
+| A55 | 8px scrollbar, frozen thumb colors, 32px minimum | Real 100-block scroll behavior |
+| A56 | 250x160 static empty illustration, 120px vertical margins, no template cards | Real empty-state rendering |
+| A57 | 160ms pill timing and error border/icon/text structure | Real crossfade and focused-error ring |
 
-## Automated verification
+## Offscreen rc3 captures
+
+The product exposes a no-window capture mode:
+
+```powershell
+$repo = (Resolve-Path '.').Path
+$commit = (git -C $repo rev-parse HEAD).Trim()
+$exe = Join-Path $repo 'dist\CustomTrigger-m15-rc3\CustomTrigger.exe'
+$out = Join-Path $repo 'dist\CustomTrigger-m15-rc3\captures'
+$process = Start-Process -FilePath $exe `
+  -ArgumentList @('--capture', $out, '--capture-commit', $commit) `
+  -Wait -PassThru -WindowStyle Hidden
+if ($process.ExitCode -ne 0) {
+  throw "Capture failed; inspect $out\capture-failed.txt"
+}
+```
+
+The command never calls `Show`, never sends mouse/keyboard input, and uses a
+deterministic bundled fixture rather than live rules, history, clocks, logs, or
+paths. It forces the reduced-motion/final-state path so the PNG is stable. It
+also renders at a fixed 96 DPI without live animations.
+
+Required files:
+
+| File | Surface | Render size |
+|---|---|---|
+| `01-main.png` | Main window, exactly three fixed rules | 1180x760 |
+| `02-empty.png` | Empty state | 1180x760 |
+| `03-editor-collapsed.png` | Editor with fixed blocks collapsed | 1180x760 |
+| `04-editor-expanded.png` | Editor with one expanded parameter panel | 1180x760 |
+| `05-plus-panel.png` | + panel, Blocks tab, fixed “等待” result | 1180x760 |
+| `06-history.png` | History, fixed all/7-day filter and reference time | 1024x720 |
+| `07-dialog.png` | Deterministic delete dialog surface | 640x400 |
+| `08-toast.png` | Editor with deterministic insertion toast | 1180x760 |
+
+Each PNG has a same-basename `.txt` containing render size, 96 DPI, build
+commit, fixture id/hash, and `mode=offscreen-render-target-bitmap`.
+
+Two runs with the same executable, fixture, size, and commit produced identical
+SHA-256 values for all eight PNGs in the reproducibility check.
+
+### Capture limitations
+
+`RenderTargetBitmap` does not prove live UIA focus/action, pointer hover/press,
+animation timing, native window chrome, monitor DPI migration, text fallback
+after a missing Windows font, live drag hit-testing, OS drawing effects, or
+motion under the user’s actual system setting. It renders a deterministic final
+state with reduced motion and cannot replace the foreground batch.
+
+The frozen design keeps dark/high-contrast states in the later B stage, so they
+are intentionally not represented in rc3 captures.
+
+## Automated evidence
 
 Commands:
 
 ```powershell
 dotnet build CustomTrigger.slnx -c Release
 dotnet run --project tests/CustomTrigger.Tests/CustomTrigger.Tests.csproj -c Release --no-build -- --headless
-./scripts/verify-m15-static.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-m15-static.ps1
 ```
 
-PerMonitorV2 admission verification on 2026-12-06 (Asia/Shanghai):
+Final pre-package results:
 
-- Admission head: `9a0a3806116b3c815fc4ba4b07fc312a35944f6f`.
-- Previous evidence head: `ed523b7ada11bef8c96ab1e3c7ca69b8533a95e4`.
-- Changes from `ed523b7` to the admission head are
-  `src/CustomTrigger/CustomTrigger.csproj`, `src/CustomTrigger/app.manifest`,
-  `tests/CustomTrigger.Tests/M15ManifestTests.cs`,
-  `tests/CustomTrigger.Tests/Program.cs`, and `M15-VERIFICATION.md`; no
-  application `.cs` or `.xaml` source changed.
-- `dotnet build CustomTrigger.slnx -c Release`: 0 warnings, 0 errors.
-- Complete allowed headless/unit/DLL suite: 72 passed, 0 failed, 1 deferred
-  foreground WPF smoke.
-- The built-EXE `RT_MANIFEST` regression passed and observed
-  `<dpiAware>true/pm</dpiAware>` and
-  `<dpiAwareness>PerMonitorV2</dpiAwareness>`.
-- `scripts/verify-m15-static.ps1`: 0 failed checks; evidence is written to
+- Release build: 0 warnings, 0 errors.
+- Headless/unit/DLL suite: **77 passed, 0 failed, 1 deferred foreground smoke**.
+- Static verifier: **0 failed checks**, evidence in
   `evidence/m15-static-verification.txt`.
-- At the admission head, the `dist/CustomTrigger-m15-rc2` EXE matched the
-  Release build output byte for byte. Its EXE SHA-256 is:
-  `64410f9193eb1a2ae3e0c0034323df2d8e0546952acf71c4c7ff1143fbc82346`.
-- The managed DLL and package-manifest hashes are not embedded here because
-  this report is itself packaged and a final package-manifest hash would be
-  self-referential. Published final candidate hashes are recorded in the
-  package's `SHA256SUMS.txt` and the delivery summary.
+- Built EXE manifest regression: PerMonitorV2 and `dpiAware=true/pm` observed.
+- No application launch, shown WPF window, foreground smoke, mouse/keyboard
+  injection, or real DPI observation was performed.
 
-## Deferred Reviewer checks
+## Prior package protection snapshot
 
-The following checks require real input, foreground rendering, UIA focus/click
-automation, DPI observation, or visual measurement and are intentionally deferred:
+These aggregate hashes were taken before rc3 publication. Aggregates hash a
+sorted manifest of every file's SHA-256 and relative path.
 
-1. 40±1px trigger row, collapsed block row, expanded header, history record, and history step heights.
-2. Exact 1px/2px borders, radius 10/14/16, single-layer shadows, hover states, and mockup fidelity.
-3. Actual UIA tree shape, dialog role, automation names, automation IDs, and BoundingRectangle dimensions.
-4. Focus return after panel Esc/cancel/overlay close for row plus, trigger plus, Ctrl+F source, and trigger chip.
-5. Actual Tab/Shift+Tab order, chip Enter/Space activation, panel arrows/Enter, focus trap, IME search, and Ctrl+F placement.
-6. Ten blocks without unintended scrolling and 100-block scrolling/performance.
-7. Actual 1024×720 and 900×600 clipping/scrollbar behavior.
-8. Actual 150% and 200% DPI behavior.
-9. Real drag reorder, drag into/out of containers, invalid drop, drag-out deletion, and keyboard ordering.
-10. Real history filtering, expansion/collapse, text contrast, and 1024/900 layout.
-11. Real rule-card hover/grid-column behavior and main-window empty-state rendering.
-12. Template-tab disabled opacity/tooltip and first-field focus after chip activation.
-13. Font metrics, full text wrapping/trimming, and all remaining screenshot fidelity.
+| Package | Files | Aggregate SHA-256 |
+|---|---:|---|
+| `CustomTrigger-m1` | 479 | `ff545346b4465506b1d8fcdc298616fc35e865617641359e210fc7b652d8ae09` |
+| `CustomTrigger-m1-fix` | 480 | `3124dabb8536b50c3bd23eb834d1dbc8d34c788a73681e61e43e22e65345306a` |
+| `CustomTrigger-m1-rc` | 477 | `706790e5818f39e66dc466248d5fc909d38a533a82a0611eabac40cba5179f65` |
+| `CustomTrigger-m1-rc2` | 477 | `ecc594bae24024da2d903b926b32e1b445777a8e535c464b6018f1f385bf13eb` |
+| `CustomTrigger-m15-rc` | 481 | `ace9fb56bd10d4b6b32be21d80cf59c2b3fc829b029183572ba25e5384378859` |
+| `CustomTrigger-m15-rc2` | 480 | `ee087b26da98272ecf54b39d4ca3802c30b3bd7a09fe3a9688d711b6d468980e` |
+| `release-v1.1.0-M1` | 3 | `a9fc947457090db41d6f2ce9ec0107fe3ba3953dca6d49baa32f07a0286a5ad4` |
+
+## Deferred foreground checks
+
+1. Exact collapsed and expanded row heights, trigger height, container height,
+   card height, history row/step height, and radius/border measurements.
+2. Hover stability and BoundingRectangle invariance; all four-state color
+   transitions; real focus-visible only from keyboard.
+3. Real Alt/Ctrl keyboard ordering, native key routing from fields/chips/buttons,
+   UIA position speech, drag equivalence, focus retention, and undo behavior.
+4. Real 100-rule and 100-block geometry, keyboard traversal, focus at block 100,
+   `ScrollIntoView`, finite BoundingRectangle, scroll performance, and frame loss.
+5. Real `ScrollItemPattern` behavior through Windows UI Automation and live UIA
+   tree role/name confirmation.
+6. Real 150%/200% DPI, monitor changes, font fallback after missing-font
+   simulation, hit targets, clipping, and pixel alignment.
+7. Real mouse drag in/out/delete/cancel, forbidden cursor, ghost/source opacity,
+   dashed container feedback, and frozen height sampling.
+8. Real hover/press/pill/chip/panel/toast timing, toast non-blocking behavior,
+   reduced-motion system setting, plus-panel focus return, and no white flash.
+9. Real gradient, shadow, scrollbar thumb, empty-state whitespace, screenshot
+   line-length, exact contrast, and RC3-AUDIT per-window comparison.
 
 ## Candidate
 
-Candidate directory: `dist/CustomTrigger-m15-rc2`
+The candidate is published only from the final committed implementation:
 
-The candidate is published only after this report and all source/tests are committed.
-Its EXE SHA-256, managed DLL SHA-256, sorted full-package manifest SHA-256, and package
-manifest file are reported in the delivery summary. The candidate contains a generated
-`SHA256SUMS.txt` for direct file verification.
+`dist/CustomTrigger-m15-rc3`
+
+The package contains the eight PNG/TXT capture pairs under `captures/`, a sorted
+package manifest, `SHA256SUMS.txt`, and no font files. The final commit and
+artifact hashes are reported in the worker handoff; the report cannot embed its
+own commit hash without changing that commit.

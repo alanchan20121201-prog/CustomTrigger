@@ -6,6 +6,7 @@ using System.Windows.Media;
 using CustomTrigger.Editing;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
+using CustomTrigger.UI;
 using MediaColor = System.Windows.Media.Color;
 
 namespace CustomTrigger;
@@ -14,6 +15,7 @@ public partial class HistoryWindow : Window
 {
     private readonly AppController _controller;
     private IReadOnlyList<RunRecord> _records = [];
+    private DateTimeOffset _referenceNow = DateTimeOffset.Now;
     private bool _ready;
 
     public HistoryWindow(AppController controller)
@@ -71,7 +73,7 @@ public partial class HistoryWindow : Window
         int? days = (RangeCombo.SelectedItem as ComboBoxItem)?.Tag as int?;
         string? ruleId = (RuleFilterCombo.SelectedItem as ComboBoxItem)?.Tag as string;
         List<RunRecord> visible = HistoryViewLogic.Filter(
-            _records, filter, days, ruleId, DateTimeOffset.Now).ToList();
+            _records, filter, days, ruleId, _referenceNow).ToList();
 
         DateTime? lastDate = null;
         foreach (RunRecord record in visible)
@@ -104,26 +106,26 @@ public partial class HistoryWindow : Window
         }
 
         (int today, int success, int failure) =
-            HistoryViewLogic.TodaySummary(_records, DateTimeOffset.Now);
+            HistoryViewLogic.TodaySummary(_records, _referenceNow);
         HeaderSummaryText.Text = $"今天 {today} 次 · {success} 成功 · {failure} 失敗";
         SummaryText.Text = $"顯示 {visible.Count} 筆 · 保留 {_controller.Settings.LogRetentionDays} 天";
     }
 
-    private static FrameworkElement DayLabel(DateTime? date)
+    private FrameworkElement DayLabel(DateTime? date)
     {
+        DateTime referenceToday = _referenceNow.LocalDateTime.Date;
         string text = date switch
         {
             null => "時間戳關閉",
-            DateTime value when value.Date == DateTime.Today => "今天",
-            DateTime value when value.Date == DateTime.Today.AddDays(-1) => "昨天",
+            DateTime value when value.Date == referenceToday => "今天",
+            DateTime value when value.Date == referenceToday.AddDays(-1) => "昨天",
             DateTime value => value.ToString("yyyy-MM-dd")
         };
         return new TextBlock
         {
             Text = text,
-            FontSize = 12,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(MediaColor.FromRgb(138, 147, 163)),
+            Style = (Style)FindResource("TextLabelStyle"),
+            Foreground = (Brush)FindResource("TextMutedBrush"),
             Margin = new Thickness(2, 12, 0, 8)
         };
     }
@@ -147,6 +149,7 @@ public partial class HistoryWindow : Window
 
         Button header = new()
         {
+            Style = (Style)FindResource("ListRowButton"),
             Height = M15DesignSystem.HistoryRowHeight,
             MinWidth = 0,
             Padding = new Thickness(16, 0, 16, 0),
@@ -157,8 +160,14 @@ public partial class HistoryWindow : Window
         Grid row = new();
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
         row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
+        row.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(M15DesignSystem.DurationColumnWidth)
+        });
+        row.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(M15DesignSystem.TimeColumnWidth)
+        });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
         Border tile = new()
@@ -187,8 +196,9 @@ public partial class HistoryWindow : Window
         main.Children.Add(new TextBlock
         {
             Text = record.RuleName,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
+            Style = (Style)FindResource("TextRuleStyle"),
+            TextWrapping = TextWrapping.NoWrap,
+            ToolTip = record.RuleName,
             TextTrimming = TextTrimming.CharacterEllipsis
         });
         main.Children.Add(new TextBlock
@@ -204,8 +214,9 @@ public partial class HistoryWindow : Window
         TextBlock duration = new()
         {
             Text = DurationText(HistoryViewLogic.TotalDurationMs(record)),
-            FontSize = 12,
+            Style = (Style)FindResource("TextCaptionStyle"),
             Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            TextAlignment = TextAlignment.Right,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 12, 0)
@@ -215,8 +226,9 @@ public partial class HistoryWindow : Window
         TextBlock time = new()
         {
             Text = record.Ts?.ToLocalTime().ToString("HH:mm") ?? "—",
-            FontSize = 12,
+            Style = (Style)FindResource("TextCaptionStyle"),
             Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            TextAlignment = TextAlignment.Right,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 12, 0)
@@ -235,6 +247,10 @@ public partial class HistoryWindow : Window
                 Foreground = statusBrush
             }
         };
+        pill.Opacity = 0;
+        pill.Loaded += (_, _) =>
+            MotionPreferences.AnimateOpacity(pill, 0, 1,
+                MotionPreferences.Timings.StatusChange);
         Grid.SetColumn(pill, 4);
         row.Children.Add(pill);
         TextBlock chevron = new()
@@ -398,6 +414,16 @@ public partial class HistoryWindow : Window
         {
             Render();
         }
+    }
+
+    internal void PrepareCaptureState(IReadOnlyList<RunRecord> records,
+        DateTimeOffset referenceNow)
+    {
+        _records = records;
+        _referenceNow = referenceNow;
+        LogPathText.Text = "fixture://rc3/history.jsonl";
+        _ready = true;
+        Render();
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
