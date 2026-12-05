@@ -1249,6 +1249,7 @@ public partial class RuleEditorWindow : Window
         _lastTraceDetail = null;
         _dragCommitted = false;
         DragOverlay.Visibility = Visibility.Collapsed;
+        SetInvalidDragCursor(false);
     }
 
     private void TraceFeedback(BlockDropTarget? target, string? detail)
@@ -1324,6 +1325,7 @@ public partial class RuleEditorWindow : Window
 
     private void UpdateDropFeedback(BlockDropTarget? target, string? invalidReason)
     {
+        SetInvalidDragCursor(invalidReason is not null);
         foreach (MarkerInfo marker in _markers)
         {
             marker.Line.Visibility = target is not null &&
@@ -1344,6 +1346,18 @@ public partial class RuleEditorWindow : Window
         if (invalidReason is not null)
         {
             DragOverlayText.Text = invalidReason;
+        }
+    }
+
+    private static void SetInvalidDragCursor(bool invalid)
+    {
+        if (invalid)
+        {
+            Mouse.OverrideCursor = WpfCursors.No;
+        }
+        else if (ReferenceEquals(Mouse.OverrideCursor, WpfCursors.No))
+        {
+            Mouse.OverrideCursor = null;
         }
     }
 

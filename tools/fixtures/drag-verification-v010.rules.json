@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 3,
+  "version": 3,
+  "rules": [
+    {
+      "id": "r_drag_v010",
+      "name": "Drag verification V010",
+      "icon": "bolt",
+      "enabled": true,
+      "trigger": {
+        "type": "usb",
+        "params": {
+          "volumeLabel": "",
+          "driveLetter": ""
+        },
+        "cooldownSeconds": 30
+      },
+      "blocks": [
+        {
+          "id": "invalid_container",
+          "type": "repeat",
+          "params": {
+            "count": 2
+          },
+          "onError": "stop",
+          "confirm": null,
+          "body": [],
+          "then": [],
+          "elseIf": [],
+          "else": [],
+          "branches": []
+        },
+        {
+          "id": "invalid_source",
+          "type": "power",
+          "params": {
+            "mode": "shutdown",
+            "delaySeconds": 0
+          },
+          "onError": "stop",
+          "confirm": null,
+          "body": [],
+          "then": [],
+          "elseIf": [],
+          "else": [],
+          "branches": []
+        }
+      ],
+      "createdAt": "2026-12-06T00:00:00+08:00",
+      "updatedAt": "2026-12-06T00:00:00+08:00",
+      "lastRunAt": null,
+      "lastResult": null
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 3,
+  "version": 3,
+  "rules": [
+    {
+      "id": "r_drag_v003",
+      "name": "Drag verification V003",
+      "icon": "bolt",
+      "enabled": true,
+      "trigger": {
+        "type": "usb",
+        "params": {
+          "volumeLabel": "",
+          "driveLetter": ""
+        },
+        "cooldownSeconds": 30
+      },
+      "blocks": [
+        {
+          "id": "depth_0",
+          "type": "repeat",
+          "params": {
+            "count": 1
+          },
+          "onError": "stop",
+          "confirm": null,
+          "body": [
+            {
+              "id": "depth_1",
+              "type": "repeat",
+              "params": {
+                "count": 1
+              },
+              "onError": "stop",
+              "confirm": null,
+              "body": [
+                {
+                  "id": "depth_2",
+                  "type": "repeat",
+                  "params": {
+                    "count": 1
+                  },
+                  "onError": "stop",
+                  "confirm": null,
+                  "body": [
+                    {
+                      "id": "depth_3",
+                      "type": "repeat",
+                      "params": {
+                        "count": 1
+                      },
+                      "onError": "stop",
+                      "confirm": null,
+                      "body": [
+                        {
+                          "id": "depth_4",
+                          "type": "repeat",
+                          "params": {
+                            "count": 1
+                          },
+                          "onError": "stop",
+                          "confirm": null,
+                          "body": [
+                            {
+                              "id": "depth_5",
+                              "type": "repeat",
+                              "params": {
+                                "count": 1
+                              },
+                              "onError": "stop",
+                              "confirm": null,
+                              "body": [],
+                              "then": [],
+                              "elseIf": [],
+                              "else": [],
+                              "branches": []
+                            }
+                          ],
+                          "then": [],
+                          "elseIf": [],
+                          "else": [],
+                          "branches": []
+                        }
+                      ],
+                      "then": [],
+                      "elseIf": [],
+                      "else": [],
+                      "branches": []
+                    }
+                  ],
+                  "then": [],
+                  "elseIf": [],
+                  "else": [],
+                  "branches": []
+                }
+              ],
+              "then": [],
+              "elseIf": [],
+              "else": [],
+              "branches": []
+            }
+          ],
+          "then": [],
+          "elseIf": [],
+          "else": [],
+          "branches": []
+        },
+        {
+          "id": "depth_6_candidate",
+          "type": "notify",
+          "params": {
+            "title": "Rejected depth-six candidate",
+            "body": "must not be inserted"
+          },
+          "onError": "stop",
+          "confirm": null,
+          "body": [],
+          "then": [],
+          "elseIf": [],
+          "else": [],
+          "branches": []
+        }
+      ],
+      "createdAt": "2026-12-06T00:00:00+08:00",
+      "updatedAt": "2026-12-06T00:00:00+08:00",
+      "lastRunAt": null,
+      "lastResult": null
+    }
+  ]
+}

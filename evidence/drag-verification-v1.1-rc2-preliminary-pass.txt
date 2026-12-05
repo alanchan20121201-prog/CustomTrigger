@@ -1,0 +1,584 @@
+﻿[    148.8 ms] DPI: SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2); GetDpiForWindow supports live per-window scale.
+[    160.8 ms] RUN_TIMESTAMP: 2026-12-06T00:34:02.4224078+08:00
+[    248.1 ms] fixture V001: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification.rules.json; sha256=0734943026520207E2A86AFA14C75FDC996E8BE053C5F924527C9CBFDB7DA85D
+[    250.5 ms] fixture V002: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification-v002.rules.json; sha256=2048BF974915D4425111FEED2114C32438E649D2803769530C487EBB629A6616
+[    253.1 ms] fixture V003: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification-v003.rules.json; sha256=B3C1BAB93657CE271167FB7A6396B079A79DDC90869750A20D7411EFE43C7EC1
+[    255.0 ms] fixture V004: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification-v004.rules.json; sha256=DA1553F310FCDD017F5E2758DDC72537AC6DB8F2C58603404E5DDC0F63DF86CB
+[    257.1 ms] fixture V010: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification-v010.rules.json; sha256=2C9BFCC8A11DA91A2D1E2D89F562685BBAC9F5CA4FE045DFD30FEF82CC9393D4
+[    257.2 ms] EXE: C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\dist\CustomTrigger-m1-rc2\CustomTrigger.exe
+[    259.6 ms] exe_sha256: E6EECCFB00ED682333352310A714B4C5B9DB60082282F4A6D4A6C5FB0983BF1B
+[    268.0 ms] conflicting_processes: none; PASS
+[    271.4 ms] CHECK ORDER: V-001,V-002,V-003,V-004-delete,V-004-escape,V-010
+[    276.1 ms] V-001: BEGIN foreground drag reorder
+[    368.7 ms] SESSION V001: fixture=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification.rules.json
+[    370.1 ms] SESSION V001: fixture_sha256=0734943026520207E2A86AFA14C75FDC996E8BE053C5F924527C9CBFDB7DA85D
+[    370.2 ms] SESSION V001: isolated_config=C:\Users\alanc\AppData\Local\Temp\verify-drag-4063b6a939ae48e3ab9b79413427cd00
+[    374.5 ms] STATE before_V001: {"rule_id":"r_drag_verification","block_count":3,"root_ids":["drag_first","drag_second","drag_container"],"repeat_body_ids":[]}
+[    374.6 ms] STATE before_V001: rules_path=C:\Users\alanc\AppData\Local\Temp\verify-drag-4063b6a939ae48e3ab9b79413427cd00\rules.json; rules[0].id=r_drag_verification
+[    375.3 ms] STATE before_V001: root[0]; depth=0; id=drag_first; type=notify; child_slots=0; params={"title":"First block","body":"payload-first"}
+[    375.4 ms] STATE before_V001: root[1]; depth=0; id=drag_second; type=wait; child_slots=0; params={"seconds":2}
+[    375.5 ms] STATE before_V001: root[2]; depth=0; id=drag_container; type=repeat; child_slots=0; params={"count":2}
+[    375.5 ms] launch V001: foreground candidate; args=--config 'C:\Users\alanc\AppData\Local\Temp\verify-drag-4063b6a939ae48e3ab9b79413427cd00'
+[    438.0 ms] launch V001: pid=4136; process='CustomTrigger'
+[    443.3 ms] wait begin: main window 'CustomTrigger' for V001 (timeout 30s)
+[  1,422.3 ms] wait end: main window 'CustomTrigger' for V001; PASS
+[  1,507.8 ms] main_V001: hwnd=0x490B24; title='CustomTrigger'; dpi=96; scale=1.0000
+[  1,513.7 ms] main_V001.window_rect: left=400,top=220,right=1520,bottom=980,w=1120,h=760
+[  1,517.0 ms] main_V001.client_rect: left=0,top=0,right=1104,bottom=721,w=1104,h=721; origin=(408,251); size=1104x721
+[  1,519.2 ms] main_V001.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[  1,519.8 ms] process V001: pid=4136; title='CustomTrigger'; hwnd=0x490B24
+[  2,401.2 ms] wait begin: main-window RulesItems control (timeout 30s)
+[  2,419.8 ms] wait end: main-window RulesItems control; PASS
+[  2,420.1 ms] wait begin: rule title 'Drag verification' in RulesItems (timeout 30s)
+[  2,429.3 ms] wait end: rule title 'Drag verification' in RulesItems; PASS
+[  2,443.9 ms] rule_title_target: type=ControlType.Text; name='Drag verification'; automation_id=''; class='TextBlock'; offscreen=False; rect=x=455.0,y=475.0,w=292.0,h=24.0
+[  2,466.4 ms] rule_overflow_button: type=ControlType.Button; name='⋯'; automation_id=''; class='Button'; offscreen=False; rect=x=706.0,y=573.0,w=37.0,h=33.0
+[  2,500.3 ms] wait begin: rule context menu open (250 ms)
+[  2,754.2 ms] wait end: rule context menu open
+[  2,754.3 ms] wait begin: candidate-owned rule context menu (timeout 30s)
+[  3,293.0 ms] wait end: candidate-owned rule context menu; PASS
+[  3,295.3 ms] rule_edit_menu: type=ControlType.MenuItem; name='編輯'; automation_id=''; class='MenuItem'; offscreen=False; rect=x=196.0,y=354.0,w=109.0,h=22.0
+[  3,304.5 ms] wait begin: editor transition after rule edit menu (300 ms)
+[  3,624.4 ms] wait end: editor transition after rule edit menu
+[  3,624.7 ms] wait begin: rule editor window (timeout 30s)
+[  4,276.0 ms] wait end: rule editor window; PASS
+[  4,276.3 ms] wait begin: editor CanvasScroller (timeout 30s)
+[  4,320.5 ms] wait end: editor CanvasScroller; PASS
+[  4,341.4 ms] wait begin: maximize editor for stable live geometry (250 ms)
+[  4,597.1 ms] wait end: maximize editor for stable live geometry
+[  4,600.8 ms] editor_V001: hwnd=0x3110CC; title='編輯積木捷徑'; dpi=96; scale=1.0000
+[  4,600.8 ms] editor_V001.window_rect: left=-8,top=-8,right=1928,bottom=1208,w=1936,h=1216
+[  4,600.9 ms] editor_V001.client_rect: left=0,top=0,right=1920,bottom=1177,w=1920,h=1177; origin=(0,23); size=1920x1177
+[  4,601.0 ms] editor_V001.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[  4,601.2 ms] editor V001: pid=4136; title='編輯積木捷徑'; hwnd=0x3110CC
+[  4,635.8 ms] canvas_scroller: type=ControlType.Pane; name=''; automation_id='CanvasScroller'; class='ScrollViewer'; offscreen=False; rect=x=334.0,y=422.0,w=1,551.0,h=647.0
+[  4,650.7 ms] wait begin: scroll editor canvas to top (150 ms)
+[  4,813.5 ms] wait end: scroll editor canvas to top
+[  5,062.0 ms] collapse block 0: summary: type=ControlType.Button; name='參數摘要：通知：First block'; automation_id=''; class='Button'; offscreen=False; rect=x=350.0,y=483.0,w=111.0,h=25.0
+[  5,105.8 ms] wait begin: block 0 collapse and canvas rebuild (250 ms)
+[  5,359.8 ms] wait end: block 0 collapse and canvas rebuild
+[  5,597.0 ms] collapse block 1: summary: type=ControlType.Button; name='參數摘要：等待 2 秒'; automation_id=''; class='Button'; offscreen=False; rect=x=349.0,y=582.0,w=67.0,h=26.0
+[  5,633.6 ms] wait begin: block 1 collapse and canvas rebuild (250 ms)
+[  5,890.7 ms] wait end: block 1 collapse and canvas rebuild
+[  6,127.0 ms] DRAG V-001: wait upward to root slot 1: source: type=ControlType.Button; name='拖曳 等待'; automation_id=''; class='Button'; offscreen=False; rect=x=354.0,y=551.0,w=27.0,h=19.0
+[  6,128.8 ms] DRAG V-001: wait upward to root slot 1: target: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=338.0,y=427.0,w=20.0,h=14.0
+[  6,310.2 ms] foreground: drag V-001: wait upward to root slot 1; hwnd=0x3110CC; PASS
+[  6,370.3 ms] mouse_hover: target=V-001: wait upward to root slot 1; screen=(367.5,560.5); client_offset_px=(367.5,537.5); client_offset_dip=(367.50,537.50); absolute=(12550,30636); flags=0xC001; cursor=(367,560); cursor_handle=0x1001F; forbidden_cursor=False
+[  6,373.4 ms] wait begin: hover settle before grab (150 ms)
+[  6,526.1 ms] wait end: hover settle before grab
+[  6,532.2 ms] mouse_down: target=V-001: wait upward to root slot 1; screen=(367.5,560.5); client_offset_px=(367.5,537.5); client_offset_dip=(367.50,537.50); absolute=(12550,30636); flags=0xC003; cursor=(367,560); cursor_handle=0x1001F; forbidden_cursor=False
+[  6,532.3 ms] wait begin: drag press settle (80 ms)
+[  6,635.9 ms] wait end: drag press settle
+[  6,641.1 ms] mouse_move: target=V-001: wait upward to root slot 1; screen=(373.5,562.5); client_offset_px=(373.5,539.5); client_offset_dip=(373.50,539.50); absolute=(12755,30745); flags=0xC001; cursor=(373,562); cursor_handle=0x1001F; forbidden_cursor=False
+[  6,641.4 ms] wait begin: drag threshold settle (100 ms)
+[  6,745.9 ms] wait end: drag threshold settle
+[  6,749.3 ms] wait begin: V-001 current root marker after grab (timeout 30s)
+[  6,839.3 ms] wait end: V-001 current root marker after grab; PASS
+[  6,841.9 ms] DRAG V-001: wait upward to root slot 1: target_after_grab: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=338.0,y=427.0,w=20.0,h=14.0
+[  6,843.1 ms] DRAG V-001: wait upward to root slot 1: source_client_dip=(367.50,537.50); target_client_dip=(348.00,411.00); target_client_delta_dip=(-19.50,-126.50)
+[  6,845.8 ms] mouse_move: target=V-001: wait upward to root slot 1; screen=(367.1,530.4); client_offset_px=(367.1,507.4); client_offset_dip=(367.13,507.38); absolute=(12538,28989); flags=0xC001; cursor=(367,530); cursor_handle=0x1001F; forbidden_cursor=False
+[  6,845.9 ms] wait begin: drag path 25% settle (85 ms)
+[  6,949.0 ms] wait end: drag path 25% settle
+[  6,950.9 ms] mouse_move: target=V-001: wait upward to root slot 1; screen=(360.8,498.3); client_offset_px=(360.8,475.3); client_offset_dip=(360.75,475.25); absolute=(12320,27233); flags=0xC001; cursor=(360,498); cursor_handle=0x1001F; forbidden_cursor=False
+[  6,951.3 ms] wait begin: drag path 50% settle (85 ms)
+[  7,045.3 ms] wait end: drag path 50% settle
+[  7,046.8 ms] mouse_move: target=V-001: wait upward to root slot 1; screen=(354.4,466.1); client_offset_px=(354.4,443.1); client_offset_dip=(354.38,443.13); absolute=(12102,25477); flags=0xC001; cursor=(354,466); cursor_handle=0x1001F; forbidden_cursor=False
+[  7,047.0 ms] wait begin: drag path 75% settle (85 ms)
+[  7,139.3 ms] wait end: drag path 75% settle
+[  7,140.9 ms] mouse_move: target=V-001: wait upward to root slot 1; screen=(348.0,434.0); client_offset_px=(348.0,411.0); client_offset_dip=(348.00,411.00); absolute=(11884,23722); flags=0xC001; cursor=(348,434); cursor_handle=0x1001F; forbidden_cursor=False
+[  7,141.0 ms] wait begin: drop target settle (140 ms)
+[  7,293.9 ms] wait end: drop target settle
+[  7,302.0 ms] mouse_up: target=V-001: wait upward to root slot 1; screen=(348.0,434.0); client_offset_px=(348.0,411.0); client_offset_dip=(348.00,411.00); absolute=(11884,23722); flags=0xC005; cursor=(348,434); cursor_handle=0x1001F; forbidden_cursor=False
+[  7,302.3 ms] wait begin: drop commit settle (300 ms)
+[  7,622.6 ms] wait end: drop commit settle
+[  7,680.0 ms] save_button: type=ControlType.Button; name='儲存並啟用'; automation_id='SaveButton'; class='Button'; offscreen=False; rect=x=1,808.0,y=1,145.0,w=90.0,h=33.0
+[  7,685.9 ms] wait begin: save validation and atomic rules.json write (500 ms)
+[  8,188.1 ms] wait end: save validation and atomic rules.json write
+[  8,762.5 ms] V-001 before: root=[drag_first,drag_second,drag_container]; block_count=3
+[  8,762.6 ms] V-001 after: root=[drag_second,drag_first,drag_container]; block_count=3; expected=[drag_second,drag_first,drag_container]
+[  8,762.7 ms] V-001: PASS; elapsed=8,486.6 ms
+[  8,765.4 ms] cleanup: stopping owned app pid=4136
+[  8,874.4 ms] V-002: BEGIN foreground drag into Repeat.Body
+[  8,884.6 ms] SESSION V002: fixture=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification-v002.rules.json
+[  8,886.7 ms] SESSION V002: fixture_sha256=2048BF974915D4425111FEED2114C32438E649D2803769530C487EBB629A6616
+[  8,886.9 ms] SESSION V002: isolated_config=C:\Users\alanc\AppData\Local\Temp\verify-drag-39549ba88f8b48deb4a2f931d80b4a45
+[  8,887.4 ms] STATE before_V002: {"rule_id":"r_drag_v002","block_count":3,"root_ids":["drag_second","drag_container","drag_first"],"repeat_body_ids":[]}
+[  8,887.6 ms] STATE before_V002: rules_path=C:\Users\alanc\AppData\Local\Temp\verify-drag-39549ba88f8b48deb4a2f931d80b4a45\rules.json; rules[0].id=r_drag_v002
+[  8,887.8 ms] STATE before_V002: root[0]; depth=0; id=drag_second; type=wait; child_slots=0; params={"seconds":2}
+[  8,887.9 ms] STATE before_V002: root[1]; depth=0; id=drag_container; type=repeat; child_slots=0; params={"count":2}
+[  8,888.1 ms] STATE before_V002: root[2]; depth=0; id=drag_first; type=notify; child_slots=0; params={"title":"First block","body":"payload-first"}
+[  8,888.3 ms] launch V002: foreground candidate; args=--config 'C:\Users\alanc\AppData\Local\Temp\verify-drag-39549ba88f8b48deb4a2f931d80b4a45'
+[  8,914.8 ms] launch V002: pid=30192; process='CustomTrigger'
+[  8,915.2 ms] wait begin: main window 'CustomTrigger' for V002 (timeout 30s)
+[  9,800.6 ms] wait end: main window 'CustomTrigger' for V002; PASS
+[  9,802.6 ms] main_V002: hwnd=0xB00BB0; title='CustomTrigger'; dpi=96; scale=1.0000
+[  9,802.8 ms] main_V002.window_rect: left=400,top=220,right=1520,bottom=980,w=1120,h=760
+[  9,803.0 ms] main_V002.client_rect: left=0,top=0,right=1104,bottom=721,w=1104,h=721; origin=(408,251); size=1104x721
+[  9,803.3 ms] main_V002.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[  9,803.7 ms] process V002: pid=30192; title='CustomTrigger'; hwnd=0xB00BB0
+[ 10,280.6 ms] wait begin: main-window RulesItems control (timeout 30s)
+[ 10,297.0 ms] wait end: main-window RulesItems control; PASS
+[ 10,297.2 ms] wait begin: rule title 'Drag verification V002' in RulesItems (timeout 30s)
+[ 10,301.2 ms] wait end: rule title 'Drag verification V002' in RulesItems; PASS
+[ 10,303.9 ms] rule_title_target: type=ControlType.Text; name='Drag verification V002'; automation_id=''; class='TextBlock'; offscreen=False; rect=x=455.0,y=475.0,w=292.0,h=24.0
+[ 10,329.5 ms] rule_overflow_button: type=ControlType.Button; name='⋯'; automation_id=''; class='Button'; offscreen=False; rect=x=706.0,y=573.0,w=37.0,h=33.0
+[ 10,335.3 ms] wait begin: rule context menu open (250 ms)
+[ 10,591.5 ms] wait end: rule context menu open
+[ 10,591.6 ms] wait begin: candidate-owned rule context menu (timeout 30s)
+[ 11,142.4 ms] wait end: candidate-owned rule context menu; PASS
+[ 11,143.9 ms] rule_edit_menu: type=ControlType.MenuItem; name='編輯'; automation_id=''; class='MenuItem'; offscreen=False; rect=x=352.0,y=437.0,w=109.0,h=22.0
+[ 11,151.1 ms] wait begin: editor transition after rule edit menu (300 ms)
+[ 11,467.5 ms] wait end: editor transition after rule edit menu
+[ 11,467.8 ms] wait begin: rule editor window (timeout 30s)
+[ 12,045.2 ms] wait end: rule editor window; PASS
+[ 12,045.9 ms] wait begin: editor CanvasScroller (timeout 30s)
+[ 12,088.9 ms] wait end: editor CanvasScroller; PASS
+[ 12,102.7 ms] wait begin: maximize editor for stable live geometry (250 ms)
+[ 12,356.5 ms] wait end: maximize editor for stable live geometry
+[ 12,358.0 ms] editor_V002: hwnd=0x3A118A; title='編輯積木捷徑'; dpi=96; scale=1.0000
+[ 12,358.2 ms] editor_V002.window_rect: left=-8,top=-8,right=1928,bottom=1208,w=1936,h=1216
+[ 12,358.4 ms] editor_V002.client_rect: left=0,top=0,right=1920,bottom=1177,w=1920,h=1177; origin=(0,23); size=1920x1177
+[ 12,366.5 ms] editor_V002.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[ 12,367.7 ms] editor V002: pid=30192; title='編輯積木捷徑'; hwnd=0x3A118A
+[ 12,401.1 ms] canvas_scroller: type=ControlType.Pane; name=''; automation_id='CanvasScroller'; class='ScrollViewer'; offscreen=False; rect=x=334.0,y=422.0,w=1,551.0,h=647.0
+[ 12,418.2 ms] wait begin: scroll editor canvas to top (150 ms)
+[ 12,576.1 ms] wait end: scroll editor canvas to top
+[ 12,794.6 ms] collapse block 0: summary: type=ControlType.Button; name='參數摘要：等待 2 秒'; automation_id=''; class='Button'; offscreen=False; rect=x=350.0,y=483.0,w=67.0,h=25.0
+[ 12,805.4 ms] wait begin: block 0 collapse and canvas rebuild (250 ms)
+[ 13,059.7 ms] wait end: block 0 collapse and canvas rebuild
+[ 13,259.9 ms] collapse block 2: summary: type=ControlType.Button; name='參數摘要：通知：First block'; automation_id=''; class='Button'; offscreen=False; rect=x=349.0,y=848.0,w=111.0,h=25.0
+[ 13,296.7 ms] wait begin: block 2 collapse and canvas rebuild (250 ms)
+[ 13,561.0 ms] wait end: block 2 collapse and canvas rebuild
+[ 13,879.5 ms] DRAG V-002: notification into Repeat.Body: source: type=ControlType.Button; name='拖曳 系統匣通知'; automation_id=''; class='Button'; offscreen=False; rect=x=354.0,y=817.0,w=27.0,h=19.0
+[ 13,881.5 ms] DRAG V-002: notification into Repeat.Body: target: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=371.0,y=757.0,w=20.0,h=14.0
+[ 14,034.5 ms] foreground: drag V-002: notification into Repeat.Body; hwnd=0x3A118A; PASS
+[ 14,036.8 ms] mouse_hover: target=V-002: notification into Repeat.Body; screen=(367.5,826.5); client_offset_px=(367.5,803.5); client_offset_dip=(367.50,803.50); absolute=(12550,45175); flags=0xC001; cursor=(367,827); cursor_handle=0x1001F; forbidden_cursor=False
+[ 14,036.9 ms] wait begin: hover settle before grab (150 ms)
+[ 14,204.1 ms] wait end: hover settle before grab
+[ 14,212.7 ms] mouse_down: target=V-002: notification into Repeat.Body; screen=(367.5,826.5); client_offset_px=(367.5,803.5); client_offset_dip=(367.50,803.50); absolute=(12550,45175); flags=0xC003; cursor=(367,827); cursor_handle=0x1001F; forbidden_cursor=False
+[ 14,212.8 ms] wait begin: drag press settle (80 ms)
+[ 14,313.0 ms] wait end: drag press settle
+[ 14,314.6 ms] mouse_move: target=V-002: notification into Repeat.Body; screen=(373.5,828.5); client_offset_px=(373.5,805.5); client_offset_dip=(373.50,805.50); absolute=(12755,45284); flags=0xC001; cursor=(373,829); cursor_handle=0x1001F; forbidden_cursor=False
+[ 14,314.8 ms] wait begin: drag threshold settle (100 ms)
+[ 14,450.8 ms] wait end: drag threshold settle
+[ 14,453.3 ms] wait begin: V-002 current Repeat.Body marker after grab (timeout 30s)
+[ 14,586.0 ms] wait end: V-002 current Repeat.Body marker after grab; PASS
+[ 14,588.1 ms] DRAG V-002: notification into Repeat.Body: target_after_grab: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=371.0,y=757.0,w=20.0,h=14.0
+[ 14,589.0 ms] DRAG V-002: notification into Repeat.Body: source_client_dip=(367.50,803.50); target_client_dip=(381.00,741.00); target_client_delta_dip=(13.50,-62.50)
+[ 14,590.9 ms] mouse_move: target=V-002: notification into Repeat.Body; screen=(375.4,812.4); client_offset_px=(375.4,789.4); client_offset_dip=(375.38,789.38); absolute=(12819,44403); flags=0xC001; cursor=(375,813); cursor_handle=0x1001F; forbidden_cursor=False
+[ 14,591.2 ms] wait begin: drag path 25% settle (85 ms)
+[ 14,689.6 ms] wait end: drag path 25% settle
+[ 14,719.6 ms] mouse_move: target=V-002: notification into Repeat.Body; screen=(377.3,796.3); client_offset_px=(377.3,773.3); client_offset_dip=(377.25,773.25); absolute=(12883,43521); flags=0xC001; cursor=(377,796); cursor_handle=0x1001F; forbidden_cursor=False
+[ 14,720.1 ms] wait begin: drag path 50% settle (85 ms)
+[ 14,824.4 ms] wait end: drag path 50% settle
+[ 14,827.5 ms] mouse_move: target=V-002: notification into Repeat.Body; screen=(379.1,780.1); client_offset_px=(379.1,757.1); client_offset_dip=(379.13,757.13); absolute=(12947,42640); flags=0xC001; cursor=(379,780); cursor_handle=0x1001F; forbidden_cursor=False
+[ 14,827.8 ms] wait begin: drag path 75% settle (85 ms)
+[ 14,924.5 ms] wait end: drag path 75% settle
+[ 14,925.9 ms] mouse_move: target=V-002: notification into Repeat.Body; screen=(381.0,764.0); client_offset_px=(381.0,741.0); client_offset_dip=(381.00,741.00); absolute=(13011,41759); flags=0xC001; cursor=(381,764); cursor_handle=0x1001F; forbidden_cursor=False
+[ 14,926.2 ms] wait begin: drop target settle (140 ms)
+[ 15,065.9 ms] wait end: drop target settle
+[ 15,067.7 ms] mouse_up: target=V-002: notification into Repeat.Body; screen=(381.0,764.0); client_offset_px=(381.0,741.0); client_offset_dip=(381.00,741.00); absolute=(13011,41759); flags=0xC005; cursor=(381,764); cursor_handle=0x1001F; forbidden_cursor=False
+[ 15,067.8 ms] wait begin: drop commit settle (300 ms)
+[ 15,391.8 ms] wait end: drop commit settle
+[ 15,446.3 ms] save_button: type=ControlType.Button; name='儲存並啟用'; automation_id='SaveButton'; class='Button'; offscreen=False; rect=x=1,808.0,y=1,145.0,w=90.0,h=33.0
+[ 15,451.2 ms] wait begin: save validation and atomic rules.json write (500 ms)
+[ 15,953.0 ms] wait end: save validation and atomic rules.json write
+[ 16,527.2 ms] V-002 before: root=[drag_second,drag_container,drag_first]; repeat_body=[]
+[ 16,527.4 ms] V-002 after: root=[drag_second,drag_container]; repeat_body=[drag_first]; expected_root=[drag_second,drag_container]; expected_repeat_body=[drag_first]
+[ 16,527.5 ms] V-002: PASS; elapsed=7,653.2 ms
+[ 16,527.8 ms] cleanup: stopping owned app pid=30192
+[ 16,619.0 ms] V-003: BEGIN nested-depth-six rejection
+[ 16,633.2 ms] SESSION V003: fixture=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification-v003.rules.json
+[ 16,635.5 ms] SESSION V003: fixture_sha256=B3C1BAB93657CE271167FB7A6396B079A79DDC90869750A20D7411EFE43C7EC1
+[ 16,635.6 ms] SESSION V003: isolated_config=C:\Users\alanc\AppData\Local\Temp\verify-drag-99ed260f8eb74e61a1ba6c6ae8edf992
+[ 16,636.3 ms] STATE before_V003: {"rule_id":"r_drag_v003","block_count":7,"root_ids":["depth_0","depth_6_candidate"],"repeat_body_ids":[]}
+[ 16,636.5 ms] STATE before_V003: rules_path=C:\Users\alanc\AppData\Local\Temp\verify-drag-99ed260f8eb74e61a1ba6c6ae8edf992\rules.json; rules[0].id=r_drag_v003
+[ 16,636.7 ms] STATE before_V003: root[0]; depth=0; id=depth_0; type=repeat; child_slots=1; params={"count":1}
+[ 16,636.8 ms] STATE before_V003: root[0].body[0]; depth=1; id=depth_1; type=repeat; child_slots=1; params={"count":1}
+[ 16,636.9 ms] STATE before_V003: root[0].body[0].body[0]; depth=2; id=depth_2; type=repeat; child_slots=1; params={"count":1}
+[ 16,637.1 ms] STATE before_V003: root[0].body[0].body[0].body[0]; depth=3; id=depth_3; type=repeat; child_slots=1; params={"count":1}
+[ 16,637.2 ms] STATE before_V003: root[0].body[0].body[0].body[0].body[0]; depth=4; id=depth_4; type=repeat; child_slots=1; params={"count":1}
+[ 16,637.3 ms] STATE before_V003: root[0].body[0].body[0].body[0].body[0].body[0]; depth=5; id=depth_5; type=repeat; child_slots=0; params={"count":1}
+[ 16,637.4 ms] STATE before_V003: root[1]; depth=0; id=depth_6_candidate; type=notify; child_slots=0; params={"title":"Rejected depth-six candidate","body":"must not be inserted"}
+[ 16,637.6 ms] launch V003: foreground candidate; args=--config 'C:\Users\alanc\AppData\Local\Temp\verify-drag-99ed260f8eb74e61a1ba6c6ae8edf992'
+[ 16,659.1 ms] launch V003: pid=29480; process='CustomTrigger'
+[ 16,659.5 ms] wait begin: main window 'CustomTrigger' for V003 (timeout 30s)
+[ 17,536.5 ms] wait end: main window 'CustomTrigger' for V003; PASS
+[ 17,537.5 ms] main_V003: hwnd=0x57090A; title='CustomTrigger'; dpi=96; scale=1.0000
+[ 17,537.6 ms] main_V003.window_rect: left=400,top=220,right=1520,bottom=980,w=1120,h=760
+[ 17,537.7 ms] main_V003.client_rect: left=0,top=0,right=1104,bottom=721,w=1104,h=721; origin=(408,251); size=1104x721
+[ 17,537.9 ms] main_V003.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[ 17,538.4 ms] process V003: pid=29480; title='CustomTrigger'; hwnd=0x57090A
+[ 18,010.0 ms] wait begin: main-window RulesItems control (timeout 30s)
+[ 18,028.5 ms] wait end: main-window RulesItems control; PASS
+[ 18,028.8 ms] wait begin: rule title 'Drag verification V003' in RulesItems (timeout 30s)
+[ 18,033.8 ms] wait end: rule title 'Drag verification V003' in RulesItems; PASS
+[ 18,036.4 ms] rule_title_target: type=ControlType.Text; name='Drag verification V003'; automation_id=''; class='TextBlock'; offscreen=False; rect=x=455.0,y=475.0,w=292.0,h=24.0
+[ 18,064.6 ms] rule_overflow_button: type=ControlType.Button; name='⋯'; automation_id=''; class='Button'; offscreen=False; rect=x=706.0,y=573.0,w=37.0,h=33.0
+[ 18,071.0 ms] wait begin: rule context menu open (250 ms)
+[ 18,323.4 ms] wait end: rule context menu open
+[ 18,324.0 ms] wait begin: candidate-owned rule context menu (timeout 30s)
+[ 18,929.1 ms] wait end: candidate-owned rule context menu; PASS
+[ 18,930.6 ms] rule_edit_menu: type=ControlType.MenuItem; name='編輯'; automation_id=''; class='MenuItem'; offscreen=False; rect=x=385.0,y=767.0,w=109.0,h=22.0
+[ 18,937.9 ms] wait begin: editor transition after rule edit menu (300 ms)
+[ 19,247.5 ms] wait end: editor transition after rule edit menu
+[ 19,247.7 ms] wait begin: rule editor window (timeout 30s)
+[ 19,896.8 ms] wait end: rule editor window; PASS
+[ 19,897.0 ms] wait begin: editor CanvasScroller (timeout 30s)
+[ 19,938.2 ms] wait end: editor CanvasScroller; PASS
+[ 19,966.9 ms] wait begin: maximize editor for stable live geometry (250 ms)
+[ 20,220.9 ms] wait end: maximize editor for stable live geometry
+[ 20,223.7 ms] editor_V003: hwnd=0x3310CC; title='編輯積木捷徑'; dpi=96; scale=1.0000
+[ 20,224.6 ms] editor_V003.window_rect: left=-8,top=-8,right=1928,bottom=1208,w=1936,h=1216
+[ 20,225.5 ms] editor_V003.client_rect: left=0,top=0,right=1920,bottom=1177,w=1920,h=1177; origin=(0,23); size=1920x1177
+[ 20,226.7 ms] editor_V003.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[ 20,227.6 ms] editor V003: pid=29480; title='編輯積木捷徑'; hwnd=0x3310CC
+[ 20,256.4 ms] canvas_scroller: type=ControlType.Pane; name=''; automation_id='CanvasScroller'; class='ScrollViewer'; offscreen=False; rect=x=334.0,y=422.0,w=1,551.0,h=647.0
+[ 20,274.2 ms] wait begin: scroll editor canvas to bottom (150 ms)
+[ 20,424.5 ms] wait end: scroll editor canvas to bottom
+[ 20,425.0 ms] wait begin: V-003 deep canvas layout settle (250 ms)
+[ 20,689.0 ms] wait end: V-003 deep canvas layout settle
+[ 20,877.4 ms] V-003 attempted_target: depth_5.body[0] (would place depth_6_candidate at depth 6)
+[ 20,892.7 ms] DRAG V-003: candidate to depth_5.body: source: type=ControlType.Button; name='拖曳 系統匣通知'; automation_id=''; class='Button'; offscreen=False; rect=x=353.0,y=791.0,w=27.0,h=19.0
+[ 21,048.6 ms] foreground: drag V-003: candidate to depth_5.body; hwnd=0x3310CC; PASS
+[ 21,050.8 ms] mouse_hover: target=V-003: candidate to depth_5.body; screen=(366.5,800.5); client_offset_px=(366.5,777.5); client_offset_dip=(366.50,777.50); absolute=(12516,43754); flags=0xC001; cursor=(366,801); cursor_handle=0x1001F; forbidden_cursor=False
+[ 21,051.1 ms] wait begin: hover settle before grab (150 ms)
+[ 21,217.3 ms] wait end: hover settle before grab
+[ 21,227.2 ms] mouse_down: target=V-003: candidate to depth_5.body; screen=(366.5,800.5); client_offset_px=(366.5,777.5); client_offset_dip=(366.50,777.50); absolute=(12516,43754); flags=0xC003; cursor=(366,801); cursor_handle=0x1001F; forbidden_cursor=False
+[ 21,227.4 ms] wait begin: drag press settle (80 ms)
+[ 21,326.6 ms] wait end: drag press settle
+[ 21,328.2 ms] mouse_move: target=V-003: candidate to depth_5.body; screen=(372.5,802.5); client_offset_px=(372.5,779.5); client_offset_dip=(372.50,779.50); absolute=(12721,43863); flags=0xC001; cursor=(372,803); cursor_handle=0x1001F; forbidden_cursor=False
+[ 21,328.3 ms] wait begin: drag threshold settle (100 ms)
+[ 21,436.3 ms] wait end: drag threshold settle
+[ 21,438.1 ms] wait begin: V-003 deepest visible child marker after grab (timeout 30s)
+[ 21,639.8 ms] deepest_child_label: type=ControlType.Text; name='子序列（拖入這裡）'; automation_id=''; class='TextBlock'; offscreen=False; rect=x=773.0,y=538.0,w=1,028.0,h=15.0
+[ 21,778.9 ms] wait end: V-003 deepest visible child marker after grab; PASS
+[ 21,789.8 ms] DRAG V-003: candidate to depth_5.body: target_after_grab: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=777.0,y=561.0,w=20.0,h=14.0
+[ 21,791.0 ms] DRAG V-003: candidate to depth_5.body: source_client_dip=(366.50,777.50); target_client_dip=(787.00,545.00); target_client_delta_dip=(420.50,-232.50)
+[ 21,793.1 ms] mouse_move: target=V-003: candidate to depth_5.body; screen=(476.1,743.9); client_offset_px=(476.1,720.9); client_offset_dip=(476.13,720.88); absolute=(16260,40659); flags=0xC001; cursor=(476,744); cursor_handle=0x1001F; forbidden_cursor=False
+[ 21,793.3 ms] wait begin: drag path 25% settle (85 ms)
+[ 21,890.6 ms] wait end: drag path 25% settle
+[ 21,902.8 ms] mouse_move: target=V-003: candidate to depth_5.body; screen=(579.8,685.3); client_offset_px=(579.8,662.3); client_offset_dip=(579.75,662.25); absolute=(19799,37454); flags=0xC001; cursor=(580,685); cursor_handle=0x1001F; forbidden_cursor=False
+[ 21,902.9 ms] wait begin: drag path 50% settle (85 ms)
+[ 21,999.1 ms] wait end: drag path 50% settle
+[ 22,001.1 ms] mouse_move: target=V-003: candidate to depth_5.body; screen=(683.4,626.6); client_offset_px=(683.4,603.6); client_offset_dip=(683.38,603.63); absolute=(23338,34250); flags=0xC001; cursor=(683,627); cursor_handle=0x1001F; forbidden_cursor=False
+[ 22,001.3 ms] wait begin: drag path 75% settle (85 ms)
+[ 22,093.6 ms] wait end: drag path 75% settle
+[ 22,096.1 ms] mouse_move: target=V-003: candidate to depth_5.body; screen=(787.0,568.0); client_offset_px=(787.0,545.0); client_offset_dip=(787.00,545.00); absolute=(26877,31046); flags=0xC001; cursor=(787,568); cursor_handle=0x1001F; forbidden_cursor=False
+[ 22,096.4 ms] wait begin: target feedback settle (250 ms)
+[ 22,358.6 ms] wait end: target feedback settle
+[ 22,364.3 ms] V-003 actual illegal target: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=777.0,y=561.0,w=20.0,h=14.0
+[ 22,371.1 ms] CURSOR V-003 illegal target: visible=True; handle=0x10017; forbidden_handle=0x10017; is_forbidden=True; screen=(787,568); client_dip=(787.00,545.00)
+[ 22,371.8 ms] wait begin: V-003 visible nesting-limit reason (timeout 30s)
+[ 22,540.6 ms] wait end: V-003 visible nesting-limit reason; PASS
+[ 22,542.1 ms] V-003 nesting_limit_reason: type=ControlType.Text; name='7/100 塊；最多 5 層巢狀'; automation_id='BlockCountText'; class='TextBlock'; offscreen=False; rect=x=18.0,y=1,146.0,w=1,600.0,h=15.0
+[ 22,543.1 ms] CURSOR V-003 illegal target: visible=True; handle=0x10017; forbidden_handle=0x10017; is_forbidden=True; screen=(787,568); client_dip=(787.00,545.00)
+[ 22,553.2 ms] mouse_up: target=V-003: candidate to depth_5.body; screen=(787.0,568.0); client_offset_px=(787.0,545.0); client_offset_dip=(787.00,545.00); absolute=(26877,31046); flags=0xC005; cursor=(787,568); cursor_handle=0x1001F; forbidden_cursor=False
+[ 22,553.6 ms] wait begin: drop completion settle (400 ms)
+[ 22,966.4 ms] wait end: drop completion settle
+[ 23,062.2 ms] save_button: type=ControlType.Button; name='儲存並啟用'; automation_id='SaveButton'; class='Button'; offscreen=False; rect=x=1,808.0,y=1,145.0,w=90.0,h=33.0
+[ 23,066.5 ms] wait begin: save validation and atomic rules.json write (500 ms)
+[ 23,580.7 ms] wait end: save validation and atomic rules.json write
+[ 24,155.2 ms] V-003 before: structure_signature=root[0];depth=0;id=depth_0;type=repeat | root[0].body[0];depth=1;id=depth_1;type=repeat | root[0].body[0].body[0];depth=2;id=depth_2;type=repeat | root[0].body[0].body[0].body[0];depth=3;id=depth_3;type=repeat | root[0].body[0].body[0].body[0].body[0];depth=4;id=depth_4;type=repeat | root[0].body[0].body[0].body[0].body[0].body[0];depth=5;id=depth_5;type=repeat | root[1];depth=0;id=depth_6_candidate;type=notify
+[ 24,155.3 ms] V-003 attempted target: depth_5.body[0] (would place depth_6_candidate at depth 6)
+[ 24,156.7 ms] V-003 rejection/hint: visible='7/100 塊；最多 5 層巢狀'; reason_rect=x=18.0,y=1,146.0,w=1,600.0,h=15.0
+[ 24,157.0 ms] V-003 after: structure_signature=root[0];depth=0;id=depth_0;type=repeat | root[0].body[0];depth=1;id=depth_1;type=repeat | root[0].body[0].body[0];depth=2;id=depth_2;type=repeat | root[0].body[0].body[0].body[0];depth=3;id=depth_3;type=repeat | root[0].body[0].body[0].body[0].body[0];depth=4;id=depth_4;type=repeat | root[0].body[0].body[0].body[0].body[0].body[0];depth=5;id=depth_5;type=repeat | root[1];depth=0;id=depth_6_candidate;type=notify
+[ 24,157.4 ms] V-003 unchanged=True; visible_reason=True; block_count=7->7
+[ 24,157.6 ms] V-003: PASS; elapsed=7,538.6 ms
+[ 24,158.2 ms] cleanup: stopping owned app pid=29480
+[ 24,269.9 ms] V-004 DELETE: BEGIN foreground drag-out
+[ 24,282.7 ms] SESSION V004_DELETE: fixture=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification-v004.rules.json
+[ 24,284.7 ms] SESSION V004_DELETE: fixture_sha256=DA1553F310FCDD017F5E2758DDC72537AC6DB8F2C58603404E5DDC0F63DF86CB
+[ 24,285.0 ms] SESSION V004_DELETE: isolated_config=C:\Users\alanc\AppData\Local\Temp\verify-drag-d2a557b0317c435aa68cc7638c5b4c4c
+[ 24,285.6 ms] STATE before_V004_DELETE: {"rule_id":"r_drag_v004","block_count":3,"root_ids":["delete_me","keep_wait","keep_container"],"repeat_body_ids":[]}
+[ 24,285.7 ms] STATE before_V004_DELETE: rules_path=C:\Users\alanc\AppData\Local\Temp\verify-drag-d2a557b0317c435aa68cc7638c5b4c4c\rules.json; rules[0].id=r_drag_v004
+[ 24,286.0 ms] STATE before_V004_DELETE: root[0]; depth=0; id=delete_me; type=notify; child_slots=0; params={"title":"Delete me","body":"drag-out-delete"}
+[ 24,286.1 ms] STATE before_V004_DELETE: root[1]; depth=0; id=keep_wait; type=wait; child_slots=0; params={"seconds":2}
+[ 24,286.3 ms] STATE before_V004_DELETE: root[2]; depth=0; id=keep_container; type=repeat; child_slots=0; params={"count":2}
+[ 24,286.5 ms] launch V004_DELETE: foreground candidate; args=--config 'C:\Users\alanc\AppData\Local\Temp\verify-drag-d2a557b0317c435aa68cc7638c5b4c4c'
+[ 24,312.7 ms] launch V004_DELETE: pid=24756; process='CustomTrigger'
+[ 24,313.1 ms] wait begin: main window 'CustomTrigger' for V004_DELETE (timeout 30s)
+[ 25,185.0 ms] wait end: main window 'CustomTrigger' for V004_DELETE; PASS
+[ 25,186.0 ms] main_V004_DELETE: hwnd=0xB20BB0; title='CustomTrigger'; dpi=96; scale=1.0000
+[ 25,186.1 ms] main_V004_DELETE.window_rect: left=400,top=220,right=1520,bottom=980,w=1120,h=760
+[ 25,186.2 ms] main_V004_DELETE.client_rect: left=0,top=0,right=1104,bottom=721,w=1104,h=721; origin=(408,251); size=1104x721
+[ 25,186.3 ms] main_V004_DELETE.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[ 25,187.3 ms] process V004_DELETE: pid=24756; title='CustomTrigger'; hwnd=0xB20BB0
+[ 25,658.1 ms] wait begin: main-window RulesItems control (timeout 30s)
+[ 25,678.4 ms] wait end: main-window RulesItems control; PASS
+[ 25,678.8 ms] wait begin: rule title 'Drag verification V004' in RulesItems (timeout 30s)
+[ 25,684.4 ms] wait end: rule title 'Drag verification V004' in RulesItems; PASS
+[ 25,687.1 ms] rule_title_target: type=ControlType.Text; name='Drag verification V004'; automation_id=''; class='TextBlock'; offscreen=False; rect=x=455.0,y=475.0,w=292.0,h=24.0
+[ 25,713.9 ms] rule_overflow_button: type=ControlType.Button; name='⋯'; automation_id=''; class='Button'; offscreen=False; rect=x=706.0,y=573.0,w=37.0,h=33.0
+[ 25,721.0 ms] wait begin: rule context menu open (250 ms)
+[ 25,973.6 ms] wait end: rule context menu open
+[ 25,974.5 ms] wait begin: candidate-owned rule context menu (timeout 30s)
+[ 26,609.0 ms] wait end: candidate-owned rule context menu; PASS
+[ 26,613.3 ms] rule_edit_menu: type=ControlType.MenuItem; name='編輯'; automation_id=''; class='MenuItem'; offscreen=False; rect=x=791.0,y=571.0,w=109.0,h=22.0
+[ 26,625.5 ms] wait begin: editor transition after rule edit menu (300 ms)
+[ 26,930.6 ms] wait end: editor transition after rule edit menu
+[ 26,931.4 ms] wait begin: rule editor window (timeout 30s)
+[ 27,541.6 ms] wait end: rule editor window; PASS
+[ 27,542.0 ms] wait begin: editor CanvasScroller (timeout 30s)
+[ 27,572.1 ms] wait end: editor CanvasScroller; PASS
+[ 27,585.0 ms] wait begin: maximize editor for stable live geometry (250 ms)
+[ 27,842.0 ms] wait end: maximize editor for stable live geometry
+[ 27,844.3 ms] editor_V004_DELETE: hwnd=0x3C118A; title='編輯積木捷徑'; dpi=96; scale=1.0000
+[ 27,845.0 ms] editor_V004_DELETE.window_rect: left=-8,top=-8,right=1928,bottom=1208,w=1936,h=1216
+[ 27,845.6 ms] editor_V004_DELETE.client_rect: left=0,top=0,right=1920,bottom=1177,w=1920,h=1177; origin=(0,23); size=1920x1177
+[ 27,846.3 ms] editor_V004_DELETE.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[ 27,847.2 ms] editor V004_DELETE: pid=24756; title='編輯積木捷徑'; hwnd=0x3C118A
+[ 27,879.2 ms] canvas_scroller: type=ControlType.Pane; name=''; automation_id='CanvasScroller'; class='ScrollViewer'; offscreen=False; rect=x=334.0,y=422.0,w=1,551.0,h=647.0
+[ 27,917.0 ms] wait begin: restore editor for drag-out window space (250 ms)
+[ 28,170.7 ms] wait end: restore editor for drag-out window space
+[ 28,190.4 ms] wait begin: position editor to leave a drop-out region (250 ms)
+[ 28,449.7 ms] wait end: position editor to leave a drop-out region
+[ 28,451.7 ms] V004_delete_editor: hwnd=0x3C118A; title='編輯積木捷徑'; dpi=96; scale=1.0000
+[ 28,452.1 ms] V004_delete_editor.window_rect: left=100,top=100,right=1150,bottom=860,w=1050,h=760
+[ 28,452.4 ms] V004_delete_editor.client_rect: left=0,top=0,right=1034,bottom=721,w=1034,h=721; origin=(108,131); size=1034x721
+[ 28,452.9 ms] V004_delete_editor.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[ 28,459.6 ms] wait begin: scroll editor canvas to top (150 ms)
+[ 28,621.9 ms] wait end: scroll editor canvas to top
+[ 28,838.9 ms] collapse block 0: summary: type=ControlType.Button; name='參數摘要：通知：Delete me'; automation_id=''; class='Button'; offscreen=False; rect=x=458.0,y=591.0,w=112.0,h=25.0
+[ 28,847.2 ms] wait begin: block 0 collapse and canvas rebuild (250 ms)
+[ 29,105.3 ms] wait end: block 0 collapse and canvas rebuild
+[ 29,300.6 ms] collapse block 1: summary: type=ControlType.Button; name='參數摘要：等待 2 秒'; automation_id=''; class='Button'; offscreen=False; rect=x=457.0,y=690.0,w=67.0,h=26.0
+[ 29,336.1 ms] wait begin: block 1 collapse and canvas rebuild (250 ms)
+[ 29,592.1 ms] wait end: block 1 collapse and canvas rebuild
+[ 29,734.0 ms] DRAG V-004: block at least 80px outside canvas: source: type=ControlType.Button; name='拖曳 系統匣通知'; automation_id=''; class='Button'; offscreen=False; rect=x=461.0,y=560.0,w=27.0,h=19.0
+[ 29,889.3 ms] foreground: drag V-004: block at least 80px outside canvas; hwnd=0x3C118A; PASS
+[ 29,891.1 ms] mouse_hover: target=V-004: block at least 80px outside canvas; screen=(474.5,569.5); client_offset_px=(366.5,438.5); client_offset_dip=(366.50,438.50); absolute=(16204,31128); flags=0xC001; cursor=(474,569); cursor_handle=0x10003; forbidden_cursor=False
+[ 29,891.4 ms] wait begin: hover settle before grab (150 ms)
+[ 30,052.0 ms] wait end: hover settle before grab
+[ 30,059.6 ms] mouse_down: target=V-004: block at least 80px outside canvas; screen=(474.5,569.5); client_offset_px=(366.5,438.5); client_offset_dip=(366.50,438.50); absolute=(16204,31128); flags=0xC003; cursor=(474,569); cursor_handle=0x1001F; forbidden_cursor=False
+[ 30,059.8 ms] wait begin: drag press settle (80 ms)
+[ 30,154.0 ms] wait end: drag press settle
+[ 30,158.9 ms] mouse_move: target=V-004: block at least 80px outside canvas; screen=(480.5,571.5); client_offset_px=(372.5,440.5); client_offset_dip=(372.50,440.50); absolute=(16409,31237); flags=0xC001; cursor=(480,571); cursor_handle=0x1001F; forbidden_cursor=False
+[ 30,159.0 ms] wait begin: drag threshold settle (100 ms)
+[ 30,277.3 ms] wait end: drag threshold settle
+[ 30,290.0 ms] DRAG V-004: block at least 80px outside canvas: target_point: outside editor window to the right; screen=(1,270.0,569.5); client_dip=(1,162.00,438.50)
+[ 30,290.2 ms] DRAG V-004: block at least 80px outside canvas: source_client_dip=(366.50,438.50); target_client_dip=(1,162.00,438.50); target_client_delta_dip=(795.50,0.00)
+[ 30,292.6 ms] mouse_move: target=V-004: block at least 80px outside canvas; screen=(677.9,571.0); client_offset_px=(569.9,440.0); client_offset_dip=(569.88,440.00); absolute=(23150,31210); flags=0xC001; cursor=(678,571); cursor_handle=0x1001F; forbidden_cursor=False
+[ 30,292.7 ms] wait begin: drag path 25% settle (85 ms)
+[ 30,387.0 ms] wait end: drag path 25% settle
+[ 30,389.0 ms] mouse_move: target=V-004: block at least 80px outside canvas; screen=(875.3,570.5); client_offset_px=(767.3,439.5); client_offset_dip=(767.25,439.50); absolute=(29890,31182); flags=0xC001; cursor=(875,570); cursor_handle=0x1001F; forbidden_cursor=False
+[ 30,389.3 ms] wait begin: drag path 50% settle (85 ms)
+[ 30,479.7 ms] wait end: drag path 50% settle
+[ 30,482.5 ms] mouse_move: target=V-004: block at least 80px outside canvas; screen=(1,072.6,570.0); client_offset_px=(964.6,439.0); client_offset_dip=(964.63,439.00); absolute=(36631,31155); flags=0xC001; cursor=(1073,570); cursor_handle=0x1001F; forbidden_cursor=False
+[ 30,482.8 ms] wait begin: drag path 75% settle (85 ms)
+[ 30,572.7 ms] wait end: drag path 75% settle
+[ 30,574.8 ms] mouse_move: target=V-004: block at least 80px outside canvas; screen=(1,270.0,569.5); client_offset_px=(1,162.0,438.5); client_offset_dip=(1,162.00,438.50); absolute=(43371,31128); flags=0xC001; cursor=(1270,569); cursor_handle=0x1001F; forbidden_cursor=False
+[ 30,575.2 ms] wait begin: target feedback settle (250 ms)
+[ 30,837.0 ms] wait end: target feedback settle
+[ 30,946.1 ms] V-004 delete_state: type=ControlType.Text; name='放開以刪除'; automation_id='DragOverlayText'; class='TextBlock'; offscreen=False; rect=x=736.0,y=554.0,w=60.0,h=15.0
+[ 30,946.3 ms] V-004 delete_state: distance_outside_canvas_px=163.00; distance_outside_canvas_dip=163.00
+[ 30,947.7 ms] CURSOR V-004 delete target: visible=True; handle=0x1001F; forbidden_handle=0x10017; is_forbidden=False; screen=(1270,569); client_dip=(1,162.00,438.00)
+[ 30,950.6 ms] mouse_up: target=V-004: block at least 80px outside canvas; screen=(1,270.0,569.5); client_offset_px=(1,162.0,438.5); client_offset_dip=(1,162.00,438.50); absolute=(43371,31128); flags=0xC005; cursor=(1270,569); cursor_handle=0x1001F; forbidden_cursor=False
+[ 30,953.3 ms] wait begin: drop completion settle (400 ms)
+[ 31,367.3 ms] wait end: drop completion settle
+[ 31,420.1 ms] save_button: type=ControlType.Button; name='儲存並啟用'; automation_id='SaveButton'; class='Button'; offscreen=False; rect=x=1,030.0,y=797.0,w=90.0,h=33.0
+[ 31,424.2 ms] wait begin: save validation and atomic rules.json write (500 ms)
+[ 31,928.4 ms] wait end: save validation and atomic rules.json write
+[ 32,463.3 ms] V-004 DELETE before: root=[delete_me,keep_wait,keep_container]; block_count=3
+[ 32,465.5 ms] V-004 DELETE target: outside_canvas_dip=163.00; cursor_forbidden=False; ui_state='放開以刪除'
+[ 32,465.7 ms] V-004 DELETE after: root=[keep_wait,keep_container]; block_count=2; deleted=[delete_me]; remaining_structure_valid=True
+[ 32,466.0 ms] V-004 DELETE: PASS; elapsed=8,196.1 ms
+[ 32,466.4 ms] cleanup: stopping owned app pid=24756
+[ 32,610.4 ms] V-004 ESC: BEGIN foreground drag cancellation
+[ 32,627.9 ms] SESSION V004_ESCAPE: fixture=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification-v004.rules.json
+[ 32,631.6 ms] SESSION V004_ESCAPE: fixture_sha256=DA1553F310FCDD017F5E2758DDC72537AC6DB8F2C58603404E5DDC0F63DF86CB
+[ 32,631.8 ms] SESSION V004_ESCAPE: isolated_config=C:\Users\alanc\AppData\Local\Temp\verify-drag-d1c64efe4d644cf889d398febc5c33b4
+[ 32,632.7 ms] STATE before_V004_ESCAPE: {"rule_id":"r_drag_v004","block_count":3,"root_ids":["delete_me","keep_wait","keep_container"],"repeat_body_ids":[]}
+[ 32,632.9 ms] STATE before_V004_ESCAPE: rules_path=C:\Users\alanc\AppData\Local\Temp\verify-drag-d1c64efe4d644cf889d398febc5c33b4\rules.json; rules[0].id=r_drag_v004
+[ 32,633.0 ms] STATE before_V004_ESCAPE: root[0]; depth=0; id=delete_me; type=notify; child_slots=0; params={"title":"Delete me","body":"drag-out-delete"}
+[ 32,633.2 ms] STATE before_V004_ESCAPE: root[1]; depth=0; id=keep_wait; type=wait; child_slots=0; params={"seconds":2}
+[ 32,633.3 ms] STATE before_V004_ESCAPE: root[2]; depth=0; id=keep_container; type=repeat; child_slots=0; params={"count":2}
+[ 32,633.5 ms] launch V004_ESCAPE: foreground candidate; args=--config 'C:\Users\alanc\AppData\Local\Temp\verify-drag-d1c64efe4d644cf889d398febc5c33b4'
+[ 32,661.9 ms] launch V004_ESCAPE: pid=25436; process='CustomTrigger'
+[ 32,662.3 ms] wait begin: main window 'CustomTrigger' for V004_ESCAPE (timeout 30s)
+[ 33,606.4 ms] wait end: main window 'CustomTrigger' for V004_ESCAPE; PASS
+[ 33,607.5 ms] main_V004_ESCAPE: hwnd=0x54016C; title='CustomTrigger'; dpi=96; scale=1.0000
+[ 33,607.7 ms] main_V004_ESCAPE.window_rect: left=400,top=220,right=1520,bottom=980,w=1120,h=760
+[ 33,607.9 ms] main_V004_ESCAPE.client_rect: left=0,top=0,right=1104,bottom=721,w=1104,h=721; origin=(408,251); size=1104x721
+[ 33,608.3 ms] main_V004_ESCAPE.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[ 33,608.8 ms] process V004_ESCAPE: pid=25436; title='CustomTrigger'; hwnd=0x54016C
+[ 34,115.3 ms] wait begin: main-window RulesItems control (timeout 30s)
+[ 34,129.3 ms] wait end: main-window RulesItems control; PASS
+[ 34,129.6 ms] wait begin: rule title 'Drag verification V004' in RulesItems (timeout 30s)
+[ 34,134.7 ms] wait end: rule title 'Drag verification V004' in RulesItems; PASS
+[ 34,137.4 ms] rule_title_target: type=ControlType.Text; name='Drag verification V004'; automation_id=''; class='TextBlock'; offscreen=False; rect=x=455.0,y=475.0,w=292.0,h=24.0
+[ 34,164.5 ms] rule_overflow_button: type=ControlType.Button; name='⋯'; automation_id=''; class='Button'; offscreen=False; rect=x=706.0,y=573.0,w=37.0,h=33.0
+[ 34,170.4 ms] wait begin: rule context menu open (250 ms)
+[ 34,426.2 ms] wait end: rule context menu open
+[ 34,426.6 ms] wait begin: candidate-owned rule context menu (timeout 30s)
+[ 35,046.2 ms] wait end: candidate-owned rule context menu; PASS
+[ 35,047.6 ms] rule_edit_menu: type=ControlType.MenuItem; name='編輯'; automation_id=''; class='MenuItem'; offscreen=False; rect=x=1,274.0,y=572.0,w=109.0,h=22.0
+[ 35,055.0 ms] wait begin: editor transition after rule edit menu (300 ms)
+[ 35,364.4 ms] wait end: editor transition after rule edit menu
+[ 35,365.3 ms] wait begin: rule editor window (timeout 30s)
+[ 35,999.5 ms] wait end: rule editor window; PASS
+[ 35,999.7 ms] wait begin: editor CanvasScroller (timeout 30s)
+[ 36,041.9 ms] wait end: editor CanvasScroller; PASS
+[ 36,057.4 ms] wait begin: maximize editor for stable live geometry (250 ms)
+[ 36,321.3 ms] wait end: maximize editor for stable live geometry
+[ 36,322.5 ms] editor_V004_ESCAPE: hwnd=0x3510CC; title='編輯積木捷徑'; dpi=96; scale=1.0000
+[ 36,322.7 ms] editor_V004_ESCAPE.window_rect: left=-8,top=-8,right=1928,bottom=1208,w=1936,h=1216
+[ 36,322.9 ms] editor_V004_ESCAPE.client_rect: left=0,top=0,right=1920,bottom=1177,w=1920,h=1177; origin=(0,23); size=1920x1177
+[ 36,326.2 ms] editor_V004_ESCAPE.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[ 36,327.1 ms] editor V004_ESCAPE: pid=25436; title='編輯積木捷徑'; hwnd=0x3510CC
+[ 36,358.9 ms] canvas_scroller: type=ControlType.Pane; name=''; automation_id='CanvasScroller'; class='ScrollViewer'; offscreen=False; rect=x=334.0,y=422.0,w=1,551.0,h=647.0
+[ 36,369.3 ms] wait begin: scroll editor canvas to top (150 ms)
+[ 36,524.4 ms] wait end: scroll editor canvas to top
+[ 36,724.2 ms] collapse block 0: summary: type=ControlType.Button; name='參數摘要：通知：Delete me'; automation_id=''; class='Button'; offscreen=False; rect=x=350.0,y=483.0,w=112.0,h=25.0
+[ 36,773.7 ms] wait begin: block 0 collapse and canvas rebuild (250 ms)
+[ 37,025.4 ms] wait end: block 0 collapse and canvas rebuild
+[ 37,214.3 ms] collapse block 1: summary: type=ControlType.Button; name='參數摘要：等待 2 秒'; automation_id=''; class='Button'; offscreen=False; rect=x=349.0,y=582.0,w=67.0,h=26.0
+[ 37,248.1 ms] wait begin: block 1 collapse and canvas rebuild (250 ms)
+[ 37,509.4 ms] wait end: block 1 collapse and canvas rebuild
+[ 37,618.6 ms] DRAG V-004: Escape before drop: source: type=ControlType.Button; name='拖曳 系統匣通知'; automation_id=''; class='Button'; offscreen=False; rect=x=353.0,y=452.0,w=27.0,h=19.0
+[ 37,778.2 ms] foreground: drag V-004: Escape before drop; hwnd=0x3510CC; PASS
+[ 37,780.5 ms] mouse_hover: target=V-004: Escape before drop; screen=(366.5,461.5); client_offset_px=(366.5,438.5); client_offset_dip=(366.50,438.50); absolute=(12516,25225); flags=0xC001; cursor=(366,461); cursor_handle=0x10003; forbidden_cursor=False
+[ 37,780.7 ms] wait begin: hover settle before grab (150 ms)
+[ 37,933.9 ms] wait end: hover settle before grab
+[ 37,941.7 ms] mouse_down: target=V-004: Escape before drop; screen=(366.5,461.5); client_offset_px=(366.5,438.5); client_offset_dip=(366.50,438.50); absolute=(12516,25225); flags=0xC003; cursor=(366,461); cursor_handle=0x1001F; forbidden_cursor=False
+[ 37,941.9 ms] wait begin: drag press settle (80 ms)
+[ 38,042.4 ms] wait end: drag press settle
+[ 38,043.4 ms] mouse_move: target=V-004: Escape before drop; screen=(372.5,463.5); client_offset_px=(372.5,440.5); client_offset_dip=(372.50,440.50); absolute=(12721,25334); flags=0xC001; cursor=(372,463); cursor_handle=0x1001F; forbidden_cursor=False
+[ 38,043.5 ms] wait begin: drag threshold settle (100 ms)
+[ 38,151.3 ms] wait end: drag threshold settle
+[ 38,153.1 ms] wait begin: V-004 Esc root marker after grab (timeout 30s)
+[ 38,238.9 ms] wait end: V-004 Esc root marker after grab; PASS
+[ 38,240.8 ms] DRAG V-004: Escape before drop: target_after_grab: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=338.0,y=427.0,w=20.0,h=14.0
+[ 38,241.8 ms] DRAG V-004: Escape before drop: source_client_dip=(366.50,438.50); target_client_dip=(348.00,411.00); target_client_delta_dip=(-18.50,-27.50)
+[ 38,243.6 ms] mouse_move: target=V-004: Escape before drop; screen=(366.4,456.1); client_offset_px=(366.4,433.1); client_offset_dip=(366.38,433.13); absolute=(12512,24931); flags=0xC001; cursor=(366,456); cursor_handle=0x1001F; forbidden_cursor=False
+[ 38,243.9 ms] wait begin: drag path 25% settle (85 ms)
+[ 38,341.1 ms] wait end: drag path 25% settle
+[ 38,342.6 ms] mouse_move: target=V-004: Escape before drop; screen=(360.3,448.8); client_offset_px=(360.3,425.8); client_offset_dip=(360.25,425.75); absolute=(12303,24528); flags=0xC001; cursor=(360,449); cursor_handle=0x1001F; forbidden_cursor=False
+[ 38,342.7 ms] wait begin: drag path 50% settle (85 ms)
+[ 38,433.4 ms] wait end: drag path 50% settle
+[ 38,434.7 ms] mouse_move: target=V-004: Escape before drop; screen=(354.1,441.4); client_offset_px=(354.1,418.4); client_offset_dip=(354.13,418.38); absolute=(12094,24125); flags=0xC001; cursor=(354,441); cursor_handle=0x1001F; forbidden_cursor=False
+[ 38,435.0 ms] wait begin: drag path 75% settle (85 ms)
+[ 38,525.9 ms] wait end: drag path 75% settle
+[ 38,528.1 ms] mouse_move: target=V-004: Escape before drop; screen=(348.0,434.0); client_offset_px=(348.0,411.0); client_offset_dip=(348.00,411.00); absolute=(11884,23722); flags=0xC001; cursor=(348,434); cursor_handle=0x1001F; forbidden_cursor=False
+[ 38,528.3 ms] wait begin: target feedback settle (250 ms)
+[ 38,790.6 ms] wait end: target feedback settle
+[ 38,795.2 ms] V-004 Esc target before Escape: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=338.0,y=427.0,w=20.0,h=14.0
+[ 38,807.7 ms] key_down: target=V-004: Escape before drop; key=Escape; vk=0x001B
+[ 38,808.7 ms] wait begin: Escape key-down settle (80 ms)
+[ 38,899.4 ms] wait end: Escape key-down settle
+[ 38,904.4 ms] key_up: target=V-004: Escape before drop; key=Escape; vk=0x001B
+[ 38,904.7 ms] wait begin: Escape key-up settle (100 ms)
+[ 39,009.1 ms] wait end: Escape key-up settle
+[ 39,010.9 ms] mouse_up_after_escape: target=V-004: Escape before drop; screen=(348.0,434.0); client_offset_px=(348.0,411.0); client_offset_dip=(348.00,411.00); absolute=(11884,23722); flags=0xC005; cursor=(348,434); cursor_handle=0x1001F; forbidden_cursor=False
+[ 39,011.0 ms] wait begin: escape cancellation settle (350 ms)
+[ 39,370.4 ms] wait end: escape cancellation settle
+[ 39,479.3 ms] V-004 ESC source position: before=(366.50,461.50); after=(367.50,462.50); distance_px=1.41
+[ 39,529.9 ms] save_button: type=ControlType.Button; name='儲存並啟用'; automation_id='SaveButton'; class='Button'; offscreen=False; rect=x=1,808.0,y=1,145.0,w=90.0,h=33.0
+[ 39,535.7 ms] wait begin: save validation and atomic rules.json write (500 ms)
+[ 40,045.3 ms] wait end: save validation and atomic rules.json write
+[ 40,604.2 ms] V-004 ESC before: root=[delete_me,keep_wait,keep_container]; block_count=3; sha256=DA1553F310FCDD017F5E2758DDC72537AC6DB8F2C58603404E5DDC0F63DF86CB
+[ 40,604.4 ms] V-004 ESC after: root=[delete_me,keep_wait,keep_container]; block_count=3; sha256_before_drop=DA1553F310FCDD017F5E2758DDC72537AC6DB8F2C58603404E5DDC0F63DF86CB; source_restored=True; data_mutated=False
+[ 40,604.5 ms] V-004 ESC: PASS; elapsed=7,994.2 ms
+[ 40,604.9 ms] cleanup: stopping owned app pid=25436
+[ 40,704.8 ms] V-010: BEGIN invalid-drop cursor and reason feedback
+[ 40,718.9 ms] SESSION V010: fixture=C:\Users\alanc\orca\workspaces\CustomTrigger\v1.1-dev\tools\fixtures\drag-verification-v010.rules.json
+[ 40,721.1 ms] SESSION V010: fixture_sha256=2C9BFCC8A11DA91A2D1E2D89F562685BBAC9F5CA4FE045DFD30FEF82CC9393D4
+[ 40,721.2 ms] SESSION V010: isolated_config=C:\Users\alanc\AppData\Local\Temp\verify-drag-4ce9d98e10514f34b12df63618072017
+[ 40,721.8 ms] STATE before_V010: {"rule_id":"r_drag_v010","block_count":2,"root_ids":["invalid_container","invalid_source"],"repeat_body_ids":[]}
+[ 40,721.9 ms] STATE before_V010: rules_path=C:\Users\alanc\AppData\Local\Temp\verify-drag-4ce9d98e10514f34b12df63618072017\rules.json; rules[0].id=r_drag_v010
+[ 40,722.1 ms] STATE before_V010: root[0]; depth=0; id=invalid_container; type=repeat; child_slots=0; params={"count":2}
+[ 40,722.2 ms] STATE before_V010: root[1]; depth=0; id=invalid_source; type=power; child_slots=0; params={"mode":"shutdown","delaySeconds":0}
+[ 40,722.4 ms] launch V010: foreground candidate; args=--config 'C:\Users\alanc\AppData\Local\Temp\verify-drag-4ce9d98e10514f34b12df63618072017'
+[ 40,747.1 ms] launch V010: pid=20744; process='CustomTrigger'
+[ 40,747.7 ms] wait begin: main window 'CustomTrigger' for V010 (timeout 30s)
+[ 41,602.5 ms] wait end: main window 'CustomTrigger' for V010; PASS
+[ 41,603.5 ms] main_V010: hwnd=0xB40BB0; title='CustomTrigger'; dpi=96; scale=1.0000
+[ 41,603.6 ms] main_V010.window_rect: left=400,top=220,right=1520,bottom=980,w=1120,h=760
+[ 41,603.7 ms] main_V010.client_rect: left=0,top=0,right=1104,bottom=721,w=1104,h=721; origin=(408,251); size=1104x721
+[ 41,603.9 ms] main_V010.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[ 41,604.4 ms] process V010: pid=20744; title='CustomTrigger'; hwnd=0xB40BB0
+[ 42,075.3 ms] wait begin: main-window RulesItems control (timeout 30s)
+[ 42,094.3 ms] wait end: main-window RulesItems control; PASS
+[ 42,094.6 ms] wait begin: rule title 'Drag verification V010' in RulesItems (timeout 30s)
+[ 42,099.6 ms] wait end: rule title 'Drag verification V010' in RulesItems; PASS
+[ 42,102.4 ms] rule_title_target: type=ControlType.Text; name='Drag verification V010'; automation_id=''; class='TextBlock'; offscreen=False; rect=x=455.0,y=475.0,w=292.0,h=24.0
+[ 42,128.2 ms] rule_overflow_button: type=ControlType.Button; name='⋯'; automation_id=''; class='Button'; offscreen=False; rect=x=706.0,y=573.0,w=37.0,h=33.0
+[ 42,134.3 ms] wait begin: rule context menu open (250 ms)
+[ 42,396.2 ms] wait end: rule context menu open
+[ 42,396.8 ms] wait begin: candidate-owned rule context menu (timeout 30s)
+[ 42,989.8 ms] wait end: candidate-owned rule context menu; PASS
+[ 42,994.0 ms] rule_edit_menu: type=ControlType.MenuItem; name='編輯'; automation_id=''; class='MenuItem'; offscreen=False; rect=x=352.0,y=437.0,w=109.0,h=22.0
+[ 43,002.0 ms] wait begin: editor transition after rule edit menu (300 ms)
+[ 43,316.4 ms] wait end: editor transition after rule edit menu
+[ 43,316.7 ms] wait begin: rule editor window (timeout 30s)
+[ 43,901.1 ms] wait end: rule editor window; PASS
+[ 43,901.2 ms] wait begin: editor CanvasScroller (timeout 30s)
+[ 43,944.3 ms] wait end: editor CanvasScroller; PASS
+[ 43,959.2 ms] wait begin: maximize editor for stable live geometry (250 ms)
+[ 44,209.7 ms] wait end: maximize editor for stable live geometry
+[ 44,211.5 ms] editor_V010: hwnd=0x3E118A; title='編輯積木捷徑'; dpi=96; scale=1.0000
+[ 44,212.3 ms] editor_V010.window_rect: left=-8,top=-8,right=1928,bottom=1208,w=1936,h=1216
+[ 44,213.0 ms] editor_V010.client_rect: left=0,top=0,right=1920,bottom=1177,w=1920,h=1177; origin=(0,23); size=1920x1177
+[ 44,213.7 ms] editor_V010.monitor_rect: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200; work_area: left=0,top=0,right=1920,bottom=1200,w=1920,h=1200
+[ 44,214.6 ms] editor V010: pid=20744; title='編輯積木捷徑'; hwnd=0x3E118A
+[ 44,248.6 ms] canvas_scroller: type=ControlType.Pane; name=''; automation_id='CanvasScroller'; class='ScrollViewer'; offscreen=False; rect=x=334.0,y=422.0,w=1,551.0,h=647.0
+[ 44,266.5 ms] scroll top unavailable; already at deterministic top: Exception calling "SetScrollPercent" with "2" argument(s): "Operation is not valid due to the current state of the object."
+[ 44,266.8 ms] wait begin: scroll editor canvas to top (150 ms)
+[ 44,430.0 ms] wait end: scroll editor canvas to top
+[ 44,597.4 ms] collapse block 1: summary: type=ControlType.Button; name='參數摘要：電源：shutdown，0 秒'; automation_id=''; class='Button'; offscreen=False; rect=x=349.0,y=750.0,w=144.0,h=25.0
+[ 44,633.6 ms] wait begin: block 1 collapse and canvas rebuild (250 ms)
+[ 44,899.5 ms] wait end: block 1 collapse and canvas rebuild
+[ 45,124.0 ms] DRAG V-010: terminal action into Repeat.Body: source: type=ControlType.Button; name='拖曳 電源'; automation_id=''; class='Button'; offscreen=False; rect=x=354.0,y=718.0,w=27.0,h=20.0
+[ 45,280.6 ms] foreground: drag V-010: terminal action into Repeat.Body; hwnd=0x3E118A; PASS
+[ 45,282.6 ms] mouse_hover: target=V-010: terminal action into Repeat.Body; screen=(367.5,728.0); client_offset_px=(367.5,705.0); client_offset_dip=(367.50,705.00); absolute=(12550,39791); flags=0xC001; cursor=(367,728); cursor_handle=0x1001F; forbidden_cursor=False
+[ 45,282.7 ms] wait begin: hover settle before grab (150 ms)
+[ 45,433.0 ms] wait end: hover settle before grab
+[ 45,442.4 ms] mouse_down: target=V-010: terminal action into Repeat.Body; screen=(367.5,728.0); client_offset_px=(367.5,705.0); client_offset_dip=(367.50,705.00); absolute=(12550,39791); flags=0xC003; cursor=(367,728); cursor_handle=0x1001F; forbidden_cursor=False
+[ 45,442.5 ms] wait begin: drag press settle (80 ms)
+[ 45,541.6 ms] wait end: drag press settle
+[ 45,544.3 ms] mouse_move: target=V-010: terminal action into Repeat.Body; screen=(373.5,730.0); client_offset_px=(373.5,707.0); client_offset_dip=(373.50,707.00); absolute=(12755,39900); flags=0xC001; cursor=(373,730); cursor_handle=0x1001F; forbidden_cursor=False
+[ 45,544.5 ms] wait begin: drag threshold settle (100 ms)
+[ 45,662.3 ms] wait end: drag threshold settle
+[ 45,665.1 ms] wait begin: V-010 current illegal target after grab (timeout 30s)
+[ 45,802.6 ms] wait end: V-010 current illegal target after grab; PASS
+[ 45,804.9 ms] DRAG V-010: terminal action into Repeat.Body: target_after_grab: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=371.0,y=658.0,w=20.0,h=14.0
+[ 45,806.1 ms] DRAG V-010: terminal action into Repeat.Body: source_client_dip=(367.50,705.00); target_client_dip=(381.00,642.00); target_client_delta_dip=(13.50,-63.00)
+[ 45,807.7 ms] mouse_move: target=V-010: terminal action into Repeat.Body; screen=(375.4,713.8); client_offset_px=(375.4,690.8); client_offset_dip=(375.38,690.75); absolute=(12819,39012); flags=0xC001; cursor=(375,714); cursor_handle=0x1001F; forbidden_cursor=False
+[ 45,808.1 ms] wait begin: drag path 25% settle (85 ms)
+[ 45,897.3 ms] wait end: drag path 25% settle
+[ 45,899.6 ms] mouse_move: target=V-010: terminal action into Repeat.Body; screen=(377.3,697.5); client_offset_px=(377.3,674.5); client_offset_dip=(377.25,674.50); absolute=(12883,38124); flags=0xC001; cursor=(377,698); cursor_handle=0x1001F; forbidden_cursor=False
+[ 45,899.7 ms] wait begin: drag path 50% settle (85 ms)
+[ 45,991.4 ms] wait end: drag path 50% settle
+[ 45,993.4 ms] mouse_move: target=V-010: terminal action into Repeat.Body; screen=(379.1,681.3); client_offset_px=(379.1,658.3); client_offset_dip=(379.13,658.25); absolute=(12947,37236); flags=0xC001; cursor=(379,681); cursor_handle=0x1001F; forbidden_cursor=False
+[ 45,993.5 ms] wait begin: drag path 75% settle (85 ms)
+[ 46,086.5 ms] wait end: drag path 75% settle
+[ 46,088.5 ms] mouse_move: target=V-010: terminal action into Repeat.Body; screen=(381.0,665.0); client_offset_px=(381.0,642.0); client_offset_dip=(381.00,642.00); absolute=(13011,36348); flags=0xC001; cursor=(381,665); cursor_handle=0x1001F; forbidden_cursor=False
+[ 46,088.6 ms] wait begin: target feedback settle (250 ms)
+[ 46,352.1 ms] wait end: target feedback settle
+[ 46,356.8 ms] V-010 illegal target: type=ControlType.Button; name='＋'; automation_id=''; class='Button'; offscreen=False; rect=x=371.0,y=658.0,w=20.0,h=14.0
+[ 46,357.2 ms] CURSOR V-010 illegal target settle: visible=True; handle=0x10017; forbidden_handle=0x10017; is_forbidden=True; screen=(381,665); client_dip=(381.00,642.00)
+[ 46,357.4 ms] wait begin: V-010 visible invalid-drop reason (timeout 30s)
+[ 46,439.4 ms] wait end: V-010 visible invalid-drop reason; PASS
+[ 46,440.5 ms] V-010 invalid_reason: type=ControlType.Text; name='鎖屏／電源只能放在最外層序列，不能拖進容器。'; automation_id='DragOverlayText'; class='TextBlock'; offscreen=False; rect=x=978.0,y=446.0,w=264.0,h=15.0
+[ 46,440.6 ms] wait begin: V-010 Windows forbidden cursor (timeout 30s)
+[ 46,444.7 ms] wait end: V-010 Windows forbidden cursor; PASS
+[ 46,447.3 ms] CURSOR V-010 illegal target: visible=True; handle=0x10017; forbidden_handle=0x10017; is_forbidden=True; screen=(381,665); client_dip=(381.00,642.00)
+[ 46,451.3 ms] mouse_up: target=V-010: terminal action into Repeat.Body; screen=(381.0,665.0); client_offset_px=(381.0,642.0); client_offset_dip=(381.00,642.00); absolute=(13011,36348); flags=0xC005; cursor=(381,665); cursor_handle=0x10017; forbidden_cursor=True
+[ 46,451.4 ms] wait begin: drop completion settle (400 ms)
+[ 46,865.4 ms] wait end: drop completion settle
+[ 46,917.2 ms] save_button: type=ControlType.Button; name='儲存並啟用'; automation_id='SaveButton'; class='Button'; offscreen=False; rect=x=1,808.0,y=1,145.0,w=90.0,h=33.0
+[ 46,922.7 ms] wait begin: save validation and atomic rules.json write (500 ms)
+[ 47,429.7 ms] wait end: save validation and atomic rules.json write
+[ 47,978.4 ms] V-010 before: root=[invalid_container,invalid_source]; structure_signature=root[0];depth=0;id=invalid_container;type=repeat | root[1];depth=0;id=invalid_source;type=power
+[ 47,978.6 ms] V-010 cursor: forbidden=True; handle=0x10017; expected_handle=0x10017
+[ 47,979.1 ms] V-010 visible_reason='鎖屏／電源只能放在最外層序列，不能拖進容器。'; rect=x=978.0,y=446.0,w=264.0,h=15.0
+[ 47,979.4 ms] V-010 after: root=[invalid_container,invalid_source]; structure_signature=root[0];depth=0;id=invalid_container;type=repeat | root[1];depth=0;id=invalid_source;type=power; unchanged=True
+[ 47,979.6 ms] V-010: PASS; elapsed=7,274.9 ms
+[ 47,980.3 ms] cleanup: stopping owned app pid=20744
+[ 48,068.9 ms] RESULT: PASS; V-001=PASS; V-002=PASS; V-003=PASS; V-004-delete=PASS; V-004-escape=PASS; V-010=PASS; elapsed=48,068.8 ms; exit_code=0; standalone=UI-Automation+SendInput
+[ 48,089.8 ms] cleanup: removed owned config directory C:\Users\alanc\AppData\Local\Temp\verify-drag-4063b6a939ae48e3ab9b79413427cd00
+[ 48,094.5 ms] cleanup: removed owned config directory C:\Users\alanc\AppData\Local\Temp\verify-drag-39549ba88f8b48deb4a2f931d80b4a45
+[ 48,099.1 ms] cleanup: removed owned config directory C:\Users\alanc\AppData\Local\Temp\verify-drag-99ed260f8eb74e61a1ba6c6ae8edf992
+[ 48,103.8 ms] cleanup: removed owned config directory C:\Users\alanc\AppData\Local\Temp\verify-drag-d2a557b0317c435aa68cc7638c5b4c4c
+[ 48,109.1 ms] cleanup: removed owned config directory C:\Users\alanc\AppData\Local\Temp\verify-drag-d1c64efe4d644cf889d398febc5c33b4
+[ 48,114.1 ms] cleanup: removed owned config directory C:\Users\alanc\AppData\Local\Temp\verify-drag-4ce9d98e10514f34b12df63618072017
