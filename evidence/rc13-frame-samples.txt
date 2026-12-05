@@ -1,0 +1,10 @@
+rc13 selected frame + stripe
+headless RC13 test: top=(34,194) #2563EB right=(876,205) #2563EB bottom=(34,386) #2563EB left=(22,205) #2563EB; stripe=(26,290) #2A915E; PASS four-edge Primary + independent green stripe; unselected 1 DIP; panel 749 DIP; nested 16 DIP
+
+packaged captures\09-selected-frame.png (1180x760, 96 DPI) sampled by reviewer:
+left x=128 #2563EB; top y=194 #2563EB; bottom y=386 #2563EB; right x=1050 #2563EB
+stripe x=130..131 #2A915E (visible inside the 2-DIP frame, full selected height)
+card content starts x=133; frame is outside the content; no Primary fill over the stripe
+capture SHA256 a88ec5aeafa74022a29674b8ab62b5f1145289b7ac8b35fb38e82f828cee629f
+
+name x (packaged 03): rc9 186 / rc11 228 / rc12 186 / rc13 182 (rc13 is 4 DIP closer to the 48-DIP design; A32 rows 64/40, second row 0.2 DIP)

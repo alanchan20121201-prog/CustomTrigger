@@ -1,0 +1,18 @@
+RC12 125% editor front=True fg=True
+RC12-125% nameRel=51.2 DIP cardH=64 DIP waitH=40 DIP secondRowBorderVsName=0.2 DIP titleOverlapsName=False visiblePlusN=0 longTexts=3
+RC12-125% RESULT: name53=True row64=True row40=True secondRow=True plusN_none=True titleNoOverlap=True
+RC12 FOCUS collapsed='Block.nw1|ControlType.ListItem|通知，第 1 塊，收合' name='通知，第 1 塊，收合'
+RC12 FOCUS expanded='Block.nw1|ControlType.ListItem|通知，第 1 塊，展開' name='通知，第 1 塊，展開'
+RC12 EDITS found=2
+  edit id='' name_len=4 value_len=120 525x40px
+  edit id='' name_len=4 value_len=200 650x120px
+RC12 LIVE FOCUS before='|ControlType.Edit|通知內容' after='|ControlType.Edit|通知內容' fieldW=650 fieldH=120px=96DIP cardH=400.8DIP
+RC12 FOCUS collapsed2='Block.nw1|ControlType.ListItem|通知，第 1 塊，收合' name='通知，第 1 塊，收合'
+RC12 SCREEN-READER interactive=16 emptyName=0 firstEmpty=
+RC12 SCREEN-READER notificationEventApi=True blockNameHasState=True
+RC12-200% PRE card=True cardName='通知，第 1 塊，收合'
+RC12-200% PRE texts=4 heads=參數摘要：通,標題標題標題,內容內容內容,聲音：音效音
+RC12-200% nameRel=51 DIP cardH=64 DIP waitH=40 DIP secondRowBorderVsName=0 DIP titleOverlapsName=False visiblePlusN=0 longTexts=4
+RC12-200% RESULT: name53=True row64=True row40=True secondRow=True halfPixelFree=True
+RC12-RESTORE nameRel=51.2 DIP cardH=64 DIP waitH=40 DIP secondRowBorderVsName=0.2 DIP titleOverlapsName=False visiblePlusN=0 longTexts=4
+RC12-RESTORE: cardH=64DIP waitH=40DIP
