@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using CustomTrigger.Infrastructure;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
+using CustomTrigger.Triggers;
 
 namespace CustomTrigger.Execution;
 
@@ -89,7 +90,7 @@ public sealed class TriggerRouter
         return await Task.WhenAll(pending).ConfigureAwait(false);
     }
 
-    private static bool Matches(Rule rule, TriggerEvent triggerEvent)
+    private bool Matches(Rule rule, TriggerEvent triggerEvent)
     {
         if (rule.Trigger.Type != triggerEvent.TriggerType)
         {
@@ -151,7 +152,10 @@ public sealed class TriggerRouter
                 return true;
             case RuleTypes.Idle:
             {
-                int configuredThreshold = ReadInt(parameters, "thresholdMinutes", 10);
+                IReadOnlyList<Rule> idleRules = _rulesProvider()
+                    .Where(candidate => candidate.Trigger.Type == RuleTypes.Idle)
+                    .ToList();
+                int configuredThreshold = IdleTriggerPolicy.ThresholdFor(rule, idleRules);
                 int actualThreshold = ReadInt(data, "thresholdMinutes", configuredThreshold);
                 if (actualThreshold != configuredThreshold)
                 {
@@ -268,6 +272,10 @@ public sealed class TriggerRouter
             case RuleTypes.SessionLock:
             {
                 string state = ReadString(triggerEvent.Data, "state");
+                if (!TriggerStateStore.IsKnownSessionLockState(state))
+                {
+                    return false;
+                }
                 accepted = _stateStore.AdvanceSessionLockState(state);
                 if (accepted)
                 {

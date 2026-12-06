@@ -704,3 +704,13 @@ Release verification must run under the Release configuration so
 injection, and every smoke switch are compiled out or ignored. The package
 verifier writes `capture-metadata.json` from the eight standard offscreen
 capture pairs before generating package checksums.
+
+## rc-m2c Reviewer corrections (v1.1.0 M2)
+
+The second correction is published independently as
+`dist\CustomTrigger-v1.1.0-rc-m2c`; it never overwrites rc-m2 or rc-m2b. Its
+scripts are `clean-rc-m2c-build.ps1`, `verify-rc-m2c-static.ps1`,
+`verify-rc-m2c-package.ps1`, and `verify-rc-m2c-repro.ps1`. Publish with the
+same deterministic Release settings documented above, then generate the eight
+offscreen captures before running the package verifier and reproducibility
+check.

@@ -18,6 +18,9 @@
   rule mode matching; initializes the actual lock state at startup; preserves
   the executed-block counter across loops, checkpoints, and continuations; and
   exposes per-run cancellation from cards, history, and the tray.
+- rc-m2c binds thresholdless idle-end rules to the canonical idle group, advances
+  idle phase from probe observations even when no rule matches, retries an
+  uncertain startup lock probe, and never converts probe failure to locked.
 - Release builds ignore all test-only arguments, paths, smoke modes, and event
   injection rather than only ignoring the event-hook switch.
 

@@ -439,6 +439,135 @@ internal static partial class Program
         Equal("locked", state.SessionLockState);
     }
 
+    private static async Task TestM2IdleWatcherSegmentsAsync()
+    {
+        using TestArea area = new("m2-v051-watcher");
+        RuleExecutionService execution = NewPathExecution(area, ImmediateRunner());
+        TriggerStateStore state = new(area.Paths);
+        Rule idleStart = RuleWithTrigger("r_v051_idle_start", RuleTypes.Idle,
+            new JsonObject { ["mode"] = "start", ["thresholdMinutes"] = 1 }, 0);
+        Rule idleEnd = RuleWithTrigger("r_v051_idle_end", RuleTypes.Idle,
+            new JsonObject { ["mode"] = "end" }, 0);
+        Rule[] rules = [idleStart, idleEnd];
+        TriggerRouter router = new(() => rules, execution, stateStore: state);
+        MutableEnvironmentStateProbe probe = new();
+        using EnvironmentTriggerWatcher watcher = new(() => rules, router, state, probe);
+        watcher.Start();
+
+        Equal("active", state.IdlePhase(1));
+        probe.IdleTime = TimeSpan.FromSeconds(66);
+        await watcher.ObserveIdleTimeAsync();
+        Equal("idle", state.IdlePhase(1));
+        Equal(1, area.LogStore.ReadRecent(20).Count(record =>
+            record.RuleId == idleStart.Id && record.Result == RunResults.Ok));
+        Equal(0, area.LogStore.ReadRecent(20).Count(record =>
+            record.RuleId == idleEnd.Id));
+
+        probe.IdleTime = TimeSpan.FromSeconds(6);
+        await watcher.ObserveIdleTimeAsync();
+        Equal("active", state.IdlePhase(1));
+        Equal(1, area.LogStore.ReadRecent(20).Count(record =>
+            record.RuleId == idleEnd.Id && record.Result == RunResults.Ok));
+
+        probe.IdleTime = TimeSpan.FromSeconds(66);
+        await watcher.ObserveIdleTimeAsync();
+        Equal("idle", state.IdlePhase(1));
+        Equal(2, area.LogStore.ReadRecent(20).Count(record =>
+            record.RuleId == idleStart.Id && record.Result == RunResults.Ok));
+        Console.WriteLine(
+            "      V-051 watcher sequence: idle-start=1, idle-end=1, idle-start=2; " +
+            "canonical: active -> idle -> active -> idle");
+
+        using TestArea endOnlyArea = new("m2-v051-end-only");
+        RuleExecutionService endOnlyExecution =
+            NewPathExecution(endOnlyArea, ImmediateRunner());
+        TriggerStateStore endOnlyState = new(endOnlyArea.Paths);
+        Rule endOnly = RuleWithTrigger("r_v051_end_only", RuleTypes.Idle,
+            new JsonObject { ["mode"] = "end" }, 0);
+        Rule[] endOnlyRules = [endOnly];
+        TriggerRouter endOnlyRouter =
+            new(() => endOnlyRules, endOnlyExecution, stateStore: endOnlyState);
+        MutableEnvironmentStateProbe endOnlyProbe = new();
+        using EnvironmentTriggerWatcher endOnlyWatcher =
+            new(() => endOnlyRules, endOnlyRouter, endOnlyState, endOnlyProbe);
+        endOnlyWatcher.Start();
+
+        endOnlyProbe.IdleTime = TimeSpan.FromSeconds(66);
+        await endOnlyWatcher.ObserveIdleTimeAsync();
+        Equal("idle", endOnlyState.IdlePhase(1));
+        Equal(0, endOnlyArea.LogStore.ReadRecent(20).Count);
+        endOnlyProbe.IdleTime = TimeSpan.FromSeconds(6);
+        await endOnlyWatcher.ObserveIdleTimeAsync();
+        Equal("active", endOnlyState.IdlePhase(1));
+        Equal(1, endOnlyArea.LogStore.ReadRecent(20).Count(record =>
+            record.RuleId == endOnly.Id && record.Result == RunResults.Ok));
+        Console.WriteLine(
+            "      V-051 thresholdless end-only: canonical idle/active advanced " +
+            "without a start rule; idle-end action executed once");
+    }
+
+    private static async Task TestM2LockProbeUnknownRetryAsync()
+    {
+        bool failOpen = true;
+        int openCalls = 0;
+        WindowsEnvironmentStateProbe injectedProbe = new(
+            querySessionLockState: () => null,
+            openInputDesktop: () =>
+            {
+                openCalls++;
+                return failOpen ? IntPtr.Zero : new IntPtr(1);
+            },
+            closeDesktop: _ => { });
+
+        Equal("unknown", injectedProbe.SessionLockState);
+        failOpen = false;
+        Equal("unlocked", injectedProbe.SessionLockState);
+        Equal(2, openCalls);
+
+        using TestArea area = new("m2-d-m2-06-lock-retry");
+        RuleExecutionService execution = NewPathExecution(area, ImmediateRunner());
+        TriggerStateStore state = new(area.Paths);
+        Rule lockRule = RuleWithTrigger("r_dm206_lock", RuleTypes.SessionLock,
+            new JsonObject { ["mode"] = "lock" }, 0);
+        Rule unlockRule = RuleWithTrigger("r_dm206_unlock", RuleTypes.SessionLock,
+            new JsonObject { ["mode"] = "unlock" }, 0);
+        Rule[] rules = [lockRule, unlockRule];
+        TriggerRouter router = new(() => rules, execution, stateStore: state);
+        bool failWatcherProbe = true;
+        int watcherProbeCalls = 0;
+        WindowsEnvironmentStateProbe sequencedProbe = new(
+            querySessionLockState: () => null,
+            openInputDesktop: () =>
+            {
+                watcherProbeCalls++;
+                return failWatcherProbe ? IntPtr.Zero : new IntPtr(1);
+            },
+            closeDesktop: _ => { });
+        using EnvironmentTriggerWatcher watcher =
+            new(() => rules, router, state, sequencedProbe);
+
+        watcher.Start();
+        Equal("unlocked", state.SessionLockState);
+        Equal(0, area.LogStore.ReadRecent(20).Count);
+
+        failWatcherProbe = false;
+        await watcher.ObserveIdleTimeAsync();
+        Equal("unlocked", state.SessionLockState);
+        Equal(0, area.LogStore.ReadRecent(20).Count);
+        Equal(2, watcherProbeCalls);
+
+        await watcher.ObserveSessionStateAsync("locked");
+        await watcher.ObserveCurrentSessionLockStateAsync();
+        Equal(1, area.LogStore.ReadRecent(20).Count(record =>
+            record.RuleId == lockRule.Id && record.Result == RunResults.Ok));
+        Equal(1, area.LogStore.ReadRecent(20).Count(record =>
+            record.RuleId == unlockRule.Id && record.Result == RunResults.Ok));
+        Equal("unlocked", state.SessionLockState);
+        Console.WriteLine(
+            "      D-M2-06 probe sequence: OpenInputDesktop failure=unknown, " +
+            "retry=unlocked; no false action; lock/unlock actions=1/1");
+    }
+
     private static async Task TestM2LimitsCancellationAndExpiryAsync()
     {
         using TestArea area = new("m2-limits");
@@ -903,6 +1032,16 @@ internal static partial class Program
         public TimeSpan IdleTime => Idle;
         public string PowerSource => Power;
         public string SessionLockState => Lock;
+    }
+
+    private sealed class MutableEnvironmentStateProbe : IEnvironmentStateProbe
+    {
+        public DateTimeOffset Now { get; set; } =
+            new(2026, 12, 6, 12, 0, 0, TimeSpan.FromHours(8));
+        public TimeSpan IdleTime { get; set; } = TimeSpan.Zero;
+        public string PowerSource { get; set; } = "ac";
+        public string SessionLockState { get; set; } = "unlocked";
+        public string BootId { get; set; } = "2026-12-06T03:00Z";
     }
 
     private static string TriggerConstantName(string type) => type switch

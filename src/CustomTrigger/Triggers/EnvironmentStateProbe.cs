@@ -14,6 +14,23 @@ internal interface IEnvironmentStateProbe
 
 internal sealed class WindowsEnvironmentStateProbe : IEnvironmentStateProbe
 {
+    private readonly Func<string?> _querySessionLockState;
+    private readonly Func<IntPtr> _openInputDesktop;
+    private readonly Action<IntPtr> _closeDesktop;
+
+    public WindowsEnvironmentStateProbe()
+        : this(QuerySessionLockStateNative, OpenInputDesktopNative, CloseDesktopNative)
+    {
+    }
+
+    internal WindowsEnvironmentStateProbe(Func<string?> querySessionLockState,
+        Func<IntPtr> openInputDesktop, Action<IntPtr> closeDesktop)
+    {
+        _querySessionLockState = querySessionLockState;
+        _openInputDesktop = openInputDesktop;
+        _closeDesktop = closeDesktop;
+    }
+
     public DateTimeOffset Now => DateTimeOffset.Now;
 
     public TimeSpan IdleTime
@@ -49,7 +66,25 @@ internal sealed class WindowsEnvironmentStateProbe : IEnvironmentStateProbe
         }
     }
 
-    private static string DetectSessionLockState()
+    private string DetectSessionLockState()
+    {
+        string? queried = _querySessionLockState();
+        if (string.Equals(queried, "locked", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(queried, "unlocked", StringComparison.OrdinalIgnoreCase))
+        {
+            return queried!;
+        }
+
+        IntPtr desktop = _openInputDesktop();
+        if (desktop == IntPtr.Zero)
+        {
+            return "unknown";
+        }
+        _closeDesktop(desktop);
+        return "unlocked";
+    }
+
+    private static string? QuerySessionLockStateNative()
     {
         IntPtr buffer = IntPtr.Zero;
         try
@@ -78,15 +113,13 @@ internal sealed class WindowsEnvironmentStateProbe : IEnvironmentStateProbe
                 WTSFreeMemory(buffer);
             }
         }
-
-        IntPtr desktop = OpenInputDesktop(0, false, DesktopReadObjects);
-        if (desktop == IntPtr.Zero)
-        {
-            return "locked";
-        }
-        CloseDesktop(desktop);
-        return "unlocked";
+        return null;
     }
+
+    private static IntPtr OpenInputDesktopNative() =>
+        OpenInputDesktop(0, false, DesktopReadObjects);
+
+    private static void CloseDesktopNative(IntPtr desktop) => CloseDesktop(desktop);
 
     private const int CurrentSession = -1;
     private const uint DesktopReadObjects = 0x0001;

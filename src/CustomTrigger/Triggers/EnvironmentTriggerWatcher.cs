@@ -21,6 +21,7 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
     private DateTimeOffset _startedAt;
     private bool _started;
     private bool _disposed;
+    private bool _sessionLockProbePending;
     private long _transitionSequence;
 
     public EnvironmentTriggerWatcher(Func<IReadOnlyList<Rule>> rulesProvider, TriggerRouter router,
@@ -117,6 +118,11 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
 
     private async Task TickIdleAsync()
     {
+        await ObserveIdleTimeAsync().ConfigureAwait(false);
+    }
+
+    internal async Task ObserveIdleTimeAsync()
+    {
         if (!await _idleGate.WaitAsync(0).ConfigureAwait(false))
         {
             return;
@@ -124,10 +130,11 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
         try
         {
             TimeSpan idle = _environment.IdleTime;
-            foreach (IGrouping<int, Rule> group in _rulesProvider()
-                         .Where(rule => rule.Enabled && rule.Trigger.Type == RuleTypes.Idle)
-                         .GroupBy(rule => Math.Clamp(
-                             GetInt(rule.Trigger.Params, "thresholdMinutes", 10), 1, 120)))
+            List<Rule> idleRules = _rulesProvider()
+                .Where(rule => rule.Enabled && rule.Trigger.Type == RuleTypes.Idle)
+                .ToList();
+            foreach (IGrouping<int, Rule> group in idleRules.GroupBy(rule =>
+                         IdleTriggerPolicy.ThresholdFor(rule, idleRules)))
             {
                 int threshold = group.Key;
                 string phase = idle >= TimeSpan.FromMinutes(threshold) ? "idle" : "active";
@@ -137,6 +144,10 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
                     continue;
                 }
                 await DispatchIdleAsync(threshold, phase).ConfigureAwait(false);
+            }
+            if (_sessionLockProbePending)
+            {
+                await ObserveCurrentSessionLockStateAsync().ConfigureAwait(false);
             }
         }
         finally
@@ -204,28 +215,35 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
     private void InitializeState()
     {
         TimeSpan idle = _environment.IdleTime;
-        foreach (int threshold in _rulesProvider()
-                     .Where(rule => rule.Trigger.Type == RuleTypes.Idle)
-                     .Select(rule => Math.Clamp(
-                         GetInt(rule.Trigger.Params, "thresholdMinutes", 10), 1, 120))
+        List<Rule> idleRules = _rulesProvider()
+            .Where(rule => rule.Trigger.Type == RuleTypes.Idle)
+            .ToList();
+        foreach (int threshold in idleRules
+                     .Select(rule => IdleTriggerPolicy.ThresholdFor(rule, idleRules))
                      .Distinct())
         {
             string phase = idle >= TimeSpan.FromMinutes(threshold) ? "idle" : "active";
             _stateStore.InitializeIdlePhase(threshold, phase);
-            foreach (Rule rule in _rulesProvider().Where(rule =>
-                         rule.Trigger.Type == RuleTypes.Idle &&
-                         Math.Clamp(GetInt(rule.Trigger.Params, "thresholdMinutes", 10), 1, 120) ==
-                         threshold))
+            foreach (Rule rule in idleRules.Where(rule =>
+                         IdleTriggerPolicy.ThresholdFor(rule, idleRules) == threshold))
             {
                 _stateStore.Update(rule.Id, state => state.IdlePhase = phase);
             }
         }
         string lockState = _environment.SessionLockState;
-        _stateStore.InitializeSessionLockState(lockState);
-        foreach (Rule rule in _rulesProvider().Where(rule =>
-                     rule.Trigger.Type == RuleTypes.SessionLock))
+        if (TriggerStateStore.IsKnownSessionLockState(lockState))
         {
-            _stateStore.Update(rule.Id, state => state.LastLockState = lockState);
+            _sessionLockProbePending = false;
+            _stateStore.InitializeSessionLockState(lockState);
+            foreach (Rule rule in _rulesProvider().Where(rule =>
+                         rule.Trigger.Type == RuleTypes.SessionLock))
+            {
+                _stateStore.Update(rule.Id, state => state.LastLockState = lockState);
+            }
+        }
+        else
+        {
+            _sessionLockProbePending = true;
         }
         string powerSource = _environment.PowerSource;
         _stateStore.InitializePowerSource(powerSource);
@@ -237,6 +255,17 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
     }
 
     internal Task ObserveSessionStateAsync(string state) => DispatchSessionAsync(state);
+
+    internal async Task ObserveCurrentSessionLockStateAsync()
+    {
+        string state = _environment.SessionLockState;
+        if (!TriggerStateStore.IsKnownSessionLockState(state))
+        {
+            return;
+        }
+        _sessionLockProbePending = false;
+        await DispatchSessionAsync(state).ConfigureAwait(false);
+    }
 
     internal Task ObservePowerSourceAsync(string source) => DispatchPowerAsync(source);
 

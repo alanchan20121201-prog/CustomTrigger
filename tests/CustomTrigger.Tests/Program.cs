@@ -168,6 +168,10 @@ internal static partial class Program
         await RunAsync("M2 three-run concurrency and FIFO mutex", TestM2ConcurrencyAndFifoAsync);
         await RunAsync("M2 trigger state machines", TestM2TriggerStateMachinesAsync);
         await RunAsync("M2 paired trigger transitions", TestM2PairedTriggerTransitionsAsync);
+        await RunAsync("M2 V-051 production idle start-end-start",
+            TestM2IdleWatcherSegmentsAsync);
+        await RunAsync("M2 D-M2-06 lock probe unknown retry",
+            TestM2LockProbeUnknownRetryAsync);
         await RunAsync("M2 run/block limits, cancellation, and expiry", TestM2LimitsCancellationAndExpiryAsync);
         await RunAsync("M2 editor, UIA, and Debug-hook contracts", TestM2UiAndReleaseContractsAsync);
         await RunAsync("M2 Release test-control isolation", TestM2ReleaseIsolationAsync);

@@ -41,6 +41,10 @@ public sealed class TriggerStateDocument
 
 public sealed class TriggerStateStore
 {
+    internal static bool IsKnownSessionLockState(string? state) =>
+        string.Equals(state, "locked", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(state, "unlocked", StringComparison.OrdinalIgnoreCase);
+
     private readonly AppPaths _paths;
     private readonly AtomicJsonStore _store;
     private readonly object _gate = new();
@@ -120,6 +124,10 @@ public sealed class TriggerStateStore
 
     public void InitializeSessionLockState(string state)
     {
+        if (!IsKnownSessionLockState(state))
+        {
+            return;
+        }
         lock (_gate)
         {
             _document.Transitions.SessionLockState = state;
@@ -155,6 +163,10 @@ public sealed class TriggerStateStore
 
     public bool AdvanceSessionLockState(string state)
     {
+        if (!IsKnownSessionLockState(state))
+        {
+            return false;
+        }
         lock (_gate)
         {
             if (string.Equals(_document.Transitions.SessionLockState, state,
