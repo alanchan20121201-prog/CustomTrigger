@@ -1,6 +1,6 @@
 {
   "schema": "customtrigger.rc-m2d.idle-trace.v1",
-  "generatedAt": "2026-12-06T08:40:40.3325582+08:00",
+  "generatedAt": "2026-12-06T08:47:00.2280171+08:00",
   "timer": "System.Threading.Timer",
   "idleProbe": "scripted input supplied to application timer test",
   "publishPath": "RuleExecutionService.RuleExecuted",
@@ -8,7 +8,7 @@
   "ticks": [
     {
       "sequence": 1,
-      "timestamp": "2026-12-06T08:40:37.8563684+08:00",
+      "timestamp": "2026-12-06T08:46:57.7410900+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -17,11 +17,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:37.8564006+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:57.7411154+08:00"
     },
     {
       "sequence": 2,
-      "timestamp": "2026-12-06T08:40:37.8874750+08:00",
+      "timestamp": "2026-12-06T08:46:57.7766466+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -30,11 +30,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:37.8875051+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:57.7766722+08:00"
     },
     {
       "sequence": 3,
-      "timestamp": "2026-12-06T08:40:37.9033196+08:00",
+      "timestamp": "2026-12-06T08:46:57.7881663+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -43,11 +43,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:37.9033474+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:57.7881983+08:00"
     },
     {
       "sequence": 4,
-      "timestamp": "2026-12-06T08:40:37.9199265+08:00",
+      "timestamp": "2026-12-06T08:46:57.8036904+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -56,11 +56,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:37.9199647+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:57.8037214+08:00"
     },
     {
       "sequence": 5,
-      "timestamp": "2026-12-06T08:40:37.9359876+08:00",
+      "timestamp": "2026-12-06T08:46:57.8199009+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -69,11 +69,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:37.9360208+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:57.8199336+08:00"
     },
     {
       "sequence": 6,
-      "timestamp": "2026-12-06T08:40:37.9677420+08:00",
+      "timestamp": "2026-12-06T08:46:57.8501097+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -82,11 +82,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:37.9677755+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:57.8501382+08:00"
     },
     {
       "sequence": 7,
-      "timestamp": "2026-12-06T08:40:37.9830087+08:00",
+      "timestamp": "2026-12-06T08:46:57.8657191+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -95,11 +95,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:37.9830300+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:57.8657526+08:00"
     },
     {
       "sequence": 8,
-      "timestamp": "2026-12-06T08:40:37.9991882+08:00",
+      "timestamp": "2026-12-06T08:46:57.8809236+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -108,11 +108,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:37.9992270+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:57.8809510+08:00"
     },
     {
       "sequence": 9,
-      "timestamp": "2026-12-06T08:40:38.0295525+08:00",
+      "timestamp": "2026-12-06T08:46:57.9127711+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -121,11 +121,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.0295798+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:57.9128014+08:00"
     },
     {
       "sequence": 10,
-      "timestamp": "2026-12-06T08:40:38.0451034+08:00",
+      "timestamp": "2026-12-06T08:46:57.9283299+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -134,11 +134,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.0451364+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:57.9283603+08:00"
     },
     {
       "sequence": 11,
-      "timestamp": "2026-12-06T08:40:38.0608508+08:00",
+      "timestamp": "2026-12-06T08:46:57.9434130+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -147,11 +147,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.0608988+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:57.9434458+08:00"
     },
     {
       "sequence": 12,
-      "timestamp": "2026-12-06T08:40:38.0755141+08:00",
+      "timestamp": "2026-12-06T08:46:57.9592703+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -160,11 +160,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.0755553+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:57.9593275+08:00"
     },
     {
       "sequence": 13,
-      "timestamp": "2026-12-06T08:40:38.1081449+08:00",
+      "timestamp": "2026-12-06T08:46:57.9910569+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -173,11 +173,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.1081777+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:57.9911072+08:00"
     },
     {
       "sequence": 14,
-      "timestamp": "2026-12-06T08:40:38.1229808+08:00",
+      "timestamp": "2026-12-06T08:46:58.0058208+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -186,11 +186,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.1230193+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.0058546+08:00"
     },
     {
       "sequence": 15,
-      "timestamp": "2026-12-06T08:40:38.1383155+08:00",
+      "timestamp": "2026-12-06T08:46:58.0216063+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -199,11 +199,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.1383380+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.0216537+08:00"
     },
     {
       "sequence": 16,
-      "timestamp": "2026-12-06T08:40:38.1695555+08:00",
+      "timestamp": "2026-12-06T08:46:58.0517460+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -212,11 +212,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.1696686+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.0517696+08:00"
     },
     {
       "sequence": 17,
-      "timestamp": "2026-12-06T08:40:38.1845580+08:00",
+      "timestamp": "2026-12-06T08:46:58.0676199+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -225,11 +225,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.1845897+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.0676498+08:00"
     },
     {
       "sequence": 18,
-      "timestamp": "2026-12-06T08:40:38.1998719+08:00",
+      "timestamp": "2026-12-06T08:46:58.0835132+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -238,11 +238,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.1998941+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.0835453+08:00"
     },
     {
       "sequence": 19,
-      "timestamp": "2026-12-06T08:40:38.2156526+08:00",
+      "timestamp": "2026-12-06T08:46:58.0999559+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -251,11 +251,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.2156851+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.1000138+08:00"
     },
     {
       "sequence": 20,
-      "timestamp": "2026-12-06T08:40:38.2473863+08:00",
+      "timestamp": "2026-12-06T08:46:58.1301231+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -264,11 +264,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.2474115+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.1301522+08:00"
     },
     {
       "sequence": 21,
-      "timestamp": "2026-12-06T08:40:38.2625230+08:00",
+      "timestamp": "2026-12-06T08:46:58.1466342+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -277,11 +277,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.2625467+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.1466688+08:00"
     },
     {
       "sequence": 22,
-      "timestamp": "2026-12-06T08:40:38.2777589+08:00",
+      "timestamp": "2026-12-06T08:46:58.1623908+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -290,11 +290,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.2777998+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.1624660+08:00"
     },
     {
       "sequence": 23,
-      "timestamp": "2026-12-06T08:40:38.3086040+08:00",
+      "timestamp": "2026-12-06T08:46:58.1930455+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -303,11 +303,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.3086287+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.1930724+08:00"
     },
     {
       "sequence": 24,
-      "timestamp": "2026-12-06T08:40:38.3245030+08:00",
+      "timestamp": "2026-12-06T08:46:58.2088999+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -316,11 +316,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.3245268+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.2089301+08:00"
     },
     {
       "sequence": 25,
-      "timestamp": "2026-12-06T08:40:38.3401510+08:00",
+      "timestamp": "2026-12-06T08:46:58.2247610+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -329,11 +329,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.3401826+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.2247874+08:00"
     },
     {
       "sequence": 26,
-      "timestamp": "2026-12-06T08:40:38.3551092+08:00",
+      "timestamp": "2026-12-06T08:46:58.2408793+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -342,11 +342,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.3551386+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.2409318+08:00"
     },
     {
       "sequence": 27,
-      "timestamp": "2026-12-06T08:40:38.3863160+08:00",
+      "timestamp": "2026-12-06T08:46:58.2718145+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -355,11 +355,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.3864248+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.2718460+08:00"
     },
     {
       "sequence": 28,
-      "timestamp": "2026-12-06T08:40:38.4019615+08:00",
+      "timestamp": "2026-12-06T08:46:58.2873927+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -368,11 +368,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.4019972+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.2874199+08:00"
     },
     {
       "sequence": 29,
-      "timestamp": "2026-12-06T08:40:38.4177129+08:00",
+      "timestamp": "2026-12-06T08:46:58.3030476+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -381,11 +381,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.4177389+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.3030778+08:00"
     },
     {
       "sequence": 30,
-      "timestamp": "2026-12-06T08:40:38.4490313+08:00",
+      "timestamp": "2026-12-06T08:46:58.3350734+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -394,11 +394,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.4490590+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.3350982+08:00"
     },
     {
       "sequence": 31,
-      "timestamp": "2026-12-06T08:40:38.4648994+08:00",
+      "timestamp": "2026-12-06T08:46:58.3503877+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -407,11 +407,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.4649392+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.3504126+08:00"
     },
     {
       "sequence": 32,
-      "timestamp": "2026-12-06T08:40:38.4811031+08:00",
+      "timestamp": "2026-12-06T08:46:58.3666358+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -420,11 +420,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.4811278+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.3666670+08:00"
     },
     {
       "sequence": 33,
-      "timestamp": "2026-12-06T08:40:38.4971376+08:00",
+      "timestamp": "2026-12-06T08:46:58.3814975+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -433,11 +433,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.4971734+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.3815314+08:00"
     },
     {
       "sequence": 34,
-      "timestamp": "2026-12-06T08:40:38.5278137+08:00",
+      "timestamp": "2026-12-06T08:46:58.4132290+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -446,11 +446,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.5278374+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.4132614+08:00"
     },
     {
       "sequence": 35,
-      "timestamp": "2026-12-06T08:40:38.5438173+08:00",
+      "timestamp": "2026-12-06T08:46:58.4289255+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -459,11 +459,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.5438399+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.4289545+08:00"
     },
     {
       "sequence": 36,
-      "timestamp": "2026-12-06T08:40:38.5589616+08:00",
+      "timestamp": "2026-12-06T08:46:58.4441288+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -472,11 +472,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.5589940+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.4441546+08:00"
     },
     {
       "sequence": 37,
-      "timestamp": "2026-12-06T08:40:38.5889430+08:00",
+      "timestamp": "2026-12-06T08:46:58.4597266+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -485,11 +485,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.5889673+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.4597552+08:00"
     },
     {
       "sequence": 38,
-      "timestamp": "2026-12-06T08:40:38.6053792+08:00",
+      "timestamp": "2026-12-06T08:46:58.4913233+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -498,11 +498,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.6054110+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.4913500+08:00"
     },
     {
       "sequence": 39,
-      "timestamp": "2026-12-06T08:40:38.6202828+08:00",
+      "timestamp": "2026-12-06T08:46:58.5073693+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -511,11 +511,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.6203135+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.5074014+08:00"
     },
     {
       "sequence": 40,
-      "timestamp": "2026-12-06T08:40:38.6349679+08:00",
+      "timestamp": "2026-12-06T08:46:58.5227692+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -524,11 +524,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.6349852+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.5228019+08:00"
     },
     {
       "sequence": 41,
-      "timestamp": "2026-12-06T08:40:38.6690019+08:00",
+      "timestamp": "2026-12-06T08:46:58.5539827+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -537,11 +537,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.6690267+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.5540071+08:00"
     },
     {
       "sequence": 42,
-      "timestamp": "2026-12-06T08:40:38.7016022+08:00",
+      "timestamp": "2026-12-06T08:46:58.5704142+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -550,11 +550,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.7016487+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.5704396+08:00"
     },
     {
       "sequence": 43,
-      "timestamp": "2026-12-06T08:40:38.7125540+08:00",
+      "timestamp": "2026-12-06T08:46:58.5856900+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -563,11 +563,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.7125888+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.5857187+08:00"
     },
     {
       "sequence": 44,
-      "timestamp": "2026-12-06T08:40:38.7295463+08:00",
+      "timestamp": "2026-12-06T08:46:58.6028155+08:00",
       "observedIdleSeconds": 0,
       "previousPhase": "active",
       "canonicalPhase": "active",
@@ -576,866 +576,24 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.7295776+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.6028421+08:00"
     },
     {
       "sequence": 45,
-      "timestamp": "2026-12-06T08:40:38.7444226+08:00",
-      "observedIdleSeconds": 66,
+      "timestamp": "2026-12-06T08:46:58.6328937+08:00",
+      "observedIdleSeconds": 0,
       "previousPhase": "active",
-      "canonicalPhase": "idle",
-      "canonicalTransition": true,
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
       "dispatchQueued": true,
       "eventType": "idle",
-      "matchedRules": [
-        {
-          "ruleId": "r_m2d_failing_start",
-          "ruleName": "r_m2d_failing_start",
-          "result": "failed",
-          "skippedReason": null,
-          "failedSteps": [
-            "fail_start:write_failed"
-          ]
-        }
-      ],
-      "dispatchError": "r_m2d_failing_start:failed:failed",
-      "dispatchCompletedAt": "2026-12-06T08:40:38.8304472+08:00"
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.6329172+08:00"
     },
     {
       "sequence": 46,
-      "timestamp": "2026-12-06T08:40:38.7764766+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.8322627+08:00"
-    },
-    {
-      "sequence": 47,
-      "timestamp": "2026-12-06T08:40:38.7914897+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.8322689+08:00"
-    },
-    {
-      "sequence": 48,
-      "timestamp": "2026-12-06T08:40:38.8069185+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.8322738+08:00"
-    },
-    {
-      "sequence": 49,
-      "timestamp": "2026-12-06T08:40:38.8378977+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.8379289+08:00"
-    },
-    {
-      "sequence": 50,
-      "timestamp": "2026-12-06T08:40:38.8529666+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.8530251+08:00"
-    },
-    {
-      "sequence": 51,
-      "timestamp": "2026-12-06T08:40:38.8691028+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.8691388+08:00"
-    },
-    {
-      "sequence": 52,
-      "timestamp": "2026-12-06T08:40:38.8846323+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.8846586+08:00"
-    },
-    {
-      "sequence": 53,
-      "timestamp": "2026-12-06T08:40:38.9161330+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.9161982+08:00"
-    },
-    {
-      "sequence": 54,
-      "timestamp": "2026-12-06T08:40:38.9315756+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.9316081+08:00"
-    },
-    {
-      "sequence": 55,
-      "timestamp": "2026-12-06T08:40:38.9477354+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.9477586+08:00"
-    },
-    {
-      "sequence": 56,
-      "timestamp": "2026-12-06T08:40:38.9634853+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.9635342+08:00"
-    },
-    {
-      "sequence": 57,
-      "timestamp": "2026-12-06T08:40:38.9951102+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:38.9951477+08:00"
-    },
-    {
-      "sequence": 58,
-      "timestamp": "2026-12-06T08:40:39.0110424+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.0110900+08:00"
-    },
-    {
-      "sequence": 59,
-      "timestamp": "2026-12-06T08:40:39.0269969+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.0270325+08:00"
-    },
-    {
-      "sequence": 60,
-      "timestamp": "2026-12-06T08:40:39.0423032+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.0423333+08:00"
-    },
-    {
-      "sequence": 61,
-      "timestamp": "2026-12-06T08:40:39.0743401+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.0743683+08:00"
-    },
-    {
-      "sequence": 62,
-      "timestamp": "2026-12-06T08:40:39.0903416+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.0903674+08:00"
-    },
-    {
-      "sequence": 63,
-      "timestamp": "2026-12-06T08:40:39.1065838+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.1066249+08:00"
-    },
-    {
-      "sequence": 64,
-      "timestamp": "2026-12-06T08:40:39.1378809+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.1379098+08:00"
-    },
-    {
-      "sequence": 65,
-      "timestamp": "2026-12-06T08:40:39.1524235+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.1524565+08:00"
-    },
-    {
-      "sequence": 66,
-      "timestamp": "2026-12-06T08:40:39.1684720+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.1684979+08:00"
-    },
-    {
-      "sequence": 67,
-      "timestamp": "2026-12-06T08:40:39.1841881+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.1842202+08:00"
-    },
-    {
-      "sequence": 68,
-      "timestamp": "2026-12-06T08:40:39.2166803+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.2167204+08:00"
-    },
-    {
-      "sequence": 69,
-      "timestamp": "2026-12-06T08:40:39.2485260+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.2485522+08:00"
-    },
-    {
-      "sequence": 70,
-      "timestamp": "2026-12-06T08:40:39.2654249+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.2654587+08:00"
-    },
-    {
-      "sequence": 71,
-      "timestamp": "2026-12-06T08:40:39.2806717+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.2807304+08:00"
-    },
-    {
-      "sequence": 72,
-      "timestamp": "2026-12-06T08:40:39.2967124+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.2967491+08:00"
-    },
-    {
-      "sequence": 73,
-      "timestamp": "2026-12-06T08:40:39.3121203+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.3121666+08:00"
-    },
-    {
-      "sequence": 74,
-      "timestamp": "2026-12-06T08:40:39.3435387+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.3435689+08:00"
-    },
-    {
-      "sequence": 75,
-      "timestamp": "2026-12-06T08:40:39.3587615+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.3587936+08:00"
-    },
-    {
-      "sequence": 76,
-      "timestamp": "2026-12-06T08:40:39.3746328+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.3746855+08:00"
-    },
-    {
-      "sequence": 77,
-      "timestamp": "2026-12-06T08:40:39.3903038+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.3903333+08:00"
-    },
-    {
-      "sequence": 78,
-      "timestamp": "2026-12-06T08:40:39.4219607+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.4219943+08:00"
-    },
-    {
-      "sequence": 79,
-      "timestamp": "2026-12-06T08:40:39.4382064+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.4382528+08:00"
-    },
-    {
-      "sequence": 80,
-      "timestamp": "2026-12-06T08:40:39.4536360+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.4536580+08:00"
-    },
-    {
-      "sequence": 81,
-      "timestamp": "2026-12-06T08:40:39.4695895+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.4696241+08:00"
-    },
-    {
-      "sequence": 82,
-      "timestamp": "2026-12-06T08:40:39.5042188+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.5042466+08:00"
-    },
-    {
-      "sequence": 83,
-      "timestamp": "2026-12-06T08:40:39.5168810+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.5169119+08:00"
-    },
-    {
-      "sequence": 84,
-      "timestamp": "2026-12-06T08:40:39.5330602+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.5330834+08:00"
-    },
-    {
-      "sequence": 85,
-      "timestamp": "2026-12-06T08:40:39.5646015+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.5647042+08:00"
-    },
-    {
-      "sequence": 86,
-      "timestamp": "2026-12-06T08:40:39.5795411+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.5795647+08:00"
-    },
-    {
-      "sequence": 87,
-      "timestamp": "2026-12-06T08:40:39.5951471+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.5951829+08:00"
-    },
-    {
-      "sequence": 88,
-      "timestamp": "2026-12-06T08:40:39.6135228+08:00",
-      "observedIdleSeconds": 66,
-      "previousPhase": "idle",
-      "canonicalPhase": "idle",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.6135505+08:00"
-    },
-    {
-      "sequence": 89,
-      "timestamp": "2026-12-06T08:40:39.6415614+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "idle",
-      "canonicalPhase": "active",
-      "canonicalTransition": true,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.7014069+08:00"
-    },
-    {
-      "sequence": 90,
-      "timestamp": "2026-12-06T08:40:39.6612645+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.7014165+08:00"
-    },
-    {
-      "sequence": 91,
-      "timestamp": "2026-12-06T08:40:39.6720890+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.7014173+08:00"
-    },
-    {
-      "sequence": 92,
-      "timestamp": "2026-12-06T08:40:39.7052539+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.7052741+08:00"
-    },
-    {
-      "sequence": 93,
-      "timestamp": "2026-12-06T08:40:39.7188392+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.7188812+08:00"
-    },
-    {
-      "sequence": 94,
-      "timestamp": "2026-12-06T08:40:39.7350940+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.7351185+08:00"
-    },
-    {
-      "sequence": 95,
-      "timestamp": "2026-12-06T08:40:39.7513522+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.7513793+08:00"
-    },
-    {
-      "sequence": 96,
-      "timestamp": "2026-12-06T08:40:39.7829208+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.7829435+08:00"
-    },
-    {
-      "sequence": 97,
-      "timestamp": "2026-12-06T08:40:39.7987977+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.7989400+08:00"
-    },
-    {
-      "sequence": 98,
-      "timestamp": "2026-12-06T08:40:39.8145620+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.8145946+08:00"
-    },
-    {
-      "sequence": 99,
-      "timestamp": "2026-12-06T08:40:39.8296904+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.8297186+08:00"
-    },
-    {
-      "sequence": 100,
-      "timestamp": "2026-12-06T08:40:39.8616027+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.8616288+08:00"
-    },
-    {
-      "sequence": 101,
-      "timestamp": "2026-12-06T08:40:39.8776667+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.8776996+08:00"
-    },
-    {
-      "sequence": 102,
-      "timestamp": "2026-12-06T08:40:39.8925945+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.8926206+08:00"
-    },
-    {
-      "sequence": 103,
-      "timestamp": "2026-12-06T08:40:39.9230509+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.9230866+08:00"
-    },
-    {
-      "sequence": 104,
-      "timestamp": "2026-12-06T08:40:39.9459912+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.9460138+08:00"
-    },
-    {
-      "sequence": 105,
-      "timestamp": "2026-12-06T08:40:39.9535712+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.9535958+08:00"
-    },
-    {
-      "sequence": 106,
-      "timestamp": "2026-12-06T08:40:39.9691764+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:39.9692096+08:00"
-    },
-    {
-      "sequence": 107,
-      "timestamp": "2026-12-06T08:40:40.0005244+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.0005465+08:00"
-    },
-    {
-      "sequence": 108,
-      "timestamp": "2026-12-06T08:40:40.0165709+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.0165987+08:00"
-    },
-    {
-      "sequence": 109,
-      "timestamp": "2026-12-06T08:40:40.0320589+08:00",
-      "observedIdleSeconds": 6,
-      "previousPhase": "active",
-      "canonicalPhase": "active",
-      "canonicalTransition": false,
-      "dispatchQueued": true,
-      "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.0320910+08:00"
-    },
-    {
-      "sequence": 110,
-      "timestamp": "2026-12-06T08:40:40.0632414+08:00",
+      "timestamp": "2026-12-06T08:46:58.6484932+08:00",
       "observedIdleSeconds": 66,
       "previousPhase": "active",
       "canonicalPhase": "idle",
@@ -1454,24 +612,866 @@
         }
       ],
       "dispatchError": "r_m2d_failing_start:failed:failed",
-      "dispatchCompletedAt": "2026-12-06T08:40:40.1562515+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:46:58.7357896+08:00"
+    },
+    {
+      "sequence": 47,
+      "timestamp": "2026-12-06T08:46:58.6662188+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.7369729+08:00"
+    },
+    {
+      "sequence": 48,
+      "timestamp": "2026-12-06T08:46:58.6791736+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.7369773+08:00"
+    },
+    {
+      "sequence": 49,
+      "timestamp": "2026-12-06T08:46:58.7114247+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.7369874+08:00"
+    },
+    {
+      "sequence": 50,
+      "timestamp": "2026-12-06T08:46:58.7268171+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.7369937+08:00"
+    },
+    {
+      "sequence": 51,
+      "timestamp": "2026-12-06T08:46:58.7422114+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.7422421+08:00"
+    },
+    {
+      "sequence": 52,
+      "timestamp": "2026-12-06T08:46:58.7743858+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.7744097+08:00"
+    },
+    {
+      "sequence": 53,
+      "timestamp": "2026-12-06T08:46:58.7898667+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.7899082+08:00"
+    },
+    {
+      "sequence": 54,
+      "timestamp": "2026-12-06T08:46:58.8049550+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.8050012+08:00"
+    },
+    {
+      "sequence": 55,
+      "timestamp": "2026-12-06T08:46:58.8202438+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.8202702+08:00"
+    },
+    {
+      "sequence": 56,
+      "timestamp": "2026-12-06T08:46:58.8522344+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.8522678+08:00"
+    },
+    {
+      "sequence": 57,
+      "timestamp": "2026-12-06T08:46:58.8684368+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.8684703+08:00"
+    },
+    {
+      "sequence": 58,
+      "timestamp": "2026-12-06T08:46:58.8837643+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.8838188+08:00"
+    },
+    {
+      "sequence": 59,
+      "timestamp": "2026-12-06T08:46:58.8989710+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.8990047+08:00"
+    },
+    {
+      "sequence": 60,
+      "timestamp": "2026-12-06T08:46:58.9310169+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.9310390+08:00"
+    },
+    {
+      "sequence": 61,
+      "timestamp": "2026-12-06T08:46:58.9448512+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.9448803+08:00"
+    },
+    {
+      "sequence": 62,
+      "timestamp": "2026-12-06T08:46:58.9608131+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.9608640+08:00"
+    },
+    {
+      "sequence": 63,
+      "timestamp": "2026-12-06T08:46:58.9942323+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:58.9942709+08:00"
+    },
+    {
+      "sequence": 64,
+      "timestamp": "2026-12-06T08:46:59.0094208+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.0094444+08:00"
+    },
+    {
+      "sequence": 65,
+      "timestamp": "2026-12-06T08:46:59.0262809+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.0263390+08:00"
+    },
+    {
+      "sequence": 66,
+      "timestamp": "2026-12-06T08:46:59.0403024+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.0403324+08:00"
+    },
+    {
+      "sequence": 67,
+      "timestamp": "2026-12-06T08:46:59.0713253+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.0713520+08:00"
+    },
+    {
+      "sequence": 68,
+      "timestamp": "2026-12-06T08:46:59.0874546+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.0875008+08:00"
+    },
+    {
+      "sequence": 69,
+      "timestamp": "2026-12-06T08:46:59.1033495+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.1033726+08:00"
+    },
+    {
+      "sequence": 70,
+      "timestamp": "2026-12-06T08:46:59.1191084+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.1191411+08:00"
+    },
+    {
+      "sequence": 71,
+      "timestamp": "2026-12-06T08:46:59.1508932+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.1509113+08:00"
+    },
+    {
+      "sequence": 72,
+      "timestamp": "2026-12-06T08:46:59.1668266+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.1668501+08:00"
+    },
+    {
+      "sequence": 73,
+      "timestamp": "2026-12-06T08:46:59.1829888+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.1830226+08:00"
+    },
+    {
+      "sequence": 74,
+      "timestamp": "2026-12-06T08:46:59.2139397+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.2139644+08:00"
+    },
+    {
+      "sequence": 75,
+      "timestamp": "2026-12-06T08:46:59.2299756+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.2299998+08:00"
+    },
+    {
+      "sequence": 76,
+      "timestamp": "2026-12-06T08:46:59.2457886+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.2458317+08:00"
+    },
+    {
+      "sequence": 77,
+      "timestamp": "2026-12-06T08:46:59.2605694+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.2606118+08:00"
+    },
+    {
+      "sequence": 78,
+      "timestamp": "2026-12-06T08:46:59.2920761+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.2921006+08:00"
+    },
+    {
+      "sequence": 79,
+      "timestamp": "2026-12-06T08:46:59.3083116+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.3083476+08:00"
+    },
+    {
+      "sequence": 80,
+      "timestamp": "2026-12-06T08:46:59.3242201+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.3242538+08:00"
+    },
+    {
+      "sequence": 81,
+      "timestamp": "2026-12-06T08:46:59.3399987+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.3400320+08:00"
+    },
+    {
+      "sequence": 82,
+      "timestamp": "2026-12-06T08:46:59.3710088+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.3710358+08:00"
+    },
+    {
+      "sequence": 83,
+      "timestamp": "2026-12-06T08:46:59.3868743+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.3868989+08:00"
+    },
+    {
+      "sequence": 84,
+      "timestamp": "2026-12-06T08:46:59.4021343+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.4021910+08:00"
+    },
+    {
+      "sequence": 85,
+      "timestamp": "2026-12-06T08:46:59.4336899+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.4337134+08:00"
+    },
+    {
+      "sequence": 86,
+      "timestamp": "2026-12-06T08:46:59.4498881+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.4499188+08:00"
+    },
+    {
+      "sequence": 87,
+      "timestamp": "2026-12-06T08:46:59.4651920+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.4652351+08:00"
+    },
+    {
+      "sequence": 88,
+      "timestamp": "2026-12-06T08:46:59.4811667+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.4812011+08:00"
+    },
+    {
+      "sequence": 89,
+      "timestamp": "2026-12-06T08:46:59.5122677+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.5123122+08:00"
+    },
+    {
+      "sequence": 90,
+      "timestamp": "2026-12-06T08:46:59.5284557+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.5284752+08:00"
+    },
+    {
+      "sequence": 91,
+      "timestamp": "2026-12-06T08:46:59.5439795+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "idle",
+      "canonicalPhase": "active",
+      "canonicalTransition": true,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.6015595+08:00"
+    },
+    {
+      "sequence": 92,
+      "timestamp": "2026-12-06T08:46:59.5596422+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.6015709+08:00"
+    },
+    {
+      "sequence": 93,
+      "timestamp": "2026-12-06T08:46:59.5900874+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.6015717+08:00"
+    },
+    {
+      "sequence": 94,
+      "timestamp": "2026-12-06T08:46:59.6052769+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.6052968+08:00"
+    },
+    {
+      "sequence": 95,
+      "timestamp": "2026-12-06T08:46:59.6214906+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.6215390+08:00"
+    },
+    {
+      "sequence": 96,
+      "timestamp": "2026-12-06T08:46:59.6531715+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.6532110+08:00"
+    },
+    {
+      "sequence": 97,
+      "timestamp": "2026-12-06T08:46:59.6690818+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.6691097+08:00"
+    },
+    {
+      "sequence": 98,
+      "timestamp": "2026-12-06T08:46:59.6853323+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.6853810+08:00"
+    },
+    {
+      "sequence": 99,
+      "timestamp": "2026-12-06T08:46:59.7001504+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.7001776+08:00"
+    },
+    {
+      "sequence": 100,
+      "timestamp": "2026-12-06T08:46:59.7310828+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.7311008+08:00"
+    },
+    {
+      "sequence": 101,
+      "timestamp": "2026-12-06T08:46:59.7472802+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.7473252+08:00"
+    },
+    {
+      "sequence": 102,
+      "timestamp": "2026-12-06T08:46:59.7625160+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.7625390+08:00"
+    },
+    {
+      "sequence": 103,
+      "timestamp": "2026-12-06T08:46:59.7958308+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.7958533+08:00"
+    },
+    {
+      "sequence": 104,
+      "timestamp": "2026-12-06T08:46:59.8098532+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.8098906+08:00"
+    },
+    {
+      "sequence": 105,
+      "timestamp": "2026-12-06T08:46:59.8249062+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.8249335+08:00"
+    },
+    {
+      "sequence": 106,
+      "timestamp": "2026-12-06T08:46:59.8407019+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.8407377+08:00"
+    },
+    {
+      "sequence": 107,
+      "timestamp": "2026-12-06T08:46:59.8719140+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.8719323+08:00"
+    },
+    {
+      "sequence": 108,
+      "timestamp": "2026-12-06T08:46:59.8876429+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.8876652+08:00"
+    },
+    {
+      "sequence": 109,
+      "timestamp": "2026-12-06T08:46:59.9032194+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.9032526+08:00"
+    },
+    {
+      "sequence": 110,
+      "timestamp": "2026-12-06T08:46:59.9342902+08:00",
+      "observedIdleSeconds": 6,
+      "previousPhase": "active",
+      "canonicalPhase": "active",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:46:59.9343120+08:00"
     },
     {
       "sequence": 111,
-      "timestamp": "2026-12-06T08:40:40.0796233+08:00",
+      "timestamp": "2026-12-06T08:46:59.9499226+08:00",
       "observedIdleSeconds": 66,
-      "previousPhase": "idle",
+      "previousPhase": "active",
       "canonicalPhase": "idle",
-      "canonicalTransition": false,
+      "canonicalTransition": true,
       "dispatchQueued": true,
       "eventType": "idle",
-      "matchedRules": [],
-      "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.1563985+08:00"
+      "matchedRules": [
+        {
+          "ruleId": "r_m2d_failing_start",
+          "ruleName": "r_m2d_failing_start",
+          "result": "failed",
+          "skippedReason": null,
+          "failedSteps": [
+            "fail_start:write_failed"
+          ]
+        }
+      ],
+      "dispatchError": "r_m2d_failing_start:failed:failed",
+      "dispatchCompletedAt": "2026-12-06T08:47:00.0422215+08:00"
     },
     {
       "sequence": 112,
-      "timestamp": "2026-12-06T08:40:40.0952196+08:00",
+      "timestamp": "2026-12-06T08:46:59.9658191+08:00",
       "observedIdleSeconds": 66,
       "previousPhase": "idle",
       "canonicalPhase": "idle",
@@ -1480,11 +1480,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.1564046+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:47:00.0423304+08:00"
     },
     {
       "sequence": 113,
-      "timestamp": "2026-12-06T08:40:40.1113672+08:00",
+      "timestamp": "2026-12-06T08:46:59.9824705+08:00",
       "observedIdleSeconds": 66,
       "previousPhase": "idle",
       "canonicalPhase": "idle",
@@ -1493,11 +1493,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.1564066+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:47:00.0423322+08:00"
     },
     {
       "sequence": 114,
-      "timestamp": "2026-12-06T08:40:40.1412445+08:00",
+      "timestamp": "2026-12-06T08:47:00.0132266+08:00",
       "observedIdleSeconds": 66,
       "previousPhase": "idle",
       "canonicalPhase": "idle",
@@ -1506,11 +1506,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.1564082+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:47:00.0423329+08:00"
     },
     {
       "sequence": 115,
-      "timestamp": "2026-12-06T08:40:40.1508156+08:00",
+      "timestamp": "2026-12-06T08:47:00.0287964+08:00",
       "observedIdleSeconds": 66,
       "previousPhase": "idle",
       "canonicalPhase": "idle",
@@ -1519,11 +1519,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.1564097+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:47:00.0423344+08:00"
     },
     {
       "sequence": 116,
-      "timestamp": "2026-12-06T08:40:40.1716655+08:00",
+      "timestamp": "2026-12-06T08:47:00.0445391+08:00",
       "observedIdleSeconds": 66,
       "previousPhase": "idle",
       "canonicalPhase": "idle",
@@ -1532,11 +1532,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.1717393+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:47:00.0445667+08:00"
     },
     {
       "sequence": 117,
-      "timestamp": "2026-12-06T08:40:40.2029444+08:00",
+      "timestamp": "2026-12-06T08:47:00.0604058+08:00",
       "observedIdleSeconds": 66,
       "previousPhase": "idle",
       "canonicalPhase": "idle",
@@ -1545,11 +1545,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.2029738+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:47:00.0604708+08:00"
     },
     {
       "sequence": 118,
-      "timestamp": "2026-12-06T08:40:40.2188153+08:00",
+      "timestamp": "2026-12-06T08:47:00.0918762+08:00",
       "observedIdleSeconds": 66,
       "previousPhase": "idle",
       "canonicalPhase": "idle",
@@ -1558,11 +1558,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.2188566+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:47:00.0919058+08:00"
     },
     {
       "sequence": 119,
-      "timestamp": "2026-12-06T08:40:40.2377331+08:00",
+      "timestamp": "2026-12-06T08:47:00.1084147+08:00",
       "observedIdleSeconds": 66,
       "previousPhase": "idle",
       "canonicalPhase": "idle",
@@ -1571,11 +1571,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.2377642+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:47:00.1084378+08:00"
     },
     {
       "sequence": 120,
-      "timestamp": "2026-12-06T08:40:40.2500712+08:00",
+      "timestamp": "2026-12-06T08:47:00.1238984+08:00",
       "observedIdleSeconds": 66,
       "previousPhase": "idle",
       "canonicalPhase": "idle",
@@ -1584,11 +1584,11 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.2501017+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:47:00.1239242+08:00"
     },
     {
       "sequence": 121,
-      "timestamp": "2026-12-06T08:40:40.2816588+08:00",
+      "timestamp": "2026-12-06T08:47:00.1542615+08:00",
       "observedIdleSeconds": 66,
       "previousPhase": "idle",
       "canonicalPhase": "idle",
@@ -1597,7 +1597,20 @@
       "eventType": "idle",
       "matchedRules": [],
       "dispatchError": null,
-      "dispatchCompletedAt": "2026-12-06T08:40:40.2816832+08:00"
+      "dispatchCompletedAt": "2026-12-06T08:47:00.1543197+08:00"
+    },
+    {
+      "sequence": 122,
+      "timestamp": "2026-12-06T08:47:00.1702676+08:00",
+      "observedIdleSeconds": 66,
+      "previousPhase": "idle",
+      "canonicalPhase": "idle",
+      "canonicalTransition": false,
+      "dispatchQueued": true,
+      "eventType": "idle",
+      "matchedRules": [],
+      "dispatchError": null,
+      "dispatchCompletedAt": "2026-12-06T08:47:00.1703740+08:00"
     }
   ]
 }
