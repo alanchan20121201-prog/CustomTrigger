@@ -1,0 +1,82 @@
+{
+    "package":  "CustomTrigger-v1.1.0-rc-m2c",
+    "version":  "1.1.0",
+    "buildCommit":  "0db2ab3ecfb37bc9ced6ad38f0ab4354aa11acec",
+    "captureCount":  8,
+    "captureMode":  "offscreen-render-target-bitmap",
+    "generatedAtUtc":  "2026-12-06T00:08:19.9656496Z",
+    "captures":  [
+                     {
+                         "name":  "01-main",
+                         "png":  "captures/01-main.png",
+                         "pngBytes":  81308,
+                         "pngSha256":  "76295d7eb5647d0423eb3493787cfc2d5531c4c331b4da472128a01f990f3ed1",
+                         "metadata":  "captures/01-main.txt",
+                         "mode":  "offscreen-render-target-bitmap",
+                         "size":  "1180x760"
+                     },
+                     {
+                         "name":  "02-empty",
+                         "png":  "captures/02-empty.png",
+                         "pngBytes":  43846,
+                         "pngSha256":  "a298f1b4734e0ad82c785c96c3a94c9efa5241a78eb7064012cd6314aef56b46",
+                         "metadata":  "captures/02-empty.txt",
+                         "mode":  "offscreen-render-target-bitmap",
+                         "size":  "1180x760"
+                     },
+                     {
+                         "name":  "03-editor-collapsed",
+                         "png":  "captures/03-editor-collapsed.png",
+                         "pngBytes":  47326,
+                         "pngSha256":  "a8fe8c45e6419097a327e92b5f06f669746bc1cc6c7010dcd2f5e77a5ad36185",
+                         "metadata":  "captures/03-editor-collapsed.txt",
+                         "mode":  "offscreen-render-target-bitmap",
+                         "size":  "1180x760"
+                     },
+                     {
+                         "name":  "04-editor-expanded",
+                         "png":  "captures/04-editor-expanded.png",
+                         "pngBytes":  44602,
+                         "pngSha256":  "f47e7770fc86eb829bd84303b68b8a050de16f3fd31eafab9072b8d5aab57199",
+                         "metadata":  "captures/04-editor-expanded.txt",
+                         "mode":  "offscreen-render-target-bitmap",
+                         "size":  "1180x760"
+                     },
+                     {
+                         "name":  "05-plus-panel",
+                         "png":  "captures/05-plus-panel.png",
+                         "pngBytes":  82562,
+                         "pngSha256":  "91359df6b883bde097a93f968930e5bfc179654bd87fc4326ad396646c3969b5",
+                         "metadata":  "captures/05-plus-panel.txt",
+                         "mode":  "offscreen-render-target-bitmap",
+                         "size":  "1180x760"
+                     },
+                     {
+                         "name":  "06-history",
+                         "png":  "captures/06-history.png",
+                         "pngBytes":  60936,
+                         "pngSha256":  "41f4cae959fda3e833faf1dcf1ecc3453303276455f729b137d5dff23d48fe8e",
+                         "metadata":  "captures/06-history.txt",
+                         "mode":  "offscreen-render-target-bitmap",
+                         "size":  "1024x720"
+                     },
+                     {
+                         "name":  "07-dialog",
+                         "png":  "captures/07-dialog.png",
+                         "pngBytes":  15992,
+                         "pngSha256":  "46d3566b65f6d59364f65fe9ccddca6ab7a9aca5630366fab94e8cc3f75e9051",
+                         "metadata":  "captures/07-dialog.txt",
+                         "mode":  "offscreen-render-target-bitmap",
+                         "size":  "640x400"
+                     },
+                     {
+                         "name":  "08-toast",
+                         "png":  "captures/08-toast.png",
+                         "pngBytes":  56723,
+                         "pngSha256":  "7ae217905d0b4cfa0c2ddb6c8d0d4c84326cf564a24b1e0900a58263c6e62c47",
+                         "metadata":  "captures/08-toast.txt",
+                         "mode":  "offscreen-render-target-bitmap",
+                         "size":  "1180x760"
+                     }
+                 ]
+}
