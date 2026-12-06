@@ -1,5 +1,42 @@
 # Changelog
 
+## [1.3.0] - 2026-12-06
+
+### Added
+
+- Trigger outputs for all 12 triggers (USB, Wi-Fi, foreground app, process
+  start/stop, folder change, power, audio device, session lock, time, idle,
+  boot; hotkey intentionally has none), referenced as
+  `{ "trigger": "usb.driveLetter" }` in block parameters and both sides of
+  conditions.
+- Trigger-time output snapshot written to the run checkpoint; a resumed run
+  uses the snapshot and never re-queries SSID, power, foreground window, etc.
+  Missing snapshots (old checkpoints) fail loudly instead of guessing.
+- Availability flags (`available`, `hasLabel`, `hasPath`, `hasPid`,
+  `hasPercent`) so “really empty” and “could not read” stay distinct; an
+  unavailable reference fails with a message naming the output.
+- Editor support: an output chip strip under the trigger, and the value menu
+  in parameter fields and condition operands now lists trigger outputs.
+- Three data-aware templates: copy reports to the inserted drive, remind on
+  company Wi-Fi with the real SSID, and append new-file paths to a log.
+- Validation rejects wrong prefixes, unknown output names, trigger outputs in
+  trigger parameters, and lists the available outputs in the error.
+
+### Changed
+
+- `schemaVersion` stays 3 and `.ctrule` `formatVersion` stays 1; the new value
+  form and checkpoint field are additive. v1.2 rejects `{ "trigger": … }`
+  instead of silently ignoring it.
+- The condition editor now edits operands through the same value menu
+  (literal, variable, magic, trigger output).
+
+### Fixed
+
+- `src/CustomTrigger/Data` was excluded by the broad `data/` ignore rule; the
+  M3 value engine source is now tracked and builds from a clean clone.
+- Stale version/metadata and M15 copy assertions were updated to the shipped
+  1.3.0 surface.
+
 ## [1.2.0] - 2026-12-06
 
 ### Added

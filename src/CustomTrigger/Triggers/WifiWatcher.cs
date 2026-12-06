@@ -84,7 +84,9 @@ public sealed class WifiWatcher : IDisposable
                     Data = new JsonObject
                     {
                         ["ssid"] = snapshot.Ssid,
-                        ["ssidKnown"] = snapshot.SsidKnown
+                        ["ssidKnown"] = snapshot.SsidKnown,
+                        ["profileName"] = snapshot.Ssid,
+                        ["connected"] = true
                     }
                 }).ConfigureAwait(false);
             }

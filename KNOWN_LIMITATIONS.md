@@ -1,4 +1,4 @@
-# Known Limitations — v1.2.0（M3＋M4）
+# Known Limitations — v1.3.0（觸發器輸出）
 
 ## Deliberately out of scope
 
@@ -13,7 +13,7 @@
 - Names are 1–50 characters of letters, digits and underscore; at most 32 distinct variables per run.
 - `previousOutput` is the previous block's output inside the same sequence; loop iterations do not propagate their output back to the parent sequence.
 - Conditions compare numbers numerically, booleans as booleans, everything else as text. Ordering a number against non-numeric text fails the block with `type_error` instead of guessing.
-- The condition editor still edits left/right operands as plain text; the value-expression menu is available on block value fields, not in the `if` editor yet.
+- The condition editor offers the value menu (▾) on each operand; typing over an expression replaces it with a literal.
 - Regular expressions use .NET syntax with a one-second timeout; catastrophic patterns fail with `regex_timeout`.
 
 ## Scripts (M4)
@@ -52,9 +52,17 @@
 
 Skip Current Iteration is unconditional and has no hidden one-shot state. It skips only the remaining blocks in the current loop iteration, does not terminate the loop or shortcut, and is not a failure.
 
+## Trigger outputs (v1.3)
+
+- Outputs are a snapshot taken when the trigger fires. A resumed waiting run deliberately uses the snapshot, even if the SSID, power source, or foreground window has changed since.
+- There is no free-form interpolation: a value is either a literal, a variable, a magic value, or one whole trigger reference. To build a path from a drive letter, use a text block with two parts.
+- Wi-Fi names still depend on Windows location permission; `available=false` is expected there and the error says so. USB labels, audio friendly names, battery percentage, and app paths are hardware/driver dependent and report `has*`/`available` instead of inventing a value.
+- Trigger output values are not written to the run log or exported `.ctrule`; the checkpoint keeps them in local plaintext for resume, is deleted on completion, and is swept after 30 days with the log cleaner.
+- A checkpoint written before v1.3 has no snapshot; referencing an output then fails with `trigger_output_unavailable` rather than re-querying.
+
 ## Verification gaps
 
-- The M3 and M4 engine logic is covered by `tests/CustomTrigger.DataTests` (18 checks) and `tests/CustomTrigger.HeadlessTests` (12 checks), both of which run without Windows. They were built and executed on Linux with `EnableWindowsTargeting`.
+- The M3, M4, and v1.3 engine logic is covered by `tests/CustomTrigger.DataTests` (18 checks) and `tests/CustomTrigger.HeadlessTests` (17 checks, five of them v1.3).
 - The WPF editor, settings dialog, import/export dialogs, real cmd/PowerShell execution, log files, and UAC behaviour still need a Windows pass with `tests/CustomTrigger.Tests`.
 - The new value fields, variable menu, consent checkbox, and settings group have not had a Designer visual sign-off.
 

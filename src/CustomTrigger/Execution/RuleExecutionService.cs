@@ -292,6 +292,8 @@ public sealed class RuleExecutionService
             ExecutionContext context = new()
             {
                 Lease = runLease,
+                TriggerOutputs = (JsonObject?)checkpoint.TriggerOutputs?.DeepClone() ?? new JsonObject(),
+                TriggerPrefix = TriggerOutputCatalog.PrefixFor(rule.Trigger.Type),
                 CheckpointFrames = checkpoint.Stack.Select(CloneFrame).ToList(),
                 Counters = new ExecutionContextCounters(checkpoint.ExecutedBlocks)
             };
@@ -457,6 +459,8 @@ public sealed class RuleExecutionService
         {
             Lease = runLease,
             Clock = _now,
+            TriggerOutputs = TriggerOutputSnapshot.Capture(triggerEvent, rule),
+            TriggerPrefix = TriggerOutputCatalog.PrefixFor(rule.Trigger.Type),
             Counters = new ExecutionContextCounters(),
             CheckpointFrames =
             [
@@ -1671,6 +1675,7 @@ public sealed class RuleExecutionService
                         ? discovered
                         : null,
                 Late = record.Late,
+                TriggerOutputs = (JsonObject?)context.TriggerOutputs?.DeepClone() ?? new JsonObject(),
                 CompletedSteps = record.Steps.Select(step => new StepRunRecord
                 {
                     Id = step.Id,
@@ -1736,6 +1741,8 @@ public sealed class RuleExecutionService
         public CtValue? CurrentItemValue { get; init; }
         public int? CurrentIndex { get; init; }
         public string? MenuChoice { get; set; }
+        public JsonObject? TriggerOutputs { get; init; }
+        public string? TriggerPrefix { get; init; }
         public VariableStore Variables { get; init; } = new();
         public Func<DateTimeOffset> Clock { get; init; } = () => DateTimeOffset.Now;
         public ExecutionContextCounters Counters { get; init; } = new();
@@ -1750,6 +1757,8 @@ public sealed class RuleExecutionService
                          (CurrentItem is null ? null : CtValue.OfText(CurrentItem)),
             CurrentIndex = CurrentIndex,
             MenuChoice = MenuChoice,
+            TriggerOutputs = TriggerOutputs,
+            TriggerPrefix = TriggerPrefix,
             Now = Clock()
         };
 
@@ -1766,6 +1775,8 @@ public sealed class RuleExecutionService
             CurrentItemValue = item,
             CurrentIndex = index,
             MenuChoice = MenuChoice,
+            TriggerOutputs = TriggerOutputs,
+            TriggerPrefix = TriggerPrefix,
             Variables = Variables,
             Clock = Clock,
             Counters = Counters,

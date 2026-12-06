@@ -91,7 +91,7 @@ public sealed class FolderChangeWatcher : IDisposable
         }
     }
 
-    private void OnChanged(Rule rule, string change, string path)
+    private void OnChanged(Rule rule, string change, string path, string oldPath)
     {
         FolderSubscription? subscription;
         lock (_gate)
@@ -112,6 +112,7 @@ public sealed class FolderChangeWatcher : IDisposable
             {
                 ["path"] = ReadString(rule.Trigger.Params, "path"),
                 ["changedPath"] = path,
+                ["oldPath"] = oldPath,
                 ["event"] = change
             }
         });
@@ -156,14 +157,14 @@ public sealed class FolderChangeWatcher : IDisposable
     {
         private readonly Rule _rule;
         private readonly FileSystemWatcher _watcher;
-        private readonly Action<Rule, string, string> _changed;
+        private readonly Action<Rule, string, string, string> _changed;
         private readonly Action<Rule> _overflow;
         private readonly object _debounceGate = new();
         private readonly HashSet<string> _selectedEvents;
         private DateTimeOffset _lastWindowStart = DateTimeOffset.MinValue;
         private string _windowEvent = "";
 
-        private FolderSubscription(Rule rule, Action<Rule, string, string> changed,
+        private FolderSubscription(Rule rule, Action<Rule, string, string, string> changed,
             Action<Rule> overflow)
         {
             _rule = rule;
@@ -180,15 +181,16 @@ public sealed class FolderChangeWatcher : IDisposable
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName |
                                NotifyFilters.LastWrite | NotifyFilters.Size
             };
-            _watcher.Created += (_, args) => Emit("created", args.FullPath);
-            _watcher.Changed += (_, args) => Emit("changed", args.FullPath);
-            _watcher.Deleted += (_, args) => Emit("deleted", args.FullPath);
-            _watcher.Renamed += (_, args) => Emit("renamed", args.FullPath);
+            _watcher.Created += (_, args) => Emit("created", args.FullPath, "");
+            _watcher.Changed += (_, args) => Emit("changed", args.FullPath, "");
+            _watcher.Deleted += (_, args) => Emit("deleted", args.FullPath, "");
+            _watcher.Renamed += (_, args) => Emit("renamed", args.FullPath, args.OldFullPath);
             _watcher.Error += (_, _) => _overflow(_rule);
             _watcher.EnableRaisingEvents = true;
         }
 
-        public static FolderSubscription Create(Rule rule, Action<Rule, string, string> changed,
+        public static FolderSubscription Create(Rule rule,
+            Action<Rule, string, string, string> changed,
             Action<Rule> overflow) => new(rule.Clone(), changed, overflow);
 
         public bool Matches(Rule rule) =>
@@ -217,11 +219,11 @@ public sealed class FolderChangeWatcher : IDisposable
 
         public void Dispose() => _watcher.Dispose();
 
-        private void Emit(string change, string fullPath)
+        private void Emit(string change, string fullPath, string oldFullPath)
         {
             if (_selectedEvents.Contains(change))
             {
-                _changed(_rule, change, fullPath);
+                _changed(_rule, change, fullPath, oldFullPath);
             }
         }
 

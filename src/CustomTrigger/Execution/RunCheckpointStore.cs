@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using CustomTrigger.Infrastructure;
 using CustomTrigger.Models;
 
@@ -37,6 +38,9 @@ public sealed class RunCheckpoint
     public DateTimeOffset? DiscoveredAt { get; set; }
     public bool Late { get; set; }
     public List<StepRunRecord> CompletedSteps { get; set; } = [];
+
+    /// <summary>v1.3: trigger-time output snapshot; resume never re-queries the system.</summary>
+    public JsonObject? TriggerOutputs { get; set; } = new();
 }
 
 public static class RuleHash

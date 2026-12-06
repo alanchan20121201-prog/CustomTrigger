@@ -26,6 +26,11 @@ public static class RuleValidator
         ValidationResult triggerValidation = ValidateTriggerOnly(rule.Trigger, hotkeyAvailability,
             siblingRules, rule);
         result.Issues.AddRange(triggerValidation.Issues);
+        foreach (string reference in ValueExpression.FindTriggerReferences(rule.Trigger.Params,
+                     "trigger"))
+        {
+            result.AddError($"觸發器自己的參數不能引用觸發器輸出（{reference}）。", null, "trigger");
+        }
         if (rule.Blocks.Count is < 1)
         {
             result.AddError("每條捷徑至少要有一個積木。", null, "blocks");
@@ -37,7 +42,7 @@ public static class RuleValidator
 
         HashSet<string> ids = new(StringComparer.OrdinalIgnoreCase);
         ValidateSequence(rule.Blocks, result, ids, path: "blocks", depth: 0, loopDepth: 0,
-            atRoot: true, checkFileSystem);
+            atRoot: true, checkFileSystem, rule.Trigger.Type);
         ValidateTerminalActions(rule, result);
         ValidateVariables(rule, result);
         ValidateScripts(rule, allowScripts, result);
@@ -139,7 +144,8 @@ public static class RuleValidator
     }
 
     private static void ValidateSequence(IReadOnlyList<StepDefinition> blocks, ValidationResult result,
-        HashSet<string> ids, string path, int depth, int loopDepth, bool atRoot, bool checkFileSystem)
+        HashSet<string> ids, string path, int depth, int loopDepth, bool atRoot, bool checkFileSystem,
+        string triggerType)
     {
         for (int index = 0; index < blocks.Count; index++)
         {
@@ -170,13 +176,16 @@ public static class RuleValidator
                 result.AddError($"最多 {BlockEditorModel.MaximumNestedDepth} 層。", printableId, blockPath);
             }
 
-            ValidateBlock(block, result, printableId, blockPath, loopDepth, atRoot, checkFileSystem);
-            ValidateNestedSequences(block, result, ids, blockPath, depth, loopDepth, checkFileSystem);
+            ValidateBlock(block, result, printableId, blockPath, loopDepth, atRoot, checkFileSystem,
+                triggerType);
+            ValidateNestedSequences(block, result, ids, blockPath, depth, loopDepth, checkFileSystem,
+                triggerType);
         }
     }
 
     private static void ValidateNestedSequences(StepDefinition block, ValidationResult result,
-        HashSet<string> ids, string blockPath, int depth, int loopDepth, bool checkFileSystem)
+        HashSet<string> ids, string blockPath, int depth, int loopDepth, bool checkFileSystem,
+        string triggerType)
     {
         string id = string.IsNullOrWhiteSpace(block.Id) ? blockPath : block.Id;
         switch (block.Type)
@@ -189,7 +198,7 @@ public static class RuleValidator
                     result.AddError("重複次數必須是 1–100。", id, blockPath);
                 }
                 ValidateSequence(block.Body, result, ids, blockPath + ".body", depth + 1,
-                    loopDepth + 1, atRoot: false, checkFileSystem);
+                    loopDepth + 1, atRoot: false, checkFileSystem, triggerType);
                 break;
             }
             case RuleTypes.ForEach:
@@ -206,26 +215,26 @@ public static class RuleValidator
                     }
                 }
                 ValidateSequence(block.Body, result, ids, blockPath + ".body", depth + 1,
-                    loopDepth + 1, atRoot: false, checkFileSystem);
+                    loopDepth + 1, atRoot: false, checkFileSystem, triggerType);
                 break;
             case RuleTypes.If:
-                ValidateConditionGroup(block.Params, result, id, blockPath);
+                ValidateConditionGroup(block.Params, result, id, blockPath, triggerType);
                 if (block.ElseIf.Count > 5)
                 {
                     result.AddError("否則如果最多 5 段。", id, blockPath);
                 }
                 ValidateSequence(block.Then, result, ids, blockPath + ".then", depth + 1,
-                    loopDepth, atRoot: false, checkFileSystem);
+                    loopDepth, atRoot: false, checkFileSystem, triggerType);
                 for (int branchIndex = 0; branchIndex < block.ElseIf.Count; branchIndex++)
                 {
                     ElseIfBranch branch = block.ElseIf[branchIndex];
                     ValidateConditionGroup(branch.Params, result, id,
-                        $"{blockPath}.elseIf[{branchIndex}]");
+                        $"{blockPath}.elseIf[{branchIndex}]", triggerType);
                     ValidateSequence(branch.Body, result, ids, $"{blockPath}.elseIf[{branchIndex}].body",
-                        depth + 1, loopDepth, atRoot: false, checkFileSystem);
+                        depth + 1, loopDepth, atRoot: false, checkFileSystem, triggerType);
                 }
                 ValidateSequence(block.Else, result, ids, blockPath + ".else", depth + 1,
-                    loopDepth, atRoot: false, checkFileSystem);
+                    loopDepth, atRoot: false, checkFileSystem, triggerType);
                 break;
             case RuleTypes.Menu:
             {
@@ -242,7 +251,7 @@ public static class RuleValidator
                 {
                     ValidateSequence(block.Branches[branchIndex].Body, result, ids,
                         $"{blockPath}.branches[{branchIndex}].body", depth + 1, loopDepth,
-                        atRoot: false, checkFileSystem);
+                        atRoot: false, checkFileSystem, triggerType);
                 }
                 break;
             }
@@ -256,10 +265,11 @@ public static class RuleValidator
     }
 
     private static void ValidateBlock(StepDefinition block, ValidationResult result, string id,
-        string path, int loopDepth, bool atRoot, bool checkFileSystem)
+        string path, int loopDepth, bool atRoot, bool checkFileSystem, string triggerType)
     {
         JsonObject parameters = block.Params;
-        foreach (string expressionError in ValueExpression.ValidateTree(parameters, "params"))
+        foreach (string expressionError in ValueExpression.ValidateTree(parameters, "params",
+                     triggerType))
         {
             result.AddError(expressionError, id, path);
         }
@@ -726,7 +736,7 @@ public static class RuleValidator
     }
 
     private static void ValidateConditionGroup(JsonObject parameters, ValidationResult result,
-        string blockId, string path)
+        string blockId, string path, string triggerType)
     {
         if (GetString(parameters, "match") is not ("all" or "any"))
         {
@@ -754,8 +764,10 @@ public static class RuleValidator
             {
                 result.AddError($"不支援的條件運算子：{operation}。", blockId, path);
             }
-            foreach (string valueError in ValueExpression.ValidateTree(condition["left"], "left")
-                         .Concat(ValueExpression.ValidateTree(condition["right"], "right")))
+            foreach (string valueError in ValueExpression.ValidateTree(condition["left"], "left",
+                         triggerType)
+                         .Concat(ValueExpression.ValidateTree(condition["right"], "right",
+                             triggerType)))
             {
                 result.AddError(valueError, blockId, path);
             }

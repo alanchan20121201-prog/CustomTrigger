@@ -83,7 +83,7 @@ internal static partial class Program
                  StringComparison.Ordinal) == false &&
              project.Contains("<DebugType>None</DebugType>", StringComparison.Ordinal) &&
              project.Contains("<DebugSymbols>false</DebugSymbols>", StringComparison.Ordinal) &&
-             project.Contains("<InformationalVersion>1.1.0</InformationalVersion>",
+             project.Contains("<InformationalVersion>1.3.0</InformationalVersion>",
                  StringComparison.Ordinal),
             "The pinned deterministic build metadata controls are incomplete.");
         True(buildRelease.Contains("dist\\CustomTrigger-m15-rc4", StringComparison.Ordinal) &&

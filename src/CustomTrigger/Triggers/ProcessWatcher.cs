@@ -51,13 +51,17 @@ public sealed class ProcessWatcher : IDisposable
             {
                 HashSet<string> previous = _known.GetValueOrDefault(name) ?? [];
                 HashSet<string> now = current.GetValueOrDefault(name) ?? [];
-                if (now.Count > previous.Count)
+                string? added = now.Except(previous, StringComparer.Ordinal).FirstOrDefault();
+                if (added is not null)
                 {
-                    await DispatchAsync(RuleTypes.ProcessStart, name).ConfigureAwait(false);
+                    await DispatchAsync(RuleTypes.ProcessStart, name, ParsePid(added))
+                        .ConfigureAwait(false);
                 }
-                if (now.Count < previous.Count)
+                string? removed = previous.Except(now, StringComparer.Ordinal).FirstOrDefault();
+                if (removed is not null)
                 {
-                    await DispatchAsync(RuleTypes.ProcessStop, name).ConfigureAwait(false);
+                    await DispatchAsync(RuleTypes.ProcessStop, name, ParsePid(removed))
+                        .ConfigureAwait(false);
                 }
             }
             _known = current;
@@ -68,14 +72,25 @@ public sealed class ProcessWatcher : IDisposable
         }
     }
 
-    private Task DispatchAsync(string type, string name) =>
+    private Task DispatchAsync(string type, string name, int? pid) =>
         _router.DispatchAsync(new TriggerEvent
         {
             TriggerType = type,
             Source = type,
-            DeduplicationKey = $"{name}|{DateTimeOffset.UtcNow.Ticks}",
-            Data = new JsonObject { ["processName"] = name }
+            DeduplicationKey = $"{name}|{pid}|{DateTimeOffset.UtcNow.Ticks}",
+            Data = new JsonObject
+            {
+                ["processName"] = name,
+                ["pid"] = pid,
+                ["hasPid"] = pid is not null
+            }
         });
+
+    private static int? ParsePid(string identity)
+    {
+        int separator = identity.IndexOf('|');
+        return separator > 0 && int.TryParse(identity[..separator], out int pid) ? pid : null;
+    }
 
     private static Dictionary<string, HashSet<string>> Snapshot()
     {

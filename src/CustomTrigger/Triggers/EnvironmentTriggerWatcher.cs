@@ -141,7 +141,13 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
                     TriggerType = RuleTypes.Boot,
                     Source = RuleTypes.Boot,
                     DeduplicationKey = bootId,
-                    TargetRuleId = rule.Id
+                    TargetRuleId = rule.Id,
+                    Data = new JsonObject
+                    {
+                        ["bootAt"] = DateTimeOffset.Now
+                            .AddMilliseconds(-Environment.TickCount64)
+                            .ToString("O")
+                    }
                 }).ConfigureAwait(false);
             }
         }
@@ -307,7 +313,7 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
             Source = RuleTypes.SessionLock,
             DeduplicationKey =
                 $"session|{state}|{Interlocked.Increment(ref _transitionSequence)}",
-            Data = new JsonObject { ["state"] = state }
+            Data = new JsonObject { ["state"] = state, ["available"] = true }
         });
 
     private void SystemEvents_PowerModeChanged(object sender, PowerModeChangedEventArgs e)
@@ -397,15 +403,54 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
             }
         });
 
-    private Task DispatchPowerAsync(string source) =>
-        _router.DispatchAsync(new TriggerEvent
+    private Task DispatchPowerAsync(string source)
+    {
+        JsonObject data = new() { ["source"] = source };
+        if (TryReadBatteryPercent(out double percent))
+        {
+            data["percent"] = JsonValue.Create(percent);
+            data["hasPercent"] = true;
+        }
+        else
+        {
+            data["percent"] = JsonValue.Create(0);
+            data["hasPercent"] = false;
+        }
+        return _router.DispatchAsync(new TriggerEvent
         {
             TriggerType = RuleTypes.PowerSource,
             Source = RuleTypes.PowerSource,
             DeduplicationKey =
                 $"power|{source}|{Interlocked.Increment(ref _transitionSequence)}",
-            Data = new JsonObject { ["source"] = source }
+            Data = data
         });
+    }
+
+    private static bool TryReadBatteryPercent(out double percent)
+    {
+        percent = 0;
+        try
+        {
+            System.Windows.Forms.PowerStatus status =
+                System.Windows.Forms.SystemInformation.PowerStatus;
+            if (status.BatteryChargeStatus == System.Windows.Forms.BatteryChargeStatus.NoSystemBattery)
+            {
+                return false;
+            }
+            float value = status.BatteryLifePercent;
+            if (value is < 0 or > 1)
+            {
+                return false;
+            }
+            percent = Math.Round(value * 100);
+            return true;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException
+                                              or PlatformNotSupportedException)
+        {
+            return false;
+        }
+    }
 
     private static int GetInt(JsonObject parameters, string key, int fallback)
     {

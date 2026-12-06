@@ -93,6 +93,17 @@ M2 不建立服務、喚醒計時器或管理員權限。程式關閉時不偵�
 - 主視窗「匯出」把所有捷徑存成 `.ctrule`（JSON，不含日誌、歷史與設定）。
 - 「匯入」會先顯示名稱、數量與含腳本警示；匯入的捷徑一律停用、使用新的 id、同名不覆蓋，含腳本者要重新勾選同意。全程本機，不上傳。
 
+## 觸發器輸出（v1.3）
+
+觸發器發生當下會把可讀的狀態存成快照，積木參數與條件可以引用：
+
+- 寫法只有一種：`{ "trigger": "usb.driveLetter" }`，不能用字串拼接。前綴必須符合該捷徑的觸發器（USB 是 `usb`、Wi-Fi 是 `wifi`、資料夾是 `folder`…）。
+- 輸出表：USB `driveLetter`／`label`；Wi-Fi `ssid`／`profileName`／`connected`／`available`；前景程式 `processName`／`windowTitle`／`executablePath`；程式啟停 `processName`／`pid`／`event`；資料夾 `path`／`changeType`／`oldPath`；電源 `source`／`percent`；音訊 `deviceName`／`deviceId`／`event`；鎖屏 `state`；時間 `scheduledAt`／`firedAt`／`lateSeconds`；閒置 `idleSeconds`／`thresholdSeconds`；開機 `bootAt`。熱鍵沒有輸出。
+- 編輯器觸發器列下方有「觸發器輸出」chip，點 chip 會插入到最後聚焦的參數／條件欄位；參數欄位與條件左右值的「▾」選單也有同一組輸出。
+- 值在觸發時快照並寫入 checkpoint；重啟續跑使用快照，不會重新查詢目前 SSID、電源或前景程式。舊 checkpoint 沒有快照時，引用會失敗並說明。
+- `available`／`hasLabel`／`hasPath`／`hasPid`／`hasPercent` 區分「真的空」與「拿不到」；拿不到時引用會失敗，訊息會指出是哪個輸出。
+- 隱私：日誌不記完整 SSID／路徑／視窗標題；`.ctrule` 只存引用、不存執行值；checkpoint 的原始值只在近期本機檔案中，完成即刪、未完成最多 30 天。
+
 ## 存檔與 v2 遷移
 
 `data\rules.json` 現在使用 `schemaVersion: 3`。首次載入 v1/v2 時：
@@ -101,12 +112,13 @@ M2 不建立服務、喚醒計時器或管理員權限。程式關閉時不偵�
 2. v2 `steps` 逐塊轉為 v3 `blocks`，保留 id、type、params、onError、confirm、順序、trigger 與中繼資料。
 3. 以 UTF-8 無 BOM 原子寫回 v3。
 
-回退時先關閉程式，把指定 `.bak-` 原檔覆蓋回 `data\rules.json`；再次啟動會重新遷移並得到相同資料。v1.0 不認得 v3，因此降級前必須先還原備份。手動加入未知新版 `type` 時，程式只拒絕該規則並提示，不會覆寫規則檔。
+回退時先關閉程式，把指定 `.bak-` 原檔覆蓋回 `data\rules.json`；再次啟動會重新遷移並得到相同資料。v1.0 不認得 v3，因此降級前必須先還原備份。**v1.3 規則若含 `{ "trigger": … }`，v1.2 會拒絕該規則並顯示清楚錯誤、不改檔；不要直接把 v1.3 的 `rules.json` 降級開啟。** 手動加入未知新版 `type` 時，程式只拒絕該規則並提示，不會覆寫規則檔。
 
 ## 隱私與本機行為
 
-- Wi-Fi SSID 只保留前三碼；路徑只記最後一層；程式參數只記數量。
-- 通知正文、剪貼板內容與對話框內容不進日誌。
+- Wi-Fi SSID 只保留前三碼；路徑只記最後一層；程式參數只記數量；前景程式視窗標題不進日誌。
+- 通知正文、剪貼板內容與對話框內容不進日誌。只有使用者明確引用觸發器輸出時，通知／對話框才顯示完整值。
+- 匯出的 `.ctrule` 只有規則與引用，不含任何執行值。
 - 程式不使用 HTTP、socket、WebSocket 或 telemetry 路徑。
 - 單一實例、托盤、全域快捷鍵、開機自啟、日誌輪替與安全結束行為沿用 v1.0。
 

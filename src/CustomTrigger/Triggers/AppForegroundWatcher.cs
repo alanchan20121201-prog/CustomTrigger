@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json.Nodes;
 using CustomTrigger.Execution;
 using CustomTrigger.Models;
@@ -32,7 +33,7 @@ public sealed class AppForegroundWatcher : IDisposable
             return;
         }
         _started = true;
-        _lastForeground = GetForegroundExecutableName();
+        _lastForeground = QueryForeground().ProcessName;
         _hook = SetWinEventHook(EventSystemForeground, EventSystemForeground, IntPtr.Zero, _callback,
             0, 0, WineventOutofcontext | WineventSkipownprocess);
         _fallbackTimer.Change(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
@@ -61,7 +62,8 @@ public sealed class AppForegroundWatcher : IDisposable
 
     private async Task HandleForegroundAsync()
     {
-        string executable = GetForegroundExecutableName();
+        ForegroundSnapshot snapshot = QueryForeground();
+        string executable = snapshot.ProcessName;
         if (string.IsNullOrWhiteSpace(executable) ||
             string.Equals(executable, _lastForeground, StringComparison.OrdinalIgnoreCase))
         {
@@ -80,35 +82,73 @@ public sealed class AppForegroundWatcher : IDisposable
             TriggerType = RuleTypes.App,
             Source = $"app:{executable}",
             DeduplicationKey = executable,
-            Data = new JsonObject { ["exeName"] = executable }
+            Data = new JsonObject
+            {
+                ["exeName"] = executable,
+                ["processName"] = executable,
+                ["windowTitle"] = snapshot.WindowTitle,
+                ["executablePath"] = snapshot.ExecutablePath,
+                ["hasPath"] = snapshot.ExecutablePath.Length > 0
+            }
         }).ConfigureAwait(false);
     }
 
-    private static string GetForegroundExecutableName()
+    /// <summary>Capture title and full path now: the checkpoint must never re-query a later window.</summary>
+    private static ForegroundSnapshot QueryForeground()
     {
         try
         {
             IntPtr window = GetForegroundWindow();
             if (window == IntPtr.Zero)
             {
-                return "";
+                return ForegroundSnapshot.Empty;
             }
             GetWindowThreadProcessId(window, out uint processId);
             if (processId == 0 || processId == Environment.ProcessId)
             {
-                return "";
+                return ForegroundSnapshot.Empty;
             }
+            string title = ReadWindowTitle(window);
             using Process process = Process.GetProcessById((int)processId);
-            string? executable = process.MainModule?.FileName;
-            return string.IsNullOrWhiteSpace(executable)
-                ? $"{process.ProcessName}.exe"
-                : Path.GetFileName(executable);
+            string processName = process.ProcessName + ".exe";
+            string executablePath = "";
+            try
+            {
+                executablePath = process.MainModule?.FileName ?? "";
+            }
+            catch (Exception exception) when (exception is InvalidOperationException
+                                                  or System.ComponentModel.Win32Exception
+                                                  or NotSupportedException)
+            {
+                executablePath = "";
+            }
+            return new ForegroundSnapshot(processName, title, executablePath);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException
                                               or System.ComponentModel.Win32Exception)
         {
+            return ForegroundSnapshot.Empty;
+        }
+    }
+
+    private static string ReadWindowTitle(IntPtr window)
+    {
+        try
+        {
+            StringBuilder title = new(512);
+            return GetWindowText(window, title, title.Capacity) > 0 ? title.ToString() : "";
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception
+                                              or ArgumentException)
+        {
             return "";
         }
+    }
+
+    private sealed record ForegroundSnapshot(string ProcessName, string WindowTitle,
+        string ExecutablePath)
+    {
+        public static ForegroundSnapshot Empty { get; } = new("", "", "");
     }
 
     private delegate void WinEventDelegate(IntPtr hook, uint eventType, IntPtr hwnd, int idObject,
@@ -127,4 +167,7 @@ public sealed class AppForegroundWatcher : IDisposable
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr window, StringBuilder text, int maximum);
 }
