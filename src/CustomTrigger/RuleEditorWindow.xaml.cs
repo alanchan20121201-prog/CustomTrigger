@@ -568,7 +568,8 @@ public partial class RuleEditorWindow : Window
                 ToolTip = $"{descriptor.Label}（{TypeName(descriptor.Kind)}）；點一下插入到最後聚焦的參數欄位"
             };
             AutomationProperties.SetName(chip,
-                $"觸發器輸出、{descriptor.Label}、{reference}、型別{TypeName(descriptor.Kind)}");
+                $"觸發器輸出、{descriptor.Label}、{reference}、目前值：無（尚未執行）、" +
+                $"可用：執行時判定、型別{TypeName(descriptor.Kind)}");
             AutomationProperties.SetHelpText(chip, $"插入 {reference}");
             chip.Click += (_, _) => InsertTriggerOutput(reference);
             chips.Children.Add(chip);
