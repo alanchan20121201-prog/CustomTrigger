@@ -83,6 +83,17 @@ public static class LucideIcons
         RuleTypes.Menu => "list",
         RuleTypes.Stop => "square",
         RuleTypes.Skip => "skip-forward",
+        RuleTypes.SetVar => "braces",
+        RuleTypes.Text => "type",
+        RuleTypes.Number => "hash",
+        RuleTypes.List => "list",
+        RuleTypes.Dictionary => "braces",
+        RuleTypes.GetItem => "list-ordered",
+        RuleTypes.Count => "hash",
+        RuleTypes.GetKey => "braces",
+        RuleTypes.ParseJson => "code",
+        RuleTypes.RegexBlock => "regex",
+        RuleTypes.StringOp => "text-cursor",
         _ => "code"
     };
 

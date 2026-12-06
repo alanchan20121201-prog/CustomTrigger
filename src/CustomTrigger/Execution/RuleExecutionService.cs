@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using CustomTrigger.Actions;
+using CustomTrigger.Data;
 using CustomTrigger.Editing;
 using CustomTrigger.Infrastructure;
 using CustomTrigger.Models;
@@ -26,6 +27,7 @@ public sealed class RuleExecutionService
     private readonly IUserPromptService _promptService;
     private readonly RunLogStore _logStore;
     private readonly SettingsModel _settings;
+    private readonly IEnvironmentConditions _environment;
     private readonly FifoAsyncLock _globalActionGate = new();
     private readonly ConcurrentDictionary<string, byte> _inFlight = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _runCancellations =
@@ -45,12 +47,14 @@ public sealed class RuleExecutionService
     public RuleExecutionService(IStepActionRunner actionRunner,
         IConfirmationService confirmationService, RunLogStore logStore, SettingsModel settings,
         IUserPromptService? promptService = null, AppPaths? paths = null,
-        Func<DateTimeOffset>? nowProvider = null)
+        Func<DateTimeOffset>? nowProvider = null,
+        IEnvironmentConditions? environment = null)
     {
         _actionRunner = actionRunner;
         _confirmationService = confirmationService;
         _logStore = logStore;
         _settings = settings;
+        _environment = environment ?? new DefaultEnvironmentConditions();
         _promptService = promptService ?? new AllowUserPromptService();
         _checkpointStore = paths is null ? null : new RunCheckpointStore(paths);
         _legacySerialization = paths is null;
@@ -448,6 +452,7 @@ public sealed class RuleExecutionService
         ExecutionContext context = new()
         {
             Lease = runLease,
+            Clock = _now,
             Counters = new ExecutionContextCounters(),
             CheckpointFrames =
             [
@@ -539,6 +544,10 @@ public sealed class RuleExecutionService
                 RuleTypes.Skip => AddAndReturn(block, record, StepResults.Skipped,
                     summary: "跳過本輪剩餘積木", outcome: SequenceOutcome.SkipIteration,
                     errorCode: "skip_iteration"),
+                RuleTypes.SetVar or RuleTypes.Text or RuleTypes.Number or RuleTypes.List or
+                    RuleTypes.Dictionary or RuleTypes.GetItem or RuleTypes.Count or
+                    RuleTypes.GetKey or RuleTypes.ParseJson or RuleTypes.RegexBlock or
+                    RuleTypes.StringOp => ExecuteDataBlock(block, record, context),
                 RuleTypes.Dialog => await ExecuteDialogAsync(rule, block, record, context,
                     cancellationToken).ConfigureAwait(false),
                 _ => await ExecuteActionBlockAsync(rule, block, record, context,
@@ -582,6 +591,19 @@ public sealed class RuleExecutionService
     private async Task<SequenceOutcome> ExecuteActionBlockAsync(Rule rule, StepDefinition block,
         RunRecord record, ExecutionContext context, CancellationToken cancellationToken)
     {
+        StepDefinition source = block;
+        try
+        {
+            block = ResolveBlockForExecution(block, context);
+        }
+        catch (CtValueException exception)
+        {
+            StepRunRecord invalid = FailedRecord(source, exception.Code, exception.Message);
+            CopyIterationContext(invalid, context);
+            record.Steps.Add(invalid);
+            context.HasFailure = true;
+            return SequenceOutcome.Failed;
+        }
         SaveCheckpoint(rule, record, context, "inAction", block.Id, dueAtUtc: null);
         bool serialize = !_legacySerialization && IsMutexAction(block);
         if (serialize)
@@ -647,6 +669,10 @@ public sealed class RuleExecutionService
             stepRecord.Output = result.Output;
             stepRecord.Summary = result.Summary ?? stepRecord.Summary;
             context.LastOutput = result.Output;
+            if (result.Output is not null)
+            {
+                context.LastValue = CtValue.OfText(result.Output);
+            }
         }
         catch (TimeoutException)
         {
@@ -696,6 +722,88 @@ public sealed class RuleExecutionService
             }
         }
     }
+
+    private SequenceOutcome ExecuteDataBlock(StepDefinition block, RunRecord record,
+        ExecutionContext context)
+    {
+        StepRunRecord step = new()
+        {
+            Id = block.Id,
+            Type = block.Type
+        };
+        try
+        {
+            DataBlockResult result = DataBlockEvaluator.Evaluate(block, context.Values,
+                _environment);
+            step.Result = StepResults.Ok;
+            step.Summary = result.Summary;
+            if (result.ProducesOutput)
+            {
+                string text = result.Value.ToText();
+                context.LastValue = result.Value;
+                context.LastOutput = text;
+                step.Output = Truncate(text, 10_000);
+            }
+        }
+        catch (CtValueException exception)
+        {
+            step.Result = StepResults.Failed;
+            step.ErrorCode = exception.Code;
+            step.Error = exception.Message;
+            context.HasFailure = true;
+        }
+        CopyIterationContext(step, context);
+        record.Steps.Add(step);
+        return step.Result == StepResults.Failed
+            ? SequenceOutcome.Failed
+            : SequenceOutcome.Success;
+    }
+
+    private static StepDefinition ResolveBlockForExecution(StepDefinition block,
+        ExecutionContext context)
+    {
+        StepDefinition resolved = block.Clone();
+        resolved.Params = ResolveParams(block.Params, context.Values);
+        return resolved;
+    }
+
+    private static JsonObject ResolveParams(JsonObject source, ValueContext values)
+    {
+        JsonObject target = new();
+        foreach (KeyValuePair<string, JsonNode?> pair in source)
+        {
+            target[pair.Key] = ResolveValue(pair.Value, values);
+        }
+        return target;
+    }
+
+    private static JsonNode? ResolveValue(JsonNode? node, ValueContext values)
+    {
+        if (ValueExpression.IsExpression(node))
+        {
+            return ValueExpression.Resolve(node, values).ToJsonNode();
+        }
+        if (node is JsonObject obj)
+        {
+            return ResolveParams(obj, values);
+        }
+        if (node is JsonArray array)
+        {
+            return new JsonArray(array.Select(item => ResolveValue(item, values)).ToArray());
+        }
+        return node?.DeepClone();
+    }
+
+    private static CtValue ResolveList(JsonObject parameters, ExecutionContext context)
+    {
+        CtValue value = ValueExpression.Resolve(parameters["items"], context.Values);
+        return value.Kind == CtValueKind.List
+            ? value
+            : DataBlockEvaluator.ParseList(value.ToText());
+    }
+
+    private static string Truncate(string text, int limit) =>
+        text.Length <= limit ? text : text[..limit] + "…";
 
     private static bool IsMutexAction(StepDefinition block) =>
         block.Type is RuleTypes.LockScreen or RuleTypes.Power or RuleTypes.Mute;
@@ -760,11 +868,15 @@ public sealed class RuleExecutionService
     private async Task<SequenceOutcome> ExecuteForEachAsync(Rule rule, StepDefinition block,
         RunRecord record, ExecutionContext context, CancellationToken cancellationToken)
     {
-        if (!TryReadItems(block.Params, out IReadOnlyList<JsonNode?> items))
+        IReadOnlyList<CtValue> items;
+        try
         {
-            return AddAndReturn(block, record, StepResults.Failed,
-                "對每個清單不是有效的 JSON 陣列或逐行清單。", SequenceOutcome.Failed,
-                "invalid_list");
+            items = ResolveList(block.Params, context).AsList();
+        }
+        catch (CtValueException exception)
+        {
+            return AddAndReturn(block, record, StepResults.Failed, exception.Message,
+                SequenceOutcome.Failed, exception.Code);
         }
         if (items.Count > 1000)
         {
@@ -773,9 +885,10 @@ public sealed class RuleExecutionService
         }
         for (int index = 0; index < items.Count; index++)
         {
-            string item = NodeToText(items[index]);
+            CtValue itemValue = items[index];
+            string item = itemValue.ToText();
             int skippedBefore = record.Steps.Count(step => step.Result == StepResults.Skipped);
-            ExecutionContext child = context.CreateLoop(index + 1, item, index + 1);
+            ExecutionContext child = context.CreateLoop(index + 1, itemValue, index + 1);
             SequenceOutcome outcome = await ExecuteSequenceAsync(rule, block.Body, record, child,
                 cancellationToken, frame: new CheckpointFrame
                 {
@@ -804,7 +917,17 @@ public sealed class RuleExecutionService
     private async Task<SequenceOutcome> ExecuteIfAsync(Rule rule, StepDefinition block,
         RunRecord record, ExecutionContext context, CancellationToken cancellationToken)
     {
-        if (EvaluateConditionGroup(block.Params))
+        bool matches;
+        try
+        {
+            matches = ConditionEvaluator.EvaluateGroup(block.Params, context.Values, _environment);
+        }
+        catch (CtValueException exception)
+        {
+            return AddAndReturn(block, record, StepResults.Failed, exception.Message,
+                SequenceOutcome.Failed, exception.Code);
+        }
+        if (matches)
         {
             return await ExecuteSequenceAsync(rule, block.Then, record, context, cancellationToken,
                     frame: new CheckpointFrame
@@ -816,7 +939,18 @@ public sealed class RuleExecutionService
         }
         for (int index = 0; index < block.ElseIf.Count; index++)
         {
-            if (EvaluateConditionGroup(block.ElseIf[index].Params))
+            bool elseIfMatches;
+            try
+            {
+                elseIfMatches = ConditionEvaluator.EvaluateGroup(block.ElseIf[index].Params,
+                    context.Values, _environment);
+            }
+            catch (CtValueException exception)
+            {
+                return AddAndReturn(block, record, StepResults.Failed, exception.Message,
+                    SequenceOutcome.Failed, exception.Code);
+            }
+            if (elseIfMatches)
             {
                 return await ExecuteSequenceAsync(rule, block.ElseIf[index].Body, record, context,
                     cancellationToken, frame: new CheckpointFrame
@@ -950,6 +1084,7 @@ public sealed class RuleExecutionService
         CopyIterationContext(step, context);
         record.Steps.Add(step);
         context.LastOutput = step.Output;
+        context.LastValue = CtValue.OfBool(answer.Confirmed);
         return answer.Cancelled ? SequenceOutcome.Cancelled : SequenceOutcome.Success;
     }
 
@@ -1023,123 +1158,6 @@ public sealed class RuleExecutionService
         target.Iteration = context.LoopDepth == 0 ? null : context.Iteration;
         target.CurrentIndex = context.CurrentIndex;
         target.CurrentItem = context.CurrentItem;
-    }
-
-    private static bool EvaluateConditionGroup(JsonObject parameters)
-    {
-        if (parameters["conditions"] is not JsonArray conditions || conditions.Count == 0)
-        {
-            return false;
-        }
-        bool all = parameters["match"]?.ToString() != "any";
-        List<bool> matches = conditions.OfType<JsonObject>().Select(EvaluateCondition).ToList();
-        return all ? matches.All(value => value) : matches.Any(value => value);
-    }
-
-    private static bool EvaluateCondition(JsonObject condition)
-    {
-        string kind = condition["kind"]?.ToString() ?? "";
-        if (kind == "env")
-        {
-            string targetPath = NodeToText(condition["path"]) is { Length: > 0 } pathNode
-                ? UnwrapLiteral(pathNode)
-                : "";
-            return condition["env"]?.ToString() switch
-            {
-                "folderExists" => Directory.Exists(targetPath),
-                "fileExists" => File.Exists(targetPath),
-                "programRunning" => Process.GetProcessesByName(
-                    Path.GetFileNameWithoutExtension(targetPath)).Length > 0,
-                _ => false
-            };
-        }
-
-        string left = UnwrapLiteral(NodeToText(condition["left"]));
-        string right = UnwrapLiteral(NodeToText(condition["right"]));
-        string operation = condition["operator"]?.ToString() ?? "";
-        return operation switch
-        {
-            "equals" => LiteralEquals(left, right),
-            "notEquals" => !LiteralEquals(left, right),
-            "greaterThan" => Compare(left, right) > 0,
-            "lessThan" => Compare(left, right) < 0,
-            "greaterOrEqual" => Compare(left, right) >= 0,
-            "lessOrEqual" => Compare(left, right) <= 0,
-            "contains" => left.Contains(right, StringComparison.Ordinal),
-            "startsWith" => left.StartsWith(right, StringComparison.Ordinal),
-            "endsWith" => left.EndsWith(right, StringComparison.Ordinal),
-            "regex" => SafeRegexMatch(left, right),
-            "isEmpty" => string.IsNullOrEmpty(left),
-            _ => false
-        };
-    }
-
-    private static bool LiteralEquals(string left, string right)
-    {
-        if (double.TryParse(left, out double leftNumber) &&
-            double.TryParse(right, out double rightNumber))
-        {
-            return Math.Abs(leftNumber - rightNumber) < double.Epsilon;
-        }
-        if (bool.TryParse(left, out bool leftBool) && bool.TryParse(right, out bool rightBool))
-        {
-            return leftBool == rightBool;
-        }
-        return string.Equals(left, right, StringComparison.Ordinal);
-    }
-
-    private static int Compare(string left, string right)
-    {
-        if (double.TryParse(left, out double leftNumber) &&
-            double.TryParse(right, out double rightNumber))
-        {
-            return leftNumber.CompareTo(rightNumber);
-        }
-        return string.CompareOrdinal(left, right);
-    }
-
-    private static bool SafeRegexMatch(string input, string pattern)
-    {
-        try
-        {
-            return Regex.IsMatch(input, pattern, RegexOptions.None, TimeSpan.FromSeconds(1));
-        }
-        catch (Exception exception) when (exception is ArgumentException or RegexMatchTimeoutException)
-        {
-            return false;
-        }
-    }
-
-    private static bool TryReadItems(JsonObject parameters, out IReadOnlyList<JsonNode?> items)
-    {
-        JsonNode? node = parameters["items"];
-        if (node is JsonArray array)
-        {
-            items = array.ToList();
-            return true;
-        }
-        string text = node?.ToString() ?? "";
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            items = [];
-            return true;
-        }
-        if (text.TrimStart().StartsWith('['))
-        {
-            try
-            {
-                items = JsonNode.Parse(text)!.AsArray().ToList();
-                return true;
-            }
-            catch (Exception exception) when (exception is JsonException or InvalidOperationException)
-            {
-                items = [];
-                return false;
-            }
-        }
-        items = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-            .Select(value => (JsonNode?)JsonValue.Create(value)).ToList();
-        return true;
     }
 
     private static string[] GetStringArray(JsonNode? node) =>
@@ -1231,14 +1249,32 @@ public sealed class RuleExecutionService
                 }
             }
         }
-        else if (container.Type == RuleTypes.ForEach &&
-                 TryReadItems(container.Params, out IReadOnlyList<JsonNode?> items))
+        else if (container.Type == RuleTypes.ForEach)
         {
+            IReadOnlyList<CtValue> items;
+            try
+            {
+                items = ResolveList(container.Params, context).AsList();
+            }
+            catch (CtValueException exception)
+            {
+                record.Steps.Add(new StepRunRecord
+                {
+                    Id = container.Id,
+                    Type = container.Type,
+                    Result = StepResults.Skipped,
+                    ErrorCode = "variable_lost",
+                    Error = "續跑時清單已無法重建（變數不跨重啟保存）：" + exception.Message,
+                    Summary = "續跑略過剩餘迴圈"
+                });
+                return SequenceOutcome.Success;
+            }
             for (int index = Math.Max(0, child.Iteration); index < items.Count; index++)
             {
-                string item = NodeToText(items[index]);
+                CtValue itemValue = items[index];
+                string item = itemValue.ToText();
                 SequenceOutcome outcome = await ExecuteSequenceAsync(rule, container.Body, record,
-                    context.CreateLoop(index + 1, item, index + 1), cancellationToken,
+                    context.CreateLoop(index + 1, itemValue, index + 1), cancellationToken,
                     frame: new CheckpointFrame
                     {
                         SequenceKind = "forEach",
@@ -1467,25 +1503,45 @@ public sealed class RuleExecutionService
     {
         public bool HasFailure { get; set; }
         public string? LastOutput { get; set; }
+        public CtValue? LastValue { get; set; }
         public int LoopDepth { get; init; }
         public int? Iteration { get; init; }
         public string? CurrentItem { get; init; }
+        public CtValue? CurrentItemValue { get; init; }
         public int? CurrentIndex { get; init; }
         public string? MenuChoice { get; set; }
+        public VariableStore Variables { get; init; } = new();
+        public Func<DateTimeOffset> Clock { get; init; } = () => DateTimeOffset.Now;
         public ExecutionContextCounters Counters { get; init; } = new();
         public int ExecutedBlocks => Counters.Executed;
         public List<CheckpointFrame> CheckpointFrames { get; set; } = [];
         public RunLease? Lease { get; init; }
+
+        public ValueContext Values => new(Variables)
+        {
+            PreviousOutput = LastValue,
+            CurrentItem = CurrentItemValue ??
+                         (CurrentItem is null ? null : CtValue.OfText(CurrentItem)),
+            CurrentIndex = CurrentIndex,
+            MenuChoice = MenuChoice,
+            Now = Clock()
+        };
+
         public int IncrementExecutedBlock() => Counters.Increment();
-        public ExecutionContext CreateLoop(int iteration, string? item, int? index) => new()
+
+        public ExecutionContext CreateLoop(int iteration, CtValue? item, int? index) => new()
         {
             HasFailure = HasFailure,
             LastOutput = LastOutput,
+            LastValue = LastValue,
             LoopDepth = LoopDepth + 1,
             Iteration = iteration,
-            CurrentItem = item,
+            CurrentItem = item?.ToText(),
+            CurrentItemValue = item,
             CurrentIndex = index,
             MenuChoice = MenuChoice,
+            Variables = Variables,
+            Clock = Clock,
             Counters = Counters,
             Lease = Lease
         };

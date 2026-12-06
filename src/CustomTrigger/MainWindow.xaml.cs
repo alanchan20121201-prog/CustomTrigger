@@ -828,6 +828,17 @@ public partial class MainWindow : Window
         RuleTypes.Menu => "選單",
         RuleTypes.Stop => "停止",
         RuleTypes.Skip => "跳過本輪",
+        RuleTypes.SetVar => "設定變數",
+        RuleTypes.Text => "文字",
+        RuleTypes.Number => "數字",
+        RuleTypes.List => "清單",
+        RuleTypes.Dictionary => "字典",
+        RuleTypes.GetItem => "取清單項目",
+        RuleTypes.Count => "清單項目數",
+        RuleTypes.GetKey => "取字典值",
+        RuleTypes.ParseJson => "JSON 解析",
+        RuleTypes.RegexBlock => "正規表達式",
+        RuleTypes.StringOp => "字串操作",
         _ => step.Type
     };
 

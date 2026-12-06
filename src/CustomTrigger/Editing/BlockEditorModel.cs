@@ -1222,6 +1222,47 @@ public sealed class BlockEditorModel
         RuleTypes.ForEach => new JsonObject { ["items"] = "[\"項目 1\", \"項目 2\", \"項目 3\"]" },
         RuleTypes.If => new JsonObject(),
         RuleTypes.Menu => new JsonObject(),
+        RuleTypes.SetVar => new JsonObject
+        {
+            ["name"] = "變數1",
+            ["value"] = new JsonObject { ["literal"] = "" }
+        },
+        RuleTypes.Text => new JsonObject
+        {
+            ["parts"] = new JsonArray(new JsonObject { ["literal"] = "" })
+        },
+        RuleTypes.Number => new JsonObject { ["value"] = 0 },
+        RuleTypes.List => new JsonObject { ["items"] = "項目 1\n項目 2\n項目 3" },
+        RuleTypes.Dictionary => new JsonObject { ["json"] = "{\"key\": \"value\"}" },
+        RuleTypes.GetItem => new JsonObject
+        {
+            ["list"] = new JsonObject { ["magic"] = "previousOutput" },
+            ["index"] = 1
+        },
+        RuleTypes.Count => new JsonObject
+        {
+            ["list"] = new JsonObject { ["magic"] = "previousOutput" }
+        },
+        RuleTypes.GetKey => new JsonObject
+        {
+            ["dictionary"] = new JsonObject { ["magic"] = "previousOutput" },
+            ["key"] = "key"
+        },
+        RuleTypes.ParseJson => new JsonObject
+        {
+            ["text"] = new JsonObject { ["magic"] = "previousOutput" }
+        },
+        RuleTypes.RegexBlock => new JsonObject
+        {
+            ["text"] = new JsonObject { ["magic"] = "previousOutput" },
+            ["pattern"] = "\\d+",
+            ["mode"] = "all"
+        },
+        RuleTypes.StringOp => new JsonObject
+        {
+            ["mode"] = "trim",
+            ["text"] = new JsonObject { ["magic"] = "previousOutput" }
+        },
         _ => new JsonObject()
     };
 

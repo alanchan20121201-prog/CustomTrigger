@@ -4,5 +4,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CustomTrigger.Tests/CustomTrigger.Tests.csproj" />
+    <Project Path="tests/CustomTrigger.DataTests/CustomTrigger.DataTests.csproj" />
+    <Project Path="tests/CustomTrigger.HeadlessTests/CustomTrigger.HeadlessTests.csproj" />
   </Folder>
 </Solution>

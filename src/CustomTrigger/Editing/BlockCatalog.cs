@@ -42,9 +42,22 @@ public static class BlockCatalog
         Item(RuleTypes.Menu, ControlCategory, "從選單選擇", "Menu", "選擇一個分支"),
         Item(RuleTypes.Stop, ControlCategory, "停止捷徑", "Stop Shortcut", "立即終止這次整條捷徑執行"),
         Item(RuleTypes.Skip, ControlCategory, "跳過本輪", "Skip Current Iteration", "無條件跳過本輪剩餘積木"),
-        new("setVar", DataCategory, "設定變數", "Set variable", "M3 才提供", false,
-            "變數與資料型別延後到 M3；M1 不建立或執行此積木。"),
-        new("script", ScriptCategory, "執行腳本", "Run script", "M4 才提供", false,
+        Item(RuleTypes.SetVar, DataCategory, "設定變數", "Set variable",
+            "設定一個變數，後面的積木可以引用"),
+        Item(RuleTypes.Text, DataCategory, "文字", "Text", "建立文字值，可插入變數"),
+        Item(RuleTypes.Number, DataCategory, "數字", "Number", "建立數字值"),
+        Item(RuleTypes.List, DataCategory, "清單", "List", "每行一項或 JSON 陣列"),
+        Item(RuleTypes.Dictionary, DataCategory, "字典", "Dictionary", "JSON 物件"),
+        Item(RuleTypes.GetItem, DataCategory, "取得清單項目", "Get item",
+            "索引從 1 起算，負數從尾端"),
+        Item(RuleTypes.Count, DataCategory, "清單項目數", "Count", "取得清單長度"),
+        Item(RuleTypes.GetKey, DataCategory, "取得字典值", "Get value", "用鍵取字典的值"),
+        Item(RuleTypes.ParseJson, DataCategory, "JSON 解析", "Parse JSON", "把文字解析成資料"),
+        Item(RuleTypes.RegexBlock, DataCategory, "正規表達式", "Regular expression",
+            "取第一個、取全部或取代"),
+        Item(RuleTypes.StringOp, DataCategory, "字串操作", "String operation",
+            "合併、分割、取代、修剪、大小寫、長度、子字串"),
+        new(RuleTypes.Script, ScriptCategory, "執行腳本", "Run script", "M4 才提供", false,
             "腳本積木延後到 M4，且預設關閉；M1 不建立或執行此積木。")
     ];
 
@@ -52,7 +65,7 @@ public static class BlockCatalog
         [TriggerCategory, ActionCategory, ControlCategory, DataCategory, ScriptCategory];
 
     public static IReadOnlyList<string> PlusPanelCategories { get; } =
-        [ControlCategory, ActionCategory];
+        [ControlCategory, ActionCategory, DataCategory];
 
     public static IReadOnlyList<BlockCatalogItem> Search(string query, string? category = null)
     {
@@ -94,8 +107,18 @@ public static class BlockCatalog
         RuleTypes.Menu => "menu choose",
         RuleTypes.Stop => "stop",
         RuleTypes.Skip => "skip iteration",
-        "setVar" => "data variable 資料",
-        "script" => "script powershell cmd 腳本",
+        RuleTypes.SetVar => "data variable 資料 變數",
+        RuleTypes.Text => "data text 文字",
+        RuleTypes.Number => "data number 數字",
+        RuleTypes.List => "data list 清單",
+        RuleTypes.Dictionary => "data dictionary 字典",
+        RuleTypes.GetItem => "get item 索引 項目",
+        RuleTypes.Count => "count 長度 數量",
+        RuleTypes.GetKey => "get key 字典",
+        RuleTypes.ParseJson => "json parse 解析",
+        RuleTypes.RegexBlock => "regex regular expression 正規",
+        RuleTypes.StringOp => "string 字串 分割 合併 修剪",
+        RuleTypes.Script => "script powershell cmd 腳本",
         _ => ""
     };
 }

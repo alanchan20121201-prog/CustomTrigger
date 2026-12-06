@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using CustomTrigger.Actions;
+using CustomTrigger.Data;
 using CustomTrigger.Editing;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
@@ -929,7 +930,7 @@ public partial class RuleEditorWindow : Window
         FrameworkElement focusSource, bool panelOpenedByControlF)
     {
         _closingPanel = false;
-        if (tab != PlusPanelTab.Templates && !HasSelectedTrigger)
+        if (tab is not (PlusPanelTab.Templates or PlusPanelTab.Trigger) && !HasSelectedTrigger)
         {
             ShowValidationMessage("先選擇觸發器，再加入積木。", isError: true);
             focusSource.Focus();
@@ -2440,6 +2441,13 @@ public partial class RuleEditorWindow : Window
             ClearValidationVisuals();
         }
 
+        void ChangedAndRebuild()
+        {
+            Changed();
+            _model.Select(block.Id);
+            RebuildCanvas();
+        }
+
         switch (block.Type)
         {
             case RuleTypes.OpenFolder:
@@ -2456,8 +2464,8 @@ public partial class RuleEditorWindow : Window
             case RuleTypes.Notify:
                 panel.Children.Add(BlockCombo(block, "sound", "聲音",
                     [("default", "預設")], Changed));
-                panel.Children.Add(BlockField(panel, block, "title", "通知標題", Changed, 420));
-                panel.Children.Add(BlockField(panel, block, "body", "通知內容", Changed, 520,
+                panel.Children.Add(BlockValueField(block, "title", "通知標題", Changed, 420));
+                panel.Children.Add(BlockValueField(block, "body", "通知內容", Changed, 520,
                     multiline: true));
                 break;
             case RuleTypes.Mute:
@@ -2484,7 +2492,7 @@ public partial class RuleEditorWindow : Window
                 break;
             case RuleTypes.WriteFile:
                 panel.Children.Add(BlockField(panel, block, "path", "檔案路徑", Changed, 520));
-                panel.Children.Add(BlockField(panel, block, "content", "內容（UTF-8 無 BOM）",
+                panel.Children.Add(BlockValueField(block, "content", "內容（UTF-8 無 BOM）",
                     Changed, 520, multiline: true));
                 panel.Children.Add(BlockCombo(block, "mode", "模式",
                     [("append", "附加"), ("overwrite", "覆寫（先確認）")], Changed));
@@ -2493,7 +2501,7 @@ public partial class RuleEditorWindow : Window
             case RuleTypes.Clipboard:
                 panel.Children.Add(BlockCombo(block, "mode", "模式",
                     [("read", "讀取"), ("write", "寫入")], Changed));
-                panel.Children.Add(BlockField(panel, block, "content", "寫入內容（不進日誌）",
+                panel.Children.Add(BlockValueField(block, "content", "寫入內容（不進日誌）",
                     Changed, 520, multiline: true));
                 break;
             case RuleTypes.PlaySound:
@@ -2503,8 +2511,8 @@ public partial class RuleEditorWindow : Window
                 panel.Children.Add(BlockField(panel, block, "path", "WAV 路徑", Changed, 520));
                 break;
             case RuleTypes.Dialog:
-                panel.Children.Add(BlockField(panel, block, "title", "標題", Changed, 420));
-                panel.Children.Add(BlockField(panel, block, "body", "內容", Changed, 520,
+                panel.Children.Add(BlockValueField(block, "title", "標題", Changed, 420));
+                panel.Children.Add(BlockValueField(block, "body", "內容", Changed, 520,
                     multiline: true));
                 panel.Children.Add(BlockCombo(block, "buttons", "按鈕",
                     [("ok", "確定"), ("okCancel", "確定＋取消")], Changed));
@@ -2518,8 +2526,8 @@ public partial class RuleEditorWindow : Window
                 panel.Children.Add(BlockField(panel, block, "count", "次數 1–100", Changed, 110));
                 break;
             case RuleTypes.ForEach:
-                panel.Children.Add(BlockField(panel, block, "items", "清單（JSON 陣列或每行一項）",
-                    Changed, 520, multiline: true));
+                panel.Children.Add(BlockValueField(block, "items",
+                    "清單（JSON 陣列、每行一項，或上一步輸出）", Changed, 520, multiline: true));
                 break;
             case RuleTypes.If:
                 BuildIfParameters(panel, block, Changed);
@@ -2527,6 +2535,107 @@ public partial class RuleEditorWindow : Window
             case RuleTypes.Menu:
                 BuildMenuParameters(panel, block, Changed);
                 break;
+            case RuleTypes.SetVar:
+                panel.Children.Add(BlockField(panel, block, "name", "變數名稱（中英數字與底線）",
+                    Changed, 240));
+                panel.Children.Add(BlockValueField(block, "value", "值", Changed, 420));
+                panel.Children.Add(InlineNote("變數只在這一輪執行內有效；重啟後續跑不會保留。"));
+                break;
+            case RuleTypes.Text:
+                BuildTextParts(panel, block, Changed);
+                break;
+            case RuleTypes.Number:
+                panel.Children.Add(BlockValueField(block, "value", "數值", Changed, 200));
+                break;
+            case RuleTypes.List:
+                panel.Children.Add(BlockValueField(block, "items", "清單（每行一項或 JSON 陣列）",
+                    Changed, 520, multiline: true));
+                break;
+            case RuleTypes.Dictionary:
+                panel.Children.Add(BlockValueField(block, "json", "JSON 物件", Changed, 520,
+                    multiline: true));
+                break;
+            case RuleTypes.GetItem:
+                panel.Children.Add(BlockValueField(block, "list", "清單", Changed, 520));
+                panel.Children.Add(BlockValueField(block, "index",
+                    "索引（1 起算，負數從尾端）", Changed, 180));
+                break;
+            case RuleTypes.Count:
+                panel.Children.Add(BlockValueField(block, "list", "清單", Changed, 520));
+                break;
+            case RuleTypes.GetKey:
+                panel.Children.Add(BlockValueField(block, "dictionary", "字典", Changed, 520));
+                panel.Children.Add(BlockValueField(block, "key", "鍵", Changed, 240));
+                break;
+            case RuleTypes.ParseJson:
+                panel.Children.Add(BlockValueField(block, "text", "JSON 文字", Changed, 520,
+                    multiline: true));
+                break;
+            case RuleTypes.RegexBlock:
+            {
+                panel.Children.Add(BlockValueField(block, "text", "文字", Changed, 520));
+                panel.Children.Add(BlockValueField(block, "pattern", "樣式", Changed, 420));
+                string regexMode = Get(block.Params, "mode");
+                panel.Children.Add(BlockCombo(block, "mode", "模式",
+                    [("first", "第一個符合"), ("all", "全部符合"), ("replace", "取代")],
+                    ChangedAndRebuild));
+                if (regexMode == "replace")
+                {
+                    panel.Children.Add(BlockValueField(block, "replacement", "取代文字",
+                        Changed, 420));
+                }
+                break;
+            }
+            case RuleTypes.StringOp:
+            {
+                string stringMode = Get(block.Params, "mode");
+                panel.Children.Add(BlockCombo(block, "mode", "操作",
+                    [
+                        ("join", "合併"), ("split", "分割"), ("replace", "取代"),
+                        ("trim", "修剪"), ("case", "大小寫"), ("length", "長度"),
+                        ("substring", "子字串")
+                    ], ChangedAndRebuild));
+                switch (stringMode)
+                {
+                    case "join":
+                        panel.Children.Add(BlockValueField(block, "list", "清單", Changed, 520));
+                        panel.Children.Add(BlockValueField(block, "separator", "分隔字串",
+                            Changed, 240));
+                        break;
+                    case "split":
+                        panel.Children.Add(BlockValueField(block, "text", "文字", Changed, 520,
+                            multiline: true));
+                        panel.Children.Add(BlockValueField(block, "separator", "分隔字串",
+                            Changed, 240));
+                        break;
+                    case "replace":
+                        panel.Children.Add(BlockValueField(block, "text", "文字", Changed, 520,
+                            multiline: true));
+                        panel.Children.Add(BlockValueField(block, "find", "尋找", Changed, 300));
+                        panel.Children.Add(BlockValueField(block, "replacement", "取代為",
+                            Changed, 300));
+                        break;
+                    case "case":
+                        panel.Children.Add(BlockValueField(block, "text", "文字", Changed, 520,
+                            multiline: true));
+                        panel.Children.Add(BlockCombo(block, "casing", "大小寫",
+                            [("upper", "大寫"), ("lower", "小寫")], Changed));
+                        break;
+                    case "substring":
+                        panel.Children.Add(BlockValueField(block, "text", "文字", Changed, 520,
+                            multiline: true));
+                        panel.Children.Add(BlockValueField(block, "start",
+                            "起點（1 起算）", Changed, 180));
+                        panel.Children.Add(BlockValueField(block, "length",
+                            "長度（選填）", Changed, 180));
+                        break;
+                    default:
+                        panel.Children.Add(BlockValueField(block, "text", "文字", Changed, 520,
+                            multiline: true));
+                        break;
+                }
+                break;
+            }
             case RuleTypes.Stop:
                 panel.Children.Add(InlineNote("立即終止這次整條捷徑執行；結果記為「已停止」，不是失敗。"));
                 break;
@@ -2738,6 +2847,242 @@ public partial class RuleEditorWindow : Window
         };
         wrapper.Children.Add(textBox);
         return wrapper;
+    }
+
+    private FrameworkElement BlockValueField(StepDefinition block, string key, string label,
+        Action changed, double width, bool multiline = false) =>
+        ValueEditor(() => block.Params[key], value => block.Params[key] = value, label, changed,
+            () =>
+            {
+                _model.Select(block.Id);
+                RebuildCanvas();
+            }, width, multiline);
+
+    /// <summary>
+    /// Literal text box or an expression chip (variable / magic variable) with a
+    /// menu to switch. DESIGN §21.4.2: the three value forms are literal,
+    /// variable and magic variable; no free-form interpolation.
+    /// </summary>
+    private FrameworkElement ValueEditor(Func<JsonNode?> get, Action<JsonNode?> set, string label,
+        Action changed, Action rebuild, double width, bool multiline = false, Action? remove = null)
+    {
+        StackPanel wrapper = new() { Margin = new Thickness(0, 0, 0, 6) };
+        wrapper.Children.Add(new TextBlock
+        {
+            Text = label,
+            FontSize = 12,
+            Foreground = (Brush)FindResource("MutedBrush"),
+            Margin = new Thickness(0, 0, 0, 2)
+        });
+        StackPanel row = new() { Orientation = Orientation.Horizontal };
+        JsonNode? current = get();
+        if (ValueExpression.IsExpression(current))
+        {
+            Border chip = new()
+            {
+                Background = new SolidColorBrush(MediaColor.FromRgb(230, 245, 248)),
+                BorderBrush = new SolidColorBrush(MediaColor.FromRgb(14, 116, 144)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(8, 3, 8, 3),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = ValueLabel(current),
+                    FontSize = 13,
+                    Foreground = new SolidColorBrush(MediaColor.FromRgb(14, 116, 144))
+                }
+            };
+            AutomationProperties.SetName(chip, $"{label}：{ValueLabel(current)}");
+            row.Children.Add(chip);
+            Button back = new()
+            {
+                Content = "改回字面值",
+                Margin = new Thickness(6, 0, 0, 0)
+            };
+            back.Click += (_, _) =>
+            {
+                set("");
+                changed();
+                rebuild();
+            };
+            row.Children.Add(back);
+        }
+        else
+        {
+            bool multilineField = multiline;
+            TextBox textBox = new()
+            {
+                Text = ValueLabel(current),
+                Width = width,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                AcceptsReturn = multilineField,
+                TextWrapping = multilineField ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                Height = multilineField ? double.NaN : M15DesignSystem.FieldHeight,
+                MinHeight = M15DesignSystem.FieldHeight,
+                MaxHeight = multilineField
+                    ? M15DesignSystem.FieldMaxHeight
+                    : M15DesignSystem.FieldHeight,
+                VerticalScrollBarVisibility = multilineField
+                    ? ScrollBarVisibility.Auto
+                    : ScrollBarVisibility.Hidden,
+                VerticalContentAlignment = multilineField
+                    ? VerticalAlignment.Top
+                    : VerticalAlignment.Center
+            };
+            AutomationProperties.SetName(textBox, label);
+            textBox.TextChanged += (_, _) =>
+            {
+                set(textBox.Text);
+                changed();
+            };
+            row.Children.Add(textBox);
+            Button insert = new()
+            {
+                Content = "插入變數 ▾",
+                Margin = new Thickness(6, 0, 0, 0),
+                Padding = new Thickness(8, 0, 8, 0),
+                MinHeight = M15DesignSystem.FieldHeight
+            };
+            AutomationProperties.SetName(insert, $"{label}：插入變數");
+            insert.Click += (_, _) => ShowValueMenu(insert, set, changed, rebuild);
+            row.Children.Add(insert);
+        }
+        if (remove is not null)
+        {
+            Button removeButton = new()
+            {
+                Content = "－",
+                Margin = new Thickness(6, 0, 0, 0),
+                Padding = new Thickness(8, 0, 8, 0),
+                MinHeight = M15DesignSystem.FieldHeight
+            };
+            AutomationProperties.SetName(removeButton, $"{label}：移除");
+            removeButton.Click += (_, _) => remove();
+            row.Children.Add(removeButton);
+        }
+        wrapper.Children.Add(row);
+        return wrapper;
+    }
+
+    private void ShowValueMenu(FrameworkElement source, Action<JsonNode?> set, Action changed,
+        Action rebuild)
+    {
+        ContextMenu menu = new();
+        menu.Items.Add(new MenuItem { Header = "魔法變數", IsEnabled = false });
+        AddValueMenuItem(menu, "上一步輸出", new JsonObject { ["magic"] = "previousOutput" }, set,
+            changed, rebuild);
+        AddValueMenuItem(menu, "目前項目", new JsonObject { ["magic"] = "item" }, set, changed,
+            rebuild);
+        AddValueMenuItem(menu, "目前索引", new JsonObject { ["magic"] = "index" }, set, changed,
+            rebuild);
+        AddValueMenuItem(menu, "選單選項", new JsonObject { ["magic"] = "menuChoice" }, set,
+            changed, rebuild);
+        AddValueMenuItem(menu, "目前時間（ISO 8601）", new JsonObject { ["magic"] = "now" }, set,
+            changed, rebuild);
+        AddValueMenuItem(menu, "目前時間（HH:mm）",
+            new JsonObject { ["magic"] = "now", ["format"] = "time" }, set, changed, rebuild);
+
+        IReadOnlyList<string> names = CollectVariableNames();
+        menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem { Header = "變數", IsEnabled = false });
+        if (names.Count == 0)
+        {
+            menu.Items.Add(new MenuItem
+            {
+                Header = "先用「設定變數」建立變數",
+                IsEnabled = false
+            });
+        }
+        foreach (string name in names)
+        {
+            AddValueMenuItem(menu, name, new JsonObject { ["variable"] = name }, set, changed,
+                rebuild);
+        }
+        menu.PlacementTarget = source;
+        menu.IsOpen = true;
+    }
+
+    private static void AddValueMenuItem(ContextMenu menu, string header, JsonObject expression,
+        Action<JsonNode?> set, Action changed, Action rebuild)
+    {
+        MenuItem item = new() { Header = header };
+        item.Click += (_, _) =>
+        {
+            set(expression);
+            changed();
+            rebuild();
+        };
+        menu.Items.Add(item);
+    }
+
+    private IReadOnlyList<string> CollectVariableNames()
+    {
+        List<string> names = [];
+        foreach (StepDefinition candidate in BlockEditorModel.Flatten(_model.Rule.Blocks))
+        {
+            if (candidate.Type != RuleTypes.SetVar)
+            {
+                continue;
+            }
+            JsonNode? nameNode = candidate.Params["name"];
+            if (nameNode is null || ValueExpression.IsExpression(nameNode))
+            {
+                continue;
+            }
+            string name = nameNode.ToString();
+            if (VariableStore.IsValidName(name) && !names.Contains(name))
+            {
+                names.Add(name);
+            }
+        }
+        return names;
+    }
+
+    private void BuildTextParts(StackPanel panel, StepDefinition block, Action changed)
+    {
+        JsonArray parts = block.Params["parts"] as JsonArray ?? new JsonArray();
+        block.Params["parts"] = parts;
+        if (parts.Count == 0)
+        {
+            parts.Add(new JsonObject { ["literal"] = "" });
+        }
+        for (int index = 0; index < parts.Count; index++)
+        {
+            int slot = index;
+            panel.Children.Add(ValueEditor(
+                () => parts[slot],
+                value => parts[slot] = value,
+                parts.Count == 1 ? "文字" : $"文字片段 {slot + 1}",
+                changed,
+                () =>
+                {
+                    _model.Select(block.Id);
+                    RebuildCanvas();
+                },
+                460,
+                multiline: true,
+                remove: parts.Count > 1
+                    ? () =>
+                    {
+                        parts.RemoveAt(slot);
+                        _model.Select(block.Id);
+                        RebuildCanvas();
+                    }
+                    : null));
+        }
+        Button add = new()
+        {
+            Content = "＋ 文字片段（接在同一個文字值裡）",
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        add.Click += (_, _) =>
+        {
+            parts.Add(new JsonObject { ["literal"] = "" });
+            _model.Select(block.Id);
+            RebuildCanvas();
+        };
+        panel.Children.Add(add);
     }
 
     private FrameworkElement BlockCombo(StepDefinition block, string key, string label,
@@ -3814,6 +4159,26 @@ public partial class RuleEditorWindow : Window
             RuleTypes.Menu => $"選單：{GetStringArray(p["options"]).Length} 個選項",
             RuleTypes.Stop => "停止捷徑 Shortcut",
             RuleTypes.Skip => "跳過本輪 Skip Current Iteration",
+            RuleTypes.SetVar => $"設定變數：{Get(p, "name")}",
+            RuleTypes.Text => $"文字：{Truncate(GetTextParts(p), 30)}",
+            RuleTypes.Number => $"數字：{Get(p, "value")}",
+            RuleTypes.List => "清單",
+            RuleTypes.Dictionary => "字典",
+            RuleTypes.GetItem => $"取得清單第 {Get(p, "index")} 項",
+            RuleTypes.Count => "清單項目數",
+            RuleTypes.GetKey => $"取得字典值：{Truncate(Get(p, "key"), 20)}",
+            RuleTypes.ParseJson => "JSON 解析",
+            RuleTypes.RegexBlock => $"正規表達式：{Truncate(Get(p, "pattern"), 24)}",
+            RuleTypes.StringOp => Get(p, "mode") switch
+            {
+                "join" => "字串：合併",
+                "split" => "字串：分割",
+                "replace" => "字串：取代",
+                "case" => "字串：大小寫",
+                "length" => "字串：長度",
+                "substring" => "字串：子字串",
+                _ => "字串：修剪"
+            },
             _ => block.Type
         };
     }
@@ -4008,6 +4373,17 @@ public partial class RuleEditorWindow : Window
             RuleTypes.If => [Get(p, "match") == "any" ? "任一條件" : "全部條件"],
             RuleTypes.Menu => [$"{GetStringArray(p["options"]).Length} 個選項"],
             RuleTypes.Stop => ["停止整條捷徑"],
+            RuleTypes.SetVar => [$"變數：{Get(p, "name")}", Truncate(Get(p, "value"), 80)],
+            RuleTypes.Text => [Truncate(GetTextParts(p), 200)],
+            RuleTypes.Number => [Get(p, "value")],
+            RuleTypes.List => [Truncate(Get(p, "items"), 120)],
+            RuleTypes.Dictionary => ["JSON 物件"],
+            RuleTypes.GetItem => [$"索引：{Get(p, "index")}"],
+            RuleTypes.Count => ["清單長度"],
+            RuleTypes.GetKey => [$"鍵：{Truncate(Get(p, "key"), 40)}"],
+            RuleTypes.ParseJson => ["文字轉資料"],
+            RuleTypes.RegexBlock => [Truncate(Get(p, "pattern"), 60), Get(p, "mode")],
+            RuleTypes.StringOp => [Get(p, "mode")],
             RuleTypes.Skip => ["略過本輪剩餘"],
             _ => []
         };
@@ -4036,7 +4412,8 @@ public partial class RuleEditorWindow : Window
     {
         _ when type == BlockCatalog.ControlCategory ||
                RuleTypes.ControlFlowTypes.Contains(type) => MediaColor.FromRgb(109, 74, 216),
-        BlockCatalog.DataCategory => MediaColor.FromRgb(14, 116, 144),
+        _ when type == BlockCatalog.DataCategory ||
+               RuleTypes.DataBlockTypes.Contains(type) => MediaColor.FromRgb(14, 116, 144),
         BlockCatalog.ScriptCategory => MediaColor.FromRgb(180, 35, 24),
         _ => MediaColor.FromRgb(42, 145, 94)
     });
@@ -4044,7 +4421,9 @@ public partial class RuleEditorWindow : Window
     private static Brush CategoryTintBrush(string type) => new SolidColorBrush(
         type == BlockCatalog.ControlCategory || RuleTypes.ControlFlowTypes.Contains(type)
             ? MediaColor.FromRgb(241, 237, 255)
-            : MediaColor.FromRgb(232, 246, 239));
+            : type == BlockCatalog.DataCategory || RuleTypes.DataBlockTypes.Contains(type)
+                ? MediaColor.FromRgb(230, 245, 248)
+                : MediaColor.FromRgb(232, 246, 239));
 
     private static string SoundLabel(string value) => value.Trim() switch
     {
@@ -4172,8 +4551,48 @@ public partial class RuleEditorWindow : Window
     private static string[] GetStringArray(JsonNode? node) =>
         node is JsonArray array ? array.Select(value => value?.ToString() ?? "").ToArray() : [];
 
+    private static string GetTextParts(JsonObject parameters)
+    {
+        if (parameters["parts"] is JsonArray parts)
+        {
+            return string.Concat(parts.Select(ValueLabel));
+        }
+        return ValueLabel(parameters["text"]);
+    }
+
     private static string Get(JsonObject parameters, string key) =>
-        parameters[key]?.ToString() ?? "";
+        ValueLabel(parameters[key]);
+
+    internal static string ValueLabel(JsonNode? node)
+    {
+        if (node is JsonObject obj)
+        {
+            if (obj.ContainsKey("variable"))
+            {
+                return $"⟨變數：{obj["variable"]}⟩";
+            }
+            if (obj.ContainsKey("magic"))
+            {
+                string magic = obj["magic"]?.ToString() ?? "";
+                return magic switch
+                {
+                    "previousOutput" => "⟨上一步輸出⟩",
+                    "item" => "⟨目前項目⟩",
+                    "index" => "⟨目前索引⟩",
+                    "menuChoice" => "⟨選單選項⟩",
+                    "now" => obj["format"]?.ToString() == "time"
+                        ? "⟨目前時間 HH:mm⟩"
+                        : "⟨目前時間⟩",
+                    _ => $"⟨{magic}⟩"
+                };
+            }
+            if (obj.ContainsKey("literal"))
+            {
+                return obj["literal"]?.ToString() ?? "";
+            }
+        }
+        return node?.ToString() ?? "";
+    }
 
     private static string ShortPath(string path) => PrivacyMasker.MaskPath(path);
 

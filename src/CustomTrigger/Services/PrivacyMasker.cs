@@ -94,6 +94,17 @@ public static partial class PrivacyMasker
             RuleTypes.Menu => "從選單選擇",
             RuleTypes.Stop => "停止捷徑 Shortcut",
             RuleTypes.Skip => "跳過本輪",
+            RuleTypes.SetVar => $"設定變數「{GetString(step.Params, "name")}」",
+            RuleTypes.Text => "文字",
+            RuleTypes.Number => "數字",
+            RuleTypes.List => "清單",
+            RuleTypes.Dictionary => "字典",
+            RuleTypes.GetItem => "取得清單項目",
+            RuleTypes.Count => "清單項目數",
+            RuleTypes.GetKey => "取得字典值",
+            RuleTypes.ParseJson => "JSON 解析",
+            RuleTypes.RegexBlock => "正規表達式",
+            RuleTypes.StringOp => "字串操作",
             _ => step.Type
         };
     }
@@ -121,8 +132,35 @@ public static partial class PrivacyMasker
         return args.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Length;
     }
 
-    public static string GetString(System.Text.Json.Nodes.JsonObject parameters, string key) =>
-        parameters[key]?.GetValue<string>() ?? "";
+    public static string GetString(System.Text.Json.Nodes.JsonObject parameters, string key)
+    {
+        System.Text.Json.Nodes.JsonNode? node = parameters[key];
+        if (node is null)
+        {
+            return "";
+        }
+        if (node is System.Text.Json.Nodes.JsonValue value &&
+            value.TryGetValue(out string? text))
+        {
+            return text ?? "";
+        }
+        if (node is System.Text.Json.Nodes.JsonObject obj)
+        {
+            if (obj.ContainsKey("variable"))
+            {
+                return "⟨變數⟩";
+            }
+            if (obj.ContainsKey("magic"))
+            {
+                return "⟨上一步輸出⟩";
+            }
+            if (obj.ContainsKey("literal"))
+            {
+                return GetString(obj, "literal");
+            }
+        }
+        return node.ToJsonString().Trim('"');
+    }
 
     public static int GetInt(System.Text.Json.Nodes.JsonObject parameters, string key, int fallback)
     {

@@ -195,6 +195,13 @@ internal static partial class Program
         await RunAsync("M2 Release test-control isolation", TestM2ReleaseIsolationAsync);
         await RunAsync("M2 run-start cancellation routing", TestM2RunStartCancellationRoutingAsync);
         await RunAsync("M2 folder watcher five-second debounce", TestM2FolderDebounceAsync);
+        await RunAsync("M3 variables, magic values, and missing-variable errors",
+            TestM3VariablesAndMagicAsync);
+        await RunAsync("M3 data block pipeline (list to item to notify)", TestM3DataPipelineAsync);
+        await RunAsync("M3 type errors stop the block chain", TestM3TypeErrorsAsync);
+        await RunAsync("M3 for-each item and index magic values", TestM3LoopMagicAsync);
+        await RunAsync("M3 regex to count pipeline", TestM3RegexChainAsync);
+        await RunAsync("M3 validation for variables, limits, and regex", TestM3ValidationAsync);
 
         Console.WriteLine();
         Console.WriteLine($"AUTOMATED TESTS: {_passed} passed, {_failed} failed, " +

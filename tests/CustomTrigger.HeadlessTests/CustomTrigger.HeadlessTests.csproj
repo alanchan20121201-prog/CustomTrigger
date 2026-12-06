@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>CustomTrigger.HeadlessTests</AssemblyName>
+    <RootNamespace>CustomTrigger.HeadlessTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../src/CustomTrigger/Models/RuleModels.cs" Link="Source/Models/RuleModels.cs" />
+    <Compile Include="../../src/CustomTrigger/Data/*.cs" LinkBase="Source/Data" />
+    <Compile Include="../../src/CustomTrigger/Actions/ActionContracts.cs" Link="Source/Actions/ActionContracts.cs" />
+    <Compile Include="../../src/CustomTrigger/Editing/BlockEditorModel.cs" Link="Source/Editing/BlockEditorModel.cs" />
+    <Compile Include="../../src/CustomTrigger/Editing/BlockCatalog.cs" Link="Source/Editing/BlockCatalog.cs" />
+    <Compile Include="../../src/CustomTrigger/Services/HotkeyGesture.cs" Link="Source/Services/HotkeyGesture.cs" />
+    <Compile Include="../../src/CustomTrigger/Infrastructure/AppPaths.cs" Link="Source/Infrastructure/AppPaths.cs" />
+    <Compile Include="../../src/CustomTrigger/Infrastructure/AtomicJsonStore.cs" Link="Source/Infrastructure/AtomicJsonStore.cs" />
+    <Compile Include="../../src/CustomTrigger/Infrastructure/JsonDefaults.cs" Link="Source/Infrastructure/JsonDefaults.cs" />
+    <Compile Include="../../src/CustomTrigger/Infrastructure/ClockProvider.cs" Link="Source/Infrastructure/ClockProvider.cs" />
+    <Compile Include="../../src/CustomTrigger/Services/PrivacyMasker.cs" Link="Source/Services/PrivacyMasker.cs" />
+    <Compile Include="../../src/CustomTrigger/Services/RunLogStore.cs" Link="Source/Services/RunLogStore.cs" />
+    <Compile Include="../../src/CustomTrigger/Services/RuleValidator.cs" Link="Source/Services/RuleValidator.cs" />
+    <Compile Include="../../src/CustomTrigger/Execution/FifoAsyncLock.cs" Link="Source/Execution/FifoAsyncLock.cs" />
+    <Compile Include="../../src/CustomTrigger/Execution/RunCheckpointStore.cs" Link="Source/Execution/RunCheckpointStore.cs" />
+    <Compile Include="../../src/CustomTrigger/Execution/CheckpointRecoveryService.cs" Link="Source/Execution/CheckpointRecoveryService.cs" />
+    <Compile Include="../../src/CustomTrigger/Execution/RuleExecutionService.cs" Link="Source/Execution/RuleExecutionService.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CustomTrigger.Data;
 using CustomTrigger.Editing;
 using CustomTrigger.Models;
 
@@ -37,6 +38,7 @@ public static class RuleValidator
         ValidateSequence(rule.Blocks, result, ids, path: "blocks", depth: 0, loopDepth: 0,
             atRoot: true, checkFileSystem);
         ValidateTerminalActions(rule, result);
+        ValidateVariables(rule, result);
         if (rule.Trigger.Type == RuleTypes.Hotkey && rule.Blocks.Count > 1)
         {
             result.AddWarning("快捷鍵捷徑可包含多塊；請確認每塊都可安全且可預期地執行。");
@@ -189,13 +191,17 @@ public static class RuleValidator
                 break;
             }
             case RuleTypes.ForEach:
-                if (!TryReadItems(block.Params, out IReadOnlyList<JsonNode?> items, out string itemError))
+                if (!ValueExpression.IsExpression(block.Params["items"]))
                 {
-                    result.AddError(itemError, id, blockPath);
-                }
-                else if (items.Count > 1000)
-                {
-                    result.AddError("對每個最多 1000 項；請先篩選清單。", id, blockPath);
+                    if (!TryReadItems(block.Params, out IReadOnlyList<JsonNode?> items,
+                            out string itemError))
+                    {
+                        result.AddError(itemError, id, blockPath);
+                    }
+                    else if (items.Count > 1000)
+                    {
+                        result.AddError("對每個最多 1000 項；請先篩選清單。", id, blockPath);
+                    }
                 }
                 ValidateSequence(block.Body, result, ids, blockPath + ".body", depth + 1,
                     loopDepth + 1, atRoot: false, checkFileSystem);
@@ -251,6 +257,10 @@ public static class RuleValidator
         string path, int loopDepth, bool atRoot, bool checkFileSystem)
     {
         JsonObject parameters = block.Params;
+        foreach (string expressionError in ValueExpression.ValidateTree(parameters, "params"))
+        {
+            result.AddError(expressionError, id, path);
+        }
         switch (block.Type)
         {
             case RuleTypes.OpenFolder:
@@ -260,7 +270,8 @@ public static class RuleValidator
                 {
                     result.AddError("打開資料夾必須填入路徑。", id, path);
                 }
-                else if (checkFileSystem && !Directory.Exists(folderPath))
+                else if (checkFileSystem && !IsDynamic(parameters, "path") &&
+                         !Directory.Exists(folderPath))
                 {
                     result.AddError("資料夾不存在或目前無法連線。", id, path);
                 }
@@ -280,7 +291,8 @@ public static class RuleValidator
                     result.AddError("打開檔案拒絕 .exe/.bat/.cmd/.ps1；請改用「執行程式」。",
                         id, path);
                 }
-                else if (checkFileSystem && !File.Exists(filePath))
+                else if (checkFileSystem && !IsDynamic(parameters, "path") &&
+                         !File.Exists(filePath))
                 {
                     result.AddError("檔案不存在或目前無法存取。", id, path);
                 }
@@ -310,7 +322,8 @@ public static class RuleValidator
                 {
                     result.AddError("不支援 .bat、.cmd 或 .ps1；請指定可執行檔。", id, path);
                 }
-                else if (checkFileSystem && !File.Exists(executablePath))
+                else if (checkFileSystem && !IsDynamic(parameters, "path") &&
+                         !File.Exists(executablePath))
                 {
                     result.AddError("程式不存在或目前無法存取。", id, path);
                 }
@@ -320,7 +333,8 @@ public static class RuleValidator
                 {
                     result.AddError("工作目錄必須是完整路徑。", id, path);
                 }
-                else if (checkFileSystem && !string.IsNullOrWhiteSpace(workingDirectory) &&
+                else if (checkFileSystem && !IsDynamic(parameters, "workingDir") &&
+                         !string.IsNullOrWhiteSpace(workingDirectory) &&
                          !Directory.Exists(workingDirectory))
                 {
                     result.AddError("工作目錄不存在。", id, path);
@@ -380,7 +394,8 @@ public static class RuleValidator
                 {
                     result.AddError("複製／移動必須填來源路徑。", id, path);
                 }
-                else if (checkFileSystem && !File.Exists(source) && !Directory.Exists(source))
+                else if (checkFileSystem && !IsDynamic(parameters, "source") &&
+                         !File.Exists(source) && !Directory.Exists(source))
                 {
                     result.AddError("來源檔案或資料夾不存在。", id, path);
                 }
@@ -451,6 +466,235 @@ public static class RuleValidator
                     result.AddError("等待秒數必須是 1–43200。", id, path);
                 }
                 break;
+            case RuleTypes.SetVar:
+            {
+                if (parameters["name"] is null)
+                {
+                    result.AddError("設定變數必須填變數名稱。", id, path);
+                }
+                else if (!ValueExpression.IsExpression(parameters["name"]))
+                {
+                    string name = GetString(parameters, "name");
+                    if (!VariableStore.IsValidName(name))
+                    {
+                        result.AddError(
+                            $"變數名稱「{name}」無效：只能用中英數字與底線，1–{VariableStore.MaximumNameLength} 字元。",
+                            id, path);
+                    }
+                }
+                if (parameters["value"] is null)
+                {
+                    result.AddError("設定變數必須有值。", id, path);
+                }
+                break;
+            }
+            case RuleTypes.Text:
+                if (parameters["parts"] is not JsonArray parts || parts.Count == 0)
+                {
+                    if (parameters["text"] is null)
+                    {
+                        result.AddError("文字積木必須有內容。", id, path);
+                    }
+                }
+                break;
+            case RuleTypes.Number:
+                if (parameters["value"] is null)
+                {
+                    result.AddError("數字積木必須有值。", id, path);
+                }
+                else if (!ValueExpression.IsExpression(parameters["value"]) &&
+                         parameters["value"] is JsonValue numberValue &&
+                         !numberValue.TryGetValue(out double _) &&
+                         !double.TryParse(GetString(parameters, "value"),
+                             System.Globalization.NumberStyles.Float,
+                             System.Globalization.CultureInfo.InvariantCulture, out _))
+                {
+                    result.AddWarning(
+                        "數字積木的值不是數字；執行時這一塊會失敗並記 type_error。");
+                }
+                break;
+            case RuleTypes.List:
+                if (parameters["items"] is null)
+                {
+                    result.AddError("清單積木必須有內容（每行一項或 JSON 陣列）。", id, path);
+                }
+                else if (!ValueExpression.IsExpression(parameters["items"]) &&
+                         parameters["items"] is JsonValue)
+                {
+                    string listText = GetString(parameters, "items").Trim();
+                    if (listText.StartsWith('['))
+                    {
+                        try
+                        {
+                            JsonNode.Parse(listText);
+                        }
+                        catch (JsonException)
+                        {
+                            result.AddError("清單的 JSON 陣列格式錯誤。", id, path);
+                        }
+                    }
+                }
+                break;
+            case RuleTypes.Dictionary:
+                if (parameters["json"] is null)
+                {
+                    result.AddError("字典積木必須有 JSON 物件。", id, path);
+                }
+                else if (!ValueExpression.IsExpression(parameters["json"]) &&
+                         parameters["json"] is JsonValue)
+                {
+                    string dictionaryText = GetString(parameters, "json").Trim();
+                    if (!dictionaryText.StartsWith('{'))
+                    {
+                        result.AddError("字典內容必須是 JSON 物件，例如 { \"key\": \"value\" }。",
+                            id, path);
+                    }
+                    else
+                    {
+                        try
+                        {
+                            if (JsonNode.Parse(dictionaryText) is not JsonObject)
+                            {
+                                result.AddError("字典內容必須是 JSON 物件。", id, path);
+                            }
+                        }
+                        catch (JsonException)
+                        {
+                            result.AddError("字典的 JSON 物件格式錯誤。", id, path);
+                        }
+                    }
+                }
+                break;
+            case RuleTypes.GetItem:
+                if (parameters["list"] is null)
+                {
+                    result.AddError("取得清單項目需要清單。", id, path);
+                }
+                if (parameters["index"] is null)
+                {
+                    result.AddError("取得清單項目需要索引。", id, path);
+                }
+                else if (!ValueExpression.IsExpression(parameters["index"]) &&
+                         GetInt(parameters, "index", 0) == 0)
+                {
+                    result.AddError("清單索引從 1 起算，不能是 0。", id, path);
+                }
+                break;
+            case RuleTypes.Count:
+                if (parameters["list"] is null)
+                {
+                    result.AddError("清單項目數需要清單。", id, path);
+                }
+                break;
+            case RuleTypes.GetKey:
+                if (parameters["dictionary"] is null)
+                {
+                    result.AddError("取得字典值需要字典。", id, path);
+                }
+                if (parameters["key"] is null)
+                {
+                    result.AddError("取得字典值需要鍵。", id, path);
+                }
+                break;
+            case RuleTypes.ParseJson:
+                if (parameters["text"] is null)
+                {
+                    result.AddError("JSON 解析需要文字。", id, path);
+                }
+                break;
+            case RuleTypes.RegexBlock:
+            {
+                if (parameters["text"] is null)
+                {
+                    result.AddError("正規表達式需要文字。", id, path);
+                }
+                if (parameters["pattern"] is null)
+                {
+                    result.AddError("正規表達式需要樣式。", id, path);
+                }
+                string regexMode = GetString(parameters, "mode");
+                if (regexMode.Length > 0 && regexMode is not ("first" or "all" or "replace"))
+                {
+                    result.AddError("正規表達式模式必須是 first、all 或 replace。", id, path);
+                }
+                if (regexMode == "replace" && parameters["replacement"] is null)
+                {
+                    result.AddError("取代模式需要取代文字。", id, path);
+                }
+                if (!ValueExpression.IsExpression(parameters["pattern"]))
+                {
+                    string pattern = GetString(parameters, "pattern");
+                    if (pattern.Length > 0)
+                    {
+                        try
+                        {
+                            _ = new System.Text.RegularExpressions.Regex(pattern,
+                                System.Text.RegularExpressions.RegexOptions.None,
+                                TimeSpan.FromSeconds(1));
+                        }
+                        catch (ArgumentException)
+                        {
+                            result.AddError($"正規表達式無效：「{pattern}」。", id, path);
+                        }
+                    }
+                }
+                break;
+            }
+            case RuleTypes.StringOp:
+            {
+                string stringMode = GetString(parameters, "mode");
+                switch (stringMode)
+                {
+                    case "join":
+                        if (parameters["list"] is null)
+                        {
+                            result.AddError("合併需要清單。", id, path);
+                        }
+                        break;
+                    case "split":
+                        if (parameters["text"] is null)
+                        {
+                            result.AddError("分割需要文字。", id, path);
+                        }
+                        if (!ValueExpression.IsExpression(parameters["separator"]) &&
+                            GetString(parameters, "separator").Length == 0)
+                        {
+                            result.AddError("分割的分隔字串不能是空的。", id, path);
+                        }
+                        break;
+                    case "replace":
+                        if (parameters["text"] is null || parameters["find"] is null)
+                        {
+                            result.AddError("取代需要文字與尋找字串。", id, path);
+                        }
+                        break;
+                    case "trim":
+                    case "length":
+                        if (parameters["text"] is null)
+                        {
+                            result.AddError("這個字串操作需要文字。", id, path);
+                        }
+                        break;
+                    case "case":
+                        if (GetString(parameters, "casing") is not ("upper" or "lower"))
+                        {
+                            result.AddError("大小寫模式必須是 upper 或 lower。", id, path);
+                        }
+                        break;
+                    case "substring":
+                        if (parameters["text"] is null || parameters["start"] is null)
+                        {
+                            result.AddError("子字串需要文字與起點。", id, path);
+                        }
+                        break;
+                    default:
+                        result.AddError(
+                            "字串操作模式必須是 join、split、replace、trim、case、length 或 substring。",
+                            id, path);
+                        break;
+                }
+                break;
+            }
             case RuleTypes.Stop:
                 break;
         }
@@ -490,20 +734,12 @@ public static class RuleValidator
             {
                 result.AddError($"不支援的條件運算子：{operation}。", blockId, path);
             }
-            if (ContainsDeferredValue(condition["left"]) || ContainsDeferredValue(condition["right"]))
+            foreach (string valueError in ValueExpression.ValidateTree(condition["left"], "left")
+                         .Concat(ValueExpression.ValidateTree(condition["right"], "right")))
             {
-                result.AddError("M1 條件只支援字面值；變數與魔法變數要到 M3。", blockId, path);
+                result.AddError(valueError, blockId, path);
             }
         }
-    }
-
-    private static bool ContainsDeferredValue(JsonNode? node)
-    {
-        if (node is JsonObject obj)
-        {
-            return obj.ContainsKey("variable") || obj.ContainsKey("magic");
-        }
-        return false;
     }
 
     private static void ValidateTerminalActions(Rule rule, ValidationResult result)
@@ -737,6 +973,28 @@ public static class RuleValidator
         catch (Exception exception) when (exception is InvalidOperationException or FormatException)
         {
             return parameters[key]?.ToString() ?? "";
+        }
+    }
+
+    private static bool IsDynamic(JsonObject parameters, string key) =>
+        ValueExpression.IsExpression(parameters[key]);
+
+    private static void ValidateVariables(Rule rule, ValidationResult result)
+    {
+        HashSet<string> names = new(StringComparer.Ordinal);
+        foreach (StepDefinition block in BlockEditorModel.Flatten(rule.Blocks))
+        {
+            if (block.Type != RuleTypes.SetVar || block.Params["name"] is null ||
+                ValueExpression.IsExpression(block.Params["name"]))
+            {
+                continue;
+            }
+            names.Add(block.Params["name"]!.ToString());
+        }
+        if (names.Count > VariableStore.MaximumVariables)
+        {
+            result.AddError(
+                $"一次執行最多 {VariableStore.MaximumVariables} 個變數；目前 {names.Count} 個，請重複使用名稱。");
         }
     }
 

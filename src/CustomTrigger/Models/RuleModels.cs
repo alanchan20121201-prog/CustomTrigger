@@ -255,6 +255,19 @@ public static class RuleTypes
     public const string Stop = "stop";
     public const string Skip = "skip";
 
+    public const string SetVar = "setVar";
+    public const string Text = "text";
+    public const string Number = "number";
+    public const string List = "list";
+    public const string Dictionary = "dictionary";
+    public const string GetItem = "getItem";
+    public const string Count = "count";
+    public const string GetKey = "getKey";
+    public const string ParseJson = "parseJson";
+    public const string RegexBlock = "regex";
+    public const string StringOp = "stringOp";
+    public const string Script = "script";
+
     public static readonly string[] TriggerTypes =
     [
         Usb, Wifi, Time, App, Hotkey, ProcessStart, ProcessStop, Boot, Idle, SessionLock,
@@ -266,9 +279,21 @@ public static class RuleTypes
         Clipboard, PlaySound, Dialog
     ];
     public static readonly string[] ControlFlowTypes = [Wait, Repeat, ForEach, If, Menu, Stop, Skip];
-    public static readonly string[] StepTypes = [.. ActionTypes, .. ControlFlowTypes];
+    public static readonly string[] DataBlockTypes =
+    [
+        SetVar, Text, Number, List, Dictionary, GetItem, Count, GetKey, ParseJson, RegexBlock,
+        StringOp
+    ];
+    public static readonly string[] ScriptBlockTypes = [Script];
+    public static readonly string[] StepTypes =
+        [.. ActionTypes, .. ControlFlowTypes, .. DataBlockTypes, .. ScriptBlockTypes];
     public static readonly string[] ContainerTypes = [Repeat, ForEach, If, Menu];
     public static readonly string[] TerminalActionTypes = [LockScreen, Power];
+    public static readonly string[] OutputBlockTypes =
+    [
+        Text, Number, List, Dictionary, GetItem, Count, GetKey, ParseJson, RegexBlock, StringOp,
+        ForEach, Menu, Dialog, Clipboard, FileOp, Script
+    ];
 }
 
 public static class OnErrorPolicies
