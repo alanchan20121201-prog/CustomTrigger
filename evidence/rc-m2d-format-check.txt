@@ -1,0 +1,17 @@
+COMMAND: dotnet format CustomTrigger.slnx --verify-no-changes --no-restore --verbosity minimal --include <changed-source-and-test-files>
+RESULT: PASS (exit 0; no output)
+
+Files checked:
+- src/CustomTrigger/Triggers/IdleObservation.cs
+- src/CustomTrigger/Triggers/SessionLockProbe.cs
+- src/CustomTrigger/Triggers/EnvironmentStateProbe.cs
+- src/CustomTrigger/Triggers/EnvironmentTriggerWatcher.cs
+- src/CustomTrigger/Triggers/IdleTriggerPolicy.cs
+- src/CustomTrigger/Triggers/TriggerCoordinator.cs
+- src/CustomTrigger/Execution/TriggerRouter.cs
+- src/CustomTrigger/Infrastructure/TriggerStateStore.cs
+- tests/CustomTrigger.Tests/M2dTests.cs
+
+The repository-wide formatter baseline is not clean; pre-existing whitespace
+findings outside these changed paths were not mass-rewritten during this
+targeted architecture correction.

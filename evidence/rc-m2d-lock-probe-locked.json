@@ -1,0 +1,21 @@
+{
+  "schema": "customtrigger.rc-m2d.session-lock-probe.v1",
+  "timestamp": "2026-12-06T08:29:35.4550497+08:00",
+  "method": "OpenInputDesktop + GetLastError only",
+  "before": {
+    "state": "unlocked",
+    "rawWin32Result": "OpenInputDesktop=0x000000000000030C; GetLastError=0; CloseDesktop=true",
+    "desktopHandle": "0x000000000000030C",
+    "errorCode": 0,
+    "closeSucceeded": true
+  },
+  "lockRequestSucceeded": true,
+  "lockRequestError": 0,
+  "after": {
+    "state": "unlocked",
+    "rawWin32Result": "OpenInputDesktop=0x0000000000000314; GetLastError=0; CloseDesktop=true",
+    "desktopHandle": "0x0000000000000314",
+    "errorCode": 0,
+    "closeSucceeded": true
+  }
+}

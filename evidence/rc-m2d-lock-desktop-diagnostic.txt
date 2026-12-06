@@ -1,0 +1,12 @@
+Actual lock-attempt desktop diagnostic
+Timestamp context: 2026-12-06 08:29-08:30 +08:00
+Session: 5, console, WinSta0, user ALAN\alanc
+
+before=handle=2436;openError=0;name=Default;named=True;nameError=0;closed=True
+after=handle=2820;openError=0;name=Default;named=True;nameError=0;closed=True
+lockExit=0
+
+The lock request (LockWorkStation and a separate rundll32.exe user32.dll,LockWorkStation
+request) reported success, but the input desktop remained Default for at least four
+seconds. This diagnostic only confirms why actual locked evidence is unavailable; it
+is not used by production lock detection.
