@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <Compile Include="../../src/CustomTrigger/Models/RuleModels.cs" Link="Source/Models/RuleModels.cs" />
+    <Compile Include="../../src/CustomTrigger/Models/TriggerOutputs.cs" Link="Source/Models/TriggerOutputs.cs" />
     <Compile Include="../../src/CustomTrigger/Data/*.cs" LinkBase="Source/Data" />
     <Compile Include="../../src/CustomTrigger/Actions/ActionContracts.cs" Link="Source/Actions/ActionContracts.cs" />
     <Compile Include="../../src/CustomTrigger/Editing/BlockEditorModel.cs" Link="Source/Editing/BlockEditorModel.cs" />
@@ -25,6 +26,7 @@
     <Compile Include="../../src/CustomTrigger/Services/RunLogStore.cs" Link="Source/Services/RunLogStore.cs" />
     <Compile Include="../../src/CustomTrigger/Services/RuleValidator.cs" Link="Source/Services/RuleValidator.cs" />
     <Compile Include="../../src/CustomTrigger/Services/RulePackageService.cs" Link="Source/Services/RulePackageService.cs" />
+    <Compile Include="../../src/CustomTrigger/Services/TemplateFactory.cs" Link="Source/Services/TemplateFactory.cs" />
     <Compile Include="../../src/CustomTrigger/Execution/FifoAsyncLock.cs" Link="Source/Execution/FifoAsyncLock.cs" />
     <Compile Include="../../src/CustomTrigger/Execution/RunCheckpointStore.cs" Link="Source/Execution/RunCheckpointStore.cs" />
     <Compile Include="../../src/CustomTrigger/Execution/CheckpointRecoveryService.cs" Link="Source/Execution/CheckpointRecoveryService.cs" />

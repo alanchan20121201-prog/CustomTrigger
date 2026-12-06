@@ -102,6 +102,8 @@ public sealed class AudioDeviceWatcher : IDisposable
                     {
                         ["transition"] = "disconnect",
                         ["deviceId"] = previous,
+                        ["deviceName"] = ResolveDeviceName(previous),
+                        ["available"] = true,
                         ["pairedTransition"] = true
                     }
                 }).ConfigureAwait(false);
@@ -118,6 +120,8 @@ public sealed class AudioDeviceWatcher : IDisposable
                     {
                         ["transition"] = "connect",
                         ["deviceId"] = current,
+                        ["deviceName"] = ResolveDeviceName(current),
+                        ["available"] = true,
                         ["pairedTransition"] = true
                     }
                 }).ConfigureAwait(false);
@@ -137,8 +141,69 @@ public sealed class AudioDeviceWatcher : IDisposable
                 TargetRuleId = rule.Id,
                 IsSkipped = true,
                 SkipReason = "device_unsupported",
-                Data = new JsonObject { ["transition"] = "connect" }
+                Data = new JsonObject
+                {
+                    ["transition"] = "connect",
+                    ["available"] = false
+                }
             }).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Friendly name is captured with the event; resume must not query a later device.</summary>
+    private string ResolveDeviceName(string? deviceId)
+    {
+        if (_enumerator is null || string.IsNullOrWhiteSpace(deviceId))
+        {
+            return "";
+        }
+        IMMDevice? device = null;
+        IPropertyStore? store = null;
+        try
+        {
+            if (_enumerator.GetDevice(deviceId, out device) != 0 || device is null)
+            {
+                return "";
+            }
+            if (device.OpenPropertyStore(0, out store) != 0 || store is null)
+            {
+                return "";
+            }
+            PROPERTYKEY key = new()
+            {
+                FormatId = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"),
+                PropertyId = 14
+            };
+            if (store.GetValue(ref key, out PROPVARIANT value) != 0)
+            {
+                return "";
+            }
+            try
+            {
+                return value.VariantType == 31 && value.PointerValue != IntPtr.Zero
+                    ? Marshal.PtrToStringUni(value.PointerValue) ?? ""
+                    : "";
+            }
+            finally
+            {
+                _ = PropVariantClear(ref value);
+            }
+        }
+        catch (Exception exception) when (exception is COMException or InvalidCastException
+                                              or NotSupportedException)
+        {
+            return "";
+        }
+        finally
+        {
+            if (store is not null && Marshal.IsComObject(store))
+            {
+                Marshal.ReleaseComObject(store);
+            }
+            if (device is not null && Marshal.IsComObject(device))
+            {
+                Marshal.ReleaseComObject(device);
+            }
         }
     }
 
@@ -173,7 +238,7 @@ public sealed class AudioDeviceWatcher : IDisposable
     {
         int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
         int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice? endpoint);
-        int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IntPtr device);
+        int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice? device);
         int RegisterEndpointNotificationCallback(IMMNotificationClient client);
         int UnregisterEndpointNotificationCallback(IMMNotificationClient client);
     }
@@ -185,10 +250,42 @@ public sealed class AudioDeviceWatcher : IDisposable
     {
         int Activate(ref Guid interfaceId, uint classContext, IntPtr activationParams,
             [MarshalAs(UnmanagedType.IUnknown)] out object instance);
-        int OpenPropertyStore(uint access, out IntPtr properties);
+        int OpenPropertyStore(uint access, out IPropertyStore? properties);
         int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
         int GetState(out uint state);
     }
+
+    [ComImport]
+    [Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPropertyStore
+    {
+        int GetCount(out uint count);
+        int GetAt(uint index, out PROPERTYKEY key);
+        int GetValue(ref PROPERTYKEY key, out PROPVARIANT value);
+        int SetValue(ref PROPERTYKEY key, ref PROPVARIANT value);
+        int Commit();
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROPERTYKEY
+    {
+        public Guid FormatId;
+        public int PropertyId;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROPVARIANT
+    {
+        public ushort VariantType;
+        public ushort Reserved1;
+        public ushort Reserved2;
+        public ushort Reserved3;
+        public IntPtr PointerValue;
+    }
+
+    [DllImport("ole32.dll")]
+    private static extern int PropVariantClear(ref PROPVARIANT value);
 
     [ComImport]
     [Guid("7991EEC9-7E89-4D85-8390-6C703CEC60C0")]

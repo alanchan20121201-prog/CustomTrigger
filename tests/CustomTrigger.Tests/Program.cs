@@ -244,9 +244,9 @@ internal static partial class Program
         string root = FindProjectRoot();
         string projectText = File.ReadAllText(Path.Combine(root, "src", "CustomTrigger", "CustomTrigger.csproj"));
         Equal("net10.0-windows", Extract(projectText, "TargetFramework"));
-        Equal("1.1.0", Extract(projectText, "Version"));
-        Equal("1.1.0", Extract(projectText, "FileVersion"));
-        Equal("1.1.0", Extract(projectText, "AssemblyVersion"));
+        Equal("1.3.0", Extract(projectText, "Version"));
+        Equal("1.3.0", Extract(projectText, "FileVersion"));
+        Equal("1.3.0", Extract(projectText, "AssemblyVersion"));
         Equal("false", Extract(projectText, "PublishTrimmed"));
         Equal("false", Extract(projectText, "PublishSingleFile"));
         True(projectText.Contains("<UseWPF>true</UseWPF>", StringComparison.Ordinal), "UseWPF must be enabled.");
@@ -777,7 +777,7 @@ internal static partial class Program
 
     private static Task TestTemplatesAsync()
     {
-        Equal(5, TemplateFactory.All.Count);
+        Equal(8, TemplateFactory.All.Count);
         Rule usb = TemplateFactory.CloneTemplate("usb");
         Equal(RuleTypes.Usb, usb.Trigger.Type);
         Equal(2, usb.Steps.Count);

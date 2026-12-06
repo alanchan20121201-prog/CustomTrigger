@@ -270,7 +270,7 @@ internal static partial class Program
 
     private static Task TestV013Async()
     {
-        Equal(5, TemplateFactory.All.Count);
+        Equal(8, TemplateFactory.All.Count);
         foreach (BuiltInTemplate template in TemplateFactory.All)
         {
             Rule rule = TemplateFactory.CloneTemplate(template.Key);

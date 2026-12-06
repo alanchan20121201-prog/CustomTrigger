@@ -73,6 +73,7 @@ public partial class RuleEditorWindow : Window
     private bool _recordingHotkey;
     private bool _showTriggerParameters;
     private bool _closingTriggerParameters;
+    private Action<JsonNode?>? _activeValueInserter;
     private bool _isDirty;
     private bool _suppressDirty;
     private bool _closingPanel;
@@ -535,7 +536,65 @@ public partial class RuleEditorWindow : Window
             Grid.SetRow(field, fieldRow);
         }
         TriggerParamsContentPanel.Children.Add(fields);
+        if (TriggerOutputCatalog.For(_model.Rule.Trigger.Type).Count > 0)
+        {
+            TriggerParamsContentPanel.Children.Add(TriggerOutputChips(_model.Rule.Trigger.Type));
+        }
     }
+
+    /// <summary>v1.3 output chips: focusable, Enter/Space inserts into the last focused value field.</summary>
+    private FrameworkElement TriggerOutputChips(string triggerType)
+    {
+        StackPanel section = new() { Margin = new Thickness(0, 6, 0, 4) };
+        section.Children.Add(new TextBlock
+        {
+            Text = "觸發器輸出（可在參數與條件中引用）",
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("MutedBrush"),
+            Margin = new Thickness(0, 0, 0, 4)
+        });
+        WrapPanel chips = new();
+        string prefix = TriggerOutputCatalog.PrefixFor(triggerType);
+        foreach (TriggerOutputDescriptor descriptor in TriggerOutputCatalog.For(triggerType))
+        {
+            string reference = $"{prefix}.{descriptor.Name}";
+            Button chip = new()
+            {
+                Content = reference,
+                Margin = new Thickness(0, 0, 6, 6),
+                Padding = new Thickness(8, 2, 8, 2),
+                MinHeight = 28,
+                ToolTip = $"{descriptor.Label}（{TypeName(descriptor.Kind)}）；點一下插入到最後聚焦的參數欄位"
+            };
+            AutomationProperties.SetName(chip,
+                $"觸發器輸出、{descriptor.Label}、{reference}、目前值：無（尚未執行）、" +
+                $"可用：執行時判定、型別{TypeName(descriptor.Kind)}");
+            AutomationProperties.SetHelpText(chip, $"插入 {reference}");
+            chip.Click += (_, _) => InsertTriggerOutput(reference);
+            chips.Children.Add(chip);
+        }
+        section.Children.Add(chips);
+        return section;
+    }
+
+    private void InsertTriggerOutput(string reference)
+    {
+        if (_activeValueInserter is null)
+        {
+            MessageBox.Show(this, "請先點一下要填入的參數欄位，再點觸發器輸出。",
+                "CustomTrigger", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        _activeValueInserter(ValueExpression.TriggerLiteral(reference));
+    }
+
+    private static string TypeName(TriggerOutputKind kind) => kind switch
+    {
+        TriggerOutputKind.Number => "數字",
+        TriggerOutputKind.Bool => "布林",
+        _ => "文字"
+    };
 
     private FrameworkElement TriggerField(string label, string key, JsonObject parameters,
         bool multiline = false, Func<string>? getOverride = null, Action<string>? setOverride = null)
@@ -2726,6 +2785,45 @@ public partial class RuleEditorWindow : Window
         }
     }
 
+    /// <summary>v1.3: condition sides accept literal text or any value expression (incl. trigger outputs).</summary>
+    private FrameworkElement ConditionValueBox(StepDefinition block, JsonObject condition,
+        string key, Action changed)
+    {
+        TextBox textBox = SmallTextBox(ValueLabel(condition[key]));
+        textBox.TextChanged += (_, _) =>
+        {
+            if (textBox.Text != ValueLabel(condition[key]))
+            {
+                condition[key] = textBox.Text;
+                changed();
+            }
+        };
+        Button insert = new()
+        {
+            Content = "▾",
+            Width = 22,
+            Height = 22,
+            Padding = new Thickness(0),
+            Margin = new Thickness(2, 0, 0, 0),
+            ToolTip = "插入變數、上一步輸出或觸發器輸出"
+        };
+        AutomationProperties.SetName(insert, $"條件 {key}：插入值");
+        insert.Click += (_, _) => ShowValueMenu(insert,
+            value => condition[key] = value?.DeepClone(), changed, () =>
+            {
+                _model.Select(block.Id);
+                RebuildCanvas();
+            });
+        StackPanel wrapper = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 0, 2, 0)
+        };
+        wrapper.Children.Add(textBox);
+        wrapper.Children.Add(insert);
+        return wrapper;
+    }
+
     private void BuildConditionEditor(StackPanel panel, StepDefinition block, JsonObject group,
         Action changed)
     {
@@ -2745,12 +2843,7 @@ public partial class RuleEditorWindow : Window
             JsonObject condition = conditions[index] as JsonObject ?? new JsonObject();
             conditions[index] = condition;
             WrapPanel row = new() { Margin = new Thickness(0, 2, 0, 4) };
-            TextBox left = SmallTextBox(condition["left"]?.ToString() ?? "");
-            left.TextChanged += (_, _) =>
-            {
-                condition["left"] = left.Text;
-                changed();
-            };
+            FrameworkElement left = ConditionValueBox(block, condition, "left", changed);
             ComboBox operation = new() { Width = 130, Margin = new Thickness(5, 0, 5, 0) };
             foreach ((string value, string label) in new[]
                      {
@@ -2772,12 +2865,7 @@ public partial class RuleEditorWindow : Window
                 condition["operator"] = (operation.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
                 changed();
             };
-            TextBox right = SmallTextBox(condition["right"]?.ToString() ?? "");
-            right.TextChanged += (_, _) =>
-            {
-                condition["right"] = right.Text;
-                changed();
-            };
+            FrameworkElement right = ConditionValueBox(block, condition, "right", changed);
             row.Children.Add(left);
             row.Children.Add(operation);
             row.Children.Add(right);
@@ -2982,6 +3070,12 @@ public partial class RuleEditorWindow : Window
                 set(textBox.Text);
                 changed();
             };
+            textBox.GotFocus += (_, _) => _activeValueInserter = expression =>
+            {
+                set(expression);
+                changed();
+                rebuild();
+            };
             row.Children.Add(textBox);
             Button insert = new()
             {
@@ -3044,6 +3138,29 @@ public partial class RuleEditorWindow : Window
         {
             AddValueMenuItem(menu, name, new JsonObject { ["variable"] = name }, set, changed,
                 rebuild);
+        }
+
+        menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem { Header = "觸發器輸出", IsEnabled = false });
+        string triggerType = _model.Rule.Trigger.Type;
+        IReadOnlyList<TriggerOutputDescriptor> outputs = TriggerOutputCatalog.For(triggerType);
+        if (string.IsNullOrWhiteSpace(triggerType))
+        {
+            menu.Items.Add(new MenuItem { Header = "先選觸發器", IsEnabled = false });
+        }
+        else if (outputs.Count == 0)
+        {
+            menu.Items.Add(new MenuItem { Header = "這個觸發器沒有輸出", IsEnabled = false });
+        }
+        else
+        {
+            string prefix = TriggerOutputCatalog.PrefixFor(triggerType);
+            foreach (TriggerOutputDescriptor descriptor in outputs)
+            {
+                string reference = $"{prefix}.{descriptor.Name}";
+                AddValueMenuItem(menu, $"{descriptor.Label}（{TypeName(descriptor.Kind)}）· {reference}",
+                    new JsonObject { ["trigger"] = reference }, set, changed, rebuild);
+            }
         }
         menu.PlacementTarget = source;
         menu.IsOpen = true;
@@ -4633,6 +4750,10 @@ public partial class RuleEditorWindow : Window
                         : "⟨目前時間⟩",
                     _ => $"⟨{magic}⟩"
                 };
+            }
+            if (obj.ContainsKey("trigger"))
+            {
+                return $"⟨觸發器輸出：{obj["trigger"]}⟩";
             }
             if (obj.ContainsKey("literal"))
             {

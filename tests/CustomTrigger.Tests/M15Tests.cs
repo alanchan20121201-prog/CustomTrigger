@@ -198,7 +198,7 @@ internal static partial class Program
         True(M15DesignSystem.IsUnavailableMilestoneQuery("腳本") &&
              M15DesignSystem.IsUnavailableMilestoneQuery("data"),
             "Unreleased milestones need a dedicated empty-result message.");
-        Equal(5, TemplateFactory.All.Count);
+        Equal(8, TemplateFactory.All.Count);
 
         string xaml = File.ReadAllText(Path.Combine(FindProjectRoot(), "src", "CustomTrigger",
             "RuleEditorWindow.xaml"));
@@ -220,7 +220,6 @@ internal static partial class Program
              !source.Contains("Content = \"參數\"", StringComparison.Ordinal),
             "The visible trigger chip alone must toggle params and focus their first field.");
         True(source.Contains("範本只能套用在空白捷徑", StringComparison.Ordinal) &&
-             source.Contains("資料積木（M3）與腳本積木（M4）尚未推出", StringComparison.Ordinal) &&
              source.Contains("可試：通知、資料夾、等待、重複", StringComparison.Ordinal),
             "Template gating and unavailable/empty result guidance are missing.");
         True(source.Contains("preserveParametersForSameType", StringComparison.Ordinal) &&

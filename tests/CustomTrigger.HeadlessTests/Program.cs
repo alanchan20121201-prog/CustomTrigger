@@ -41,6 +41,14 @@ internal static class Program
         await RunAsync("script blocks need the global switch and per-rule consent (V-068/V-069)",
             TestScriptValidation);
         await RunAsync("engine refuses scripts when the switch is off", TestScriptRefusalAsync);
+        await RunAsync("V13: USB output snapshot resolves in action params", TestUsbOutputAsync);
+        await RunAsync("V13: unavailable Wi-Fi output fails with an actionable message",
+            TestUnavailableOutputAsync);
+        await RunAsync("V13: prefix, unknown name, and trigger-param rejection are validated",
+            TestTriggerOutputValidation);
+        await RunAsync("V13: checkpoint stores and resumes the trigger snapshot",
+            TestCheckpointSnapshotAsync);
+        await RunAsync("V13: three data-aware templates validate", TestV13Templates);
 
         Console.WriteLine();
         Console.WriteLine($"M3 headless engine tests: {_passed} passed, {Failures.Count} failed");
@@ -440,6 +448,159 @@ internal static class Program
         RunRecord record = await execution.ExecuteManualAsync(rule);
         Equal(RunResults.Failed, record.Result);
         Equal("invalid_rule", record.Steps[0].ErrorCode);
+    }
+
+    private static async Task TestUsbOutputAsync()
+    {
+        using TempArea area = new("v13-usb");
+        List<StepDefinition> seen = [];
+        RuleExecutionService execution = NewExecution(area, new ScriptedRunner((step, _) =>
+        {
+            lock (seen)
+            {
+                seen.Add(step);
+            }
+            return Task.FromResult(ActionExecutionResult.Ok());
+        }));
+
+        Rule rule = MinimalRule("r_v13_usb");
+        rule.Steps =
+        [
+            Notify("b_notify", "USB", new JsonObject { ["trigger"] = "usb.driveLetter" })
+        ];
+        RunRecord record = await execution.ExecuteAsync(rule, new TriggerEvent
+        {
+            TriggerType = RuleTypes.Usb,
+            Source = "usb:E:",
+            Data = new JsonObject { ["volumeLabel"] = "BACKUP", ["driveLetter"] = "E:" }
+        });
+        Equal(RunResults.Ok, record.Result);
+        Equal("E:", seen[0].Params["body"]!.ToString());
+    }
+
+    private static async Task TestUnavailableOutputAsync()
+    {
+        using TempArea area = new("v13-wifi-off");
+        int calls = 0;
+        RuleExecutionService execution = NewExecution(area, new ScriptedRunner((_, _) =>
+        {
+            calls++;
+            return Task.FromResult(ActionExecutionResult.Ok());
+        }));
+
+        Rule rule = MinimalRule("r_v13_wifi");
+        rule.Trigger = new TriggerDefinition
+        {
+            Type = RuleTypes.Wifi,
+            Params = new JsonObject { ["ssids"] = "CompanyWiFi" }
+        };
+        rule.Steps =
+        [
+            Notify("b_notify", "Wi-Fi", new JsonObject { ["trigger"] = "wifi.ssid" })
+        ];
+        RunRecord record = await execution.ExecuteAsync(rule, new TriggerEvent
+        {
+            TriggerType = RuleTypes.Wifi,
+            Source = "wifi:<only-connection-state>",
+            Data = new JsonObject { ["ssid"] = "", ["ssidKnown"] = false }
+        });
+        Equal(RunResults.Failed, record.Result);
+        Equal(0, calls);
+        Equal("trigger_output_unavailable", record.Steps[0].ErrorCode);
+        True(record.Steps[0].Error!.Contains("Wi-Fi 名稱", StringComparison.Ordinal),
+            "error names the unavailable output");
+    }
+
+    private static Task TestTriggerOutputValidation()
+    {
+        Rule valid = MinimalRule("r_v13_valid");
+        valid.Steps = [Notify("b_ok", "USB", new JsonObject { ["trigger"] = "usb.driveLetter" })];
+        True(RuleValidator.Validate(valid).IsValid, "matching prefix validates");
+
+        Rule wrongPrefix = valid.Clone();
+        wrongPrefix.Steps = [Notify("b_bad", "USB", new JsonObject { ["trigger"] = "wifi.ssid" })];
+        ValidationResult prefix = RuleValidator.Validate(wrongPrefix);
+        False(prefix.IsValid, "wrong prefix is rejected");
+        True(prefix.Errors.Any(error => error.Contains("不能引用", StringComparison.Ordinal)),
+            "prefix error is actionable");
+
+        Rule unknown = valid.Clone();
+        unknown.Steps = [Notify("b_bad", "USB", new JsonObject { ["trigger"] = "usb.bogus" })];
+        ValidationResult unknownResult = RuleValidator.Validate(unknown);
+        False(unknownResult.IsValid, "unknown output name is rejected");
+        True(unknownResult.Errors.Any(error => error.Contains("可用的是", StringComparison.Ordinal)),
+            "unknown-name error lists available outputs");
+
+        Rule selfReference = valid.Clone();
+        selfReference.Trigger.Params["driveLetter"] = new JsonObject
+        {
+            ["trigger"] = "usb.driveLetter"
+        };
+        ValidationResult self = RuleValidator.Validate(selfReference);
+        False(self.IsValid, "trigger parameters cannot reference trigger outputs");
+        return Task.CompletedTask;
+    }
+
+    private static async Task TestCheckpointSnapshotAsync()
+    {
+        using TempArea area = new("v13-resume");
+        List<StepDefinition> seen = [];
+        RuleExecutionService execution = NewExecution(area, new ScriptedRunner((step, _) =>
+        {
+            lock (seen)
+            {
+                seen.Add(step);
+            }
+            return Task.FromResult(ActionExecutionResult.Ok());
+        }));
+
+        Rule rule = MinimalRule("r_v13_resume");
+        rule.Steps =
+        [
+            Notify("b_notify", "USB", new JsonObject { ["trigger"] = "usb.driveLetter" })
+        ];
+        RunCheckpoint checkpoint = new()
+        {
+            RunId = "run_v13_resume",
+            RuleId = rule.Id,
+            RuleName = rule.Name,
+            RuleHash = RuleHash.Compute(rule),
+            State = "waiting",
+            TriggerType = RuleTypes.Usb,
+            Source = "usb:Z:",
+            StartedAt = DateTimeOffset.Now,
+            Stack = [new CheckpointFrame { SequenceKind = "root", Index = -1, Remaining = 0 }],
+            TriggerOutputs = new JsonObject
+            {
+                ["driveLetter"] = "Z:",
+                ["label"] = "OLD",
+                ["hasLabel"] = true
+            }
+        };
+        new RunCheckpointStore(area.Paths).Save(checkpoint);
+        True(new RunCheckpointStore(area.Paths).TryLoad(checkpoint.RunId, out RunCheckpoint? loaded),
+            "checkpoint round-trips");
+        Equal("Z:", loaded!.TriggerOutputs!["driveLetter"]!.ToString());
+
+        RunRecord record = await execution.ResumeFromCheckpointAsync(rule, checkpoint);
+        Equal(RunResults.Ok, record.Result);
+        Equal("Z:", seen[0].Params["body"]!.ToString());
+    }
+
+    private static Task TestV13Templates()
+    {
+        string[] keys = ["usb-report", "wifi-reminder", "folder-log"];
+        foreach (string key in keys)
+        {
+            Rule rule = TemplateFactory.CloneTemplate(key);
+            ValidationResult validation = RuleValidator.Validate(rule);
+            True(validation.IsValid,
+                $"{key} template validates: {string.Join("; ", validation.Errors)}");
+        }
+        Rule report = TemplateFactory.CloneTemplate("usb-report");
+        True(report.Steps[0].Params["parts"]!.ToJsonString().Contains("usb.driveLetter"),
+            "USB report template uses the drive letter output");
+        return Task.CompletedTask;
     }
 
     private static Rule MinimalRule(string id) => new()

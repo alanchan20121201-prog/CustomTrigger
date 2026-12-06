@@ -13,6 +13,7 @@
   <ItemGroup>
     <Compile Include="../../src/CustomTrigger/Data/*.cs" LinkBase="Data" />
     <Compile Include="../../src/CustomTrigger/Models/RuleModels.cs" Link="Models/RuleModels.cs" />
+    <Compile Include="../../src/CustomTrigger/Models/TriggerOutputs.cs" Link="Models/TriggerOutputs.cs" />
   </ItemGroup>
 
 </Project>
