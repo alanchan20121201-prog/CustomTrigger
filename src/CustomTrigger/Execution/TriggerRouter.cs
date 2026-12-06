@@ -28,6 +28,9 @@ public sealed class TriggerRouter
     public async Task<IReadOnlyList<RunRecord>> DispatchAsync(TriggerEvent triggerEvent,
         CancellationToken cancellationToken = default)
     {
+        HashSet<string>? idleTransitionRuleIds = triggerEvent.TriggerType == RuleTypes.Idle
+            ? AdvanceIdleRuleStates(triggerEvent)
+            : null;
         if (_isPaused?.Invoke() == true)
         {
             return [];
@@ -41,6 +44,8 @@ public sealed class TriggerRouter
             .Where(rule => rule.Enabled &&
                            (triggerEvent.TargetRuleId is null ||
                             rule.Id.Equals(triggerEvent.TargetRuleId, StringComparison.OrdinalIgnoreCase)) &&
+                           (idleTransitionRuleIds is null ||
+                            idleTransitionRuleIds.Contains(rule.Id)) &&
                            (triggerEvent.IsSkipped || Matches(rule, triggerEvent)))
             .OrderBy(rule => rule.Steps.Any(step => step.Type == RuleTypes.LockScreen) ? 1 : 0)
             .ToList();
@@ -69,7 +74,8 @@ public sealed class TriggerRouter
             string cooldownKey = $"{rule.Id}|{triggerEvent.TriggerType}";
             bool pairedAudioSwitch = triggerEvent.TriggerType == RuleTypes.AudioDevice &&
                                      triggerEvent.Data["pairedTransition"]?.GetValue<bool>() == true;
-            if (!pairedAudioSwitch &&
+            bool transitionCooldownExempt = triggerEvent.TriggerType == RuleTypes.Idle;
+            if (!pairedAudioSwitch && !transitionCooldownExempt &&
                 _lastAccepted.TryGetValue(cooldownKey, out DateTimeOffset accepted) &&
                 now - accepted < TimeSpan.FromSeconds(cooldown))
             {
@@ -102,47 +108,47 @@ public sealed class TriggerRouter
         switch (triggerEvent.TriggerType)
         {
             case RuleTypes.Usb:
-            {
-                string expectedLabel = ReadString(parameters, "volumeLabel");
-                string expectedDrive = ReadString(parameters, "driveLetter").TrimEnd(':', '\\');
-                if (expectedLabel.Length == 0 && expectedDrive.Length == 0)
                 {
-                    return true;
+                    string expectedLabel = ReadString(parameters, "volumeLabel");
+                    string expectedDrive = ReadString(parameters, "driveLetter").TrimEnd(':', '\\');
+                    if (expectedLabel.Length == 0 && expectedDrive.Length == 0)
+                    {
+                        return true;
+                    }
+                    string actualLabel = ReadString(data, "volumeLabel");
+                    string actualDrive = ReadString(data, "driveLetter").TrimEnd(':', '\\');
+                    return (expectedLabel.Length > 0 &&
+                            string.Equals(expectedLabel, actualLabel, StringComparison.OrdinalIgnoreCase)) ||
+                           (expectedDrive.Length > 0 &&
+                            string.Equals(expectedDrive, actualDrive, StringComparison.OrdinalIgnoreCase));
                 }
-                string actualLabel = ReadString(data, "volumeLabel");
-                string actualDrive = ReadString(data, "driveLetter").TrimEnd(':', '\\');
-                return (expectedLabel.Length > 0 &&
-                        string.Equals(expectedLabel, actualLabel, StringComparison.OrdinalIgnoreCase)) ||
-                       (expectedDrive.Length > 0 &&
-                        string.Equals(expectedDrive, actualDrive, StringComparison.OrdinalIgnoreCase));
-            }
             case RuleTypes.Wifi:
-            {
-                if (data["ssidKnown"]?.GetValue<bool>() == false)
                 {
-                    return true;
+                    if (data["ssidKnown"]?.GetValue<bool>() == false)
+                    {
+                        return true;
+                    }
+                    string currentSsid = ReadString(data, "ssid");
+                    string[] targets = ReadString(parameters, "ssids")
+                        .Split(['\r', '\n', ','], StringSplitOptions.RemoveEmptyEntries |
+                                                 StringSplitOptions.TrimEntries);
+                    return targets.Any(target => string.Equals(target, currentSsid,
+                        StringComparison.OrdinalIgnoreCase));
                 }
-                string currentSsid = ReadString(data, "ssid");
-                string[] targets = ReadString(parameters, "ssids")
-                    .Split(['\r', '\n', ','], StringSplitOptions.RemoveEmptyEntries |
-                                             StringSplitOptions.TrimEntries);
-                return targets.Any(target => string.Equals(target, currentSsid,
-                    StringComparison.OrdinalIgnoreCase));
-            }
             case RuleTypes.App:
                 return string.Equals(ReadString(parameters, "exeName"),
                     ReadString(data, "exeName"), StringComparison.OrdinalIgnoreCase);
             case RuleTypes.Time:
                 return ReadString(parameters, "time") == ReadString(data, "time");
             case RuleTypes.Hotkey:
-            {
-                bool expectedParsed = HotkeyGesture.TryParse(ReadString(parameters, "combination"),
-                    out HotkeyGesture? expected, out _);
-                bool actualParsed = HotkeyGesture.TryParse(ReadString(data, "combination"),
-                    out HotkeyGesture? actual, out _);
-                return expectedParsed && actualParsed && expected is not null && actual is not null &&
-                       expected.Modifiers == actual.Modifiers && expected.VirtualKey == actual.VirtualKey;
-            }
+                {
+                    bool expectedParsed = HotkeyGesture.TryParse(ReadString(parameters, "combination"),
+                        out HotkeyGesture? expected, out _);
+                    bool actualParsed = HotkeyGesture.TryParse(ReadString(data, "combination"),
+                        out HotkeyGesture? actual, out _);
+                    return expectedParsed && actualParsed && expected is not null && actual is not null &&
+                           expected.Modifiers == actual.Modifiers && expected.VirtualKey == actual.VirtualKey;
+                }
             case RuleTypes.ProcessStart:
             case RuleTypes.ProcessStop:
                 return string.Equals(NormalizeProcessName(ReadString(parameters, "processName")),
@@ -151,23 +157,18 @@ public sealed class TriggerRouter
             case RuleTypes.Boot:
                 return true;
             case RuleTypes.Idle:
-            {
-                IReadOnlyList<Rule> idleRules = _rulesProvider()
-                    .Where(candidate => candidate.Trigger.Type == RuleTypes.Idle)
-                    .ToList();
-                int configuredThreshold = IdleTriggerPolicy.ThresholdFor(rule, idleRules);
-                int actualThreshold = ReadInt(data, "thresholdMinutes", configuredThreshold);
-                if (actualThreshold != configuredThreshold)
                 {
-                    return false;
+                    int threshold = IdleTriggerPolicy.ThresholdFor(rule);
+                    double idleSeconds = ReadIdleSeconds(data,
+                        ReadString(data, "phase") == "idle" ? threshold * 60d : 0d);
+                    bool idle = idleSeconds >= TimeSpan.FromMinutes(threshold).TotalSeconds;
+                    return ReadString(parameters, "mode") switch
+                    {
+                        "start" => idle,
+                        "end" => !idle,
+                        _ => false
+                    };
                 }
-                return ReadString(parameters, "mode") switch
-                {
-                    "start" => ReadString(data, "phase") == "idle",
-                    "end" => ReadString(data, "phase") == "active",
-                    _ => false
-                };
-            }
             case RuleTypes.SessionLock:
                 return ReadString(parameters, "mode") switch
                 {
@@ -180,19 +181,19 @@ public sealed class TriggerRouter
             case RuleTypes.PowerSource:
                 return ReadString(parameters, "mode") == ReadString(data, "source");
             case RuleTypes.FolderChange:
-            {
-                string expectedPath = ReadString(parameters, "path");
-                string actualPath = ReadString(data, "path");
-                if (!string.Equals(Path.GetFullPath(expectedPath), Path.GetFullPath(actualPath),
-                        StringComparison.OrdinalIgnoreCase))
                 {
-                    return false;
+                    string expectedPath = ReadString(parameters, "path");
+                    string actualPath = ReadString(data, "path");
+                    if (!string.Equals(Path.GetFullPath(expectedPath), Path.GetFullPath(actualPath),
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        return false;
+                    }
+                    string change = ReadString(data, "event");
+                    return parameters["events"] is JsonArray events &&
+                           events.Any(node => string.Equals(node?.ToString(), change,
+                               StringComparison.OrdinalIgnoreCase));
                 }
-                string change = ReadString(data, "event");
-                return parameters["events"] is JsonArray events &&
-                       events.Any(node => string.Equals(node?.ToString(), change,
-                           StringComparison.OrdinalIgnoreCase));
-            }
             default:
                 return false;
         }
@@ -227,19 +228,19 @@ public sealed class TriggerRouter
             case RuleTypes.PowerSource:
                 return true;
             case RuleTypes.AudioDevice:
-            {
-                string deviceId = triggerEvent.Data["deviceId"]?.ToString() ?? "";
-                bool same = string.Equals(state.LastAudioDeviceId, deviceId, StringComparison.Ordinal);
-                if (same && triggerEvent.Data["transition"]?.ToString() == "connect")
                 {
-                    return false;
+                    string deviceId = triggerEvent.Data["deviceId"]?.ToString() ?? "";
+                    bool same = string.Equals(state.LastAudioDeviceId, deviceId, StringComparison.Ordinal);
+                    if (same && triggerEvent.Data["transition"]?.ToString() == "connect")
+                    {
+                        return false;
+                    }
+                    _stateStore.Update(rule.Id, current =>
+                        current.LastAudioDeviceId = triggerEvent.Data["transition"]?.ToString() == "disconnect"
+                            ? null
+                            : deviceId);
+                    return true;
                 }
-                _stateStore.Update(rule.Id, current =>
-                    current.LastAudioDeviceId = triggerEvent.Data["transition"]?.ToString() == "disconnect"
-                        ? null
-                        : deviceId);
-                return true;
-            }
             default:
                 return true;
         }
@@ -255,52 +256,39 @@ public sealed class TriggerRouter
         switch (triggerEvent.TriggerType)
         {
             case RuleTypes.Idle:
-            {
-                int threshold = IdleThreshold(triggerEvent);
-                string phase = ReadString(triggerEvent.Data, "phase");
-                accepted = _stateStore.AdvanceIdlePhase(threshold, phase);
-                if (accepted)
-                {
-                    foreach (Rule rule in _rulesProvider().Where(rule =>
-                                 rule.Trigger.Type == RuleTypes.Idle))
-                    {
-                        _stateStore.Update(rule.Id, state => state.IdlePhase = phase);
-                    }
-                }
-                return accepted;
-            }
+                return true;
             case RuleTypes.SessionLock:
-            {
-                string state = ReadString(triggerEvent.Data, "state");
-                if (!TriggerStateStore.IsKnownSessionLockState(state))
                 {
-                    return false;
-                }
-                accepted = _stateStore.AdvanceSessionLockState(state);
-                if (accepted)
-                {
-                    foreach (Rule rule in _rulesProvider().Where(rule =>
-                                 rule.Trigger.Type == RuleTypes.SessionLock))
+                    string state = ReadString(triggerEvent.Data, "state");
+                    if (!TriggerStateStore.IsKnownSessionLockState(state))
                     {
-                        _stateStore.Update(rule.Id, current => current.LastLockState = state);
+                        return false;
                     }
+                    accepted = _stateStore.AdvanceSessionLockState(state);
+                    if (accepted)
+                    {
+                        foreach (Rule rule in _rulesProvider().Where(rule =>
+                                     rule.Trigger.Type == RuleTypes.SessionLock))
+                        {
+                            _stateStore.Update(rule.Id, current => current.LastLockState = state);
+                        }
+                    }
+                    return accepted;
                 }
-                return accepted;
-            }
             case RuleTypes.PowerSource:
-            {
-                string source = ReadString(triggerEvent.Data, "source");
-                accepted = _stateStore.AdvancePowerSource(source);
-                if (accepted)
                 {
-                    foreach (Rule rule in _rulesProvider().Where(rule =>
-                                 rule.Trigger.Type == RuleTypes.PowerSource))
+                    string source = ReadString(triggerEvent.Data, "source");
+                    accepted = _stateStore.AdvancePowerSource(source);
+                    if (accepted)
                     {
-                        _stateStore.Update(rule.Id, state => state.LastPowerSource = source);
+                        foreach (Rule rule in _rulesProvider().Where(rule =>
+                                     rule.Trigger.Type == RuleTypes.PowerSource))
+                        {
+                            _stateStore.Update(rule.Id, state => state.LastPowerSource = source);
+                        }
                     }
+                    return accepted;
                 }
-                return accepted;
-            }
             default:
                 return true;
         }
@@ -318,6 +306,42 @@ public sealed class TriggerRouter
             : _rulesProvider().FirstOrDefault(rule =>
                 rule.Id.Equals(triggerEvent.TargetRuleId, StringComparison.OrdinalIgnoreCase));
         return target is null ? 10 : ReadInt(target.Trigger.Params, "thresholdMinutes", 10);
+    }
+
+    private HashSet<string> AdvanceIdleRuleStates(TriggerEvent triggerEvent)
+    {
+        HashSet<string> result = new(StringComparer.OrdinalIgnoreCase);
+        List<Rule> idleRules = _rulesProvider()
+            .Where(rule => rule.Trigger.Type == RuleTypes.Idle)
+            .ToList();
+        string requestedPhase = ReadString(triggerEvent.Data, "phase");
+        foreach (IGrouping<int, Rule> group in idleRules.GroupBy(IdleTriggerPolicy.ThresholdFor))
+        {
+            double fallbackSeconds = requestedPhase == "idle" ? group.Key * 60d : 0d;
+            double idleSeconds = ReadIdleSeconds(triggerEvent.Data, fallbackSeconds);
+            string phase = idleSeconds >= group.Key * 60d ? "idle" : "active";
+            if (_stateStore is null)
+            {
+                if (triggerEvent.Data["canonicalTransition"]?.GetValue<bool>() != false)
+                {
+                    foreach (Rule rule in group)
+                    {
+                        result.Add(rule.Id);
+                    }
+                }
+                continue;
+            }
+            if (!_stateStore.AdvanceIdlePhase(group.Key, phase))
+            {
+                continue;
+            }
+            foreach (Rule rule in group)
+            {
+                result.Add(rule.Id);
+                _stateStore.Update(rule.Id, state => state.IdlePhase = phase);
+            }
+        }
+        return result;
     }
 
     private static int GetCooldown(Rule rule)
@@ -380,6 +404,23 @@ public sealed class TriggerRouter
         catch (Exception exception) when (exception is InvalidOperationException or FormatException)
         {
             return int.TryParse(obj[key]?.ToString(), out int parsed) ? parsed : fallback;
+        }
+    }
+
+    private static double ReadIdleSeconds(JsonObject obj, double fallback)
+    {
+        JsonNode? node = obj["idleSeconds"];
+        if (node is null)
+        {
+            return fallback;
+        }
+        try
+        {
+            return node.GetValue<double>();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or FormatException)
+        {
+            return double.TryParse(node.ToString(), out double parsed) ? parsed : fallback;
         }
     }
 }

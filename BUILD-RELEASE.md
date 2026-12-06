@@ -714,3 +714,17 @@ scripts are `clean-rc-m2c-build.ps1`, `verify-rc-m2c-static.ps1`,
 same deterministic Release settings documented above, then generate the eight
 offscreen captures before running the package verifier and reproducibility
 check.
+
+## rc-m2d architecture correction (v1.1.0 M2)
+
+The replacement candidate is published only as
+`dist\CustomTrigger-v1.1.0-rc-m2d`. Its scripts are
+`clean-rc-m2d-build.ps1`, `verify-rc-m2d-static.ps1`,
+`verify-rc-m2d-package.ps1`, and `verify-rc-m2d-repro.ps1`. The idle timer,
+application trace, `OpenInputDesktop` lock mapping, V-051, D-M2-06, and V-052
+evidence are documented in `evidence\RC-M2D-VERIFICATION.md`.
+
+Publish with the deterministic Release settings above, generate exactly eight
+offscreen captures with `--capture`, then run the package verifier and
+independent reproducibility check. Do not tag or publish a Release for this
+candidate.

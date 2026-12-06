@@ -21,6 +21,10 @@
 - rc-m2c binds thresholdless idle-end rules to the canonical idle group, advances
   idle phase from probe observations even when no rule matches, retries an
   uncertain startup lock probe, and never converts probe failure to locked.
+- rc-m2d moves idle observation to a synchronous timer critical path and a
+  separate dispatch pump, preserves thresholdless and repeated idle segments,
+  records per-tick application traces, and maps locks only from
+  `OpenInputDesktop`/`GetLastError` (`unlocked`, `locked`, or `unknown`).
 - Release builds ignore all test-only arguments, paths, smoke modes, and event
   injection rather than only ignoring the event-hook switch.
 

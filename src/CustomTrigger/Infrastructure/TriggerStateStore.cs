@@ -19,6 +19,7 @@ public sealed class EnvironmentTransitionState
 {
     public string SessionLockState { get; set; } = "unlocked";
     public string PowerSource { get; set; } = "ac";
+    public string CanonicalIdlePhase { get; set; } = "active";
     public Dictionary<string, string> IdlePhasesByThreshold { get; set; } =
         new(StringComparer.OrdinalIgnoreCase);
 
@@ -26,6 +27,7 @@ public sealed class EnvironmentTransitionState
     {
         SessionLockState = SessionLockState,
         PowerSource = PowerSource,
+        CanonicalIdlePhase = CanonicalIdlePhase,
         IdlePhasesByThreshold = new Dictionary<string, string>(
             IdlePhasesByThreshold, StringComparer.OrdinalIgnoreCase)
     };
@@ -102,6 +104,17 @@ public sealed class TriggerStateStore
         }
     }
 
+    public string CanonicalIdlePhase
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _document.Transitions.CanonicalIdlePhase;
+            }
+        }
+    }
+
     public string IdlePhase(int thresholdMinutes)
     {
         lock (_gate)
@@ -119,6 +132,36 @@ public sealed class TriggerStateStore
         {
             _document.Transitions.IdlePhasesByThreshold[IdleKey(thresholdMinutes)] = phase;
             SaveLocked();
+        }
+    }
+
+    public void InitializeCanonicalIdlePhase(string phase)
+    {
+        lock (_gate)
+        {
+            _document.Transitions.CanonicalIdlePhase =
+                string.Equals(phase, "idle", StringComparison.OrdinalIgnoreCase)
+                    ? "idle"
+                    : "active";
+            SaveLocked();
+        }
+    }
+
+    public bool AdvanceCanonicalIdlePhase(string phase)
+    {
+        string normalized = string.Equals(phase, "idle", StringComparison.OrdinalIgnoreCase)
+            ? "idle"
+            : "active";
+        lock (_gate)
+        {
+            if (string.Equals(_document.Transitions.CanonicalIdlePhase, normalized,
+                    StringComparison.Ordinal))
+            {
+                return false;
+            }
+            _document.Transitions.CanonicalIdlePhase = normalized;
+            SaveLocked();
+            return true;
         }
     }
 

@@ -28,6 +28,16 @@ public sealed class TriggerCoordinator : IDisposable
     public TriggerCoordinator(Func<IReadOnlyList<Rule>> rulesProvider, TriggerRouter router,
         RuleExecutionService executionService, RunLogStore logStore, AppPaths? paths = null,
         SettingsModel? settings = null, ClockProvider? clock = null)
+        : this(rulesProvider, router, executionService, logStore, paths, settings, clock,
+            idleSecondsProbe: null, idleInterval: null, idlePhaseMachine: null, idleTrace: null)
+    {
+    }
+
+    internal TriggerCoordinator(Func<IReadOnlyList<Rule>> rulesProvider, TriggerRouter router,
+        RuleExecutionService executionService, RunLogStore logStore, AppPaths? paths,
+        SettingsModel? settings, ClockProvider? clock,
+        Func<TimeSpan>? idleSecondsProbe, TimeSpan? idleInterval,
+        IdlePhaseMachine? idlePhaseMachine, IdleTraceSink? idleTrace)
     {
         _rulesProvider = rulesProvider;
         _usb = new UsbDeviceWatcher(router);
@@ -40,7 +50,12 @@ public sealed class TriggerCoordinator : IDisposable
             _stateStore = new TriggerStateStore(paths);
             _time = new TimeWatcher(rulesProvider, router, executionService, logStore,
                 _stateStore, clock);
-            _environment = new EnvironmentTriggerWatcher(rulesProvider, router, _stateStore);
+            _environment = idleSecondsProbe is null
+                ? new EnvironmentTriggerWatcher(rulesProvider, router, _stateStore)
+                : new EnvironmentTriggerWatcher(rulesProvider, router, _stateStore,
+                    idleSecondsProbe, idleInterval ?? TimeSpan.FromSeconds(5),
+                    idlePhaseMachine ?? new IdlePhaseMachine(),
+                    idleTrace ?? new IdleTraceSink());
             _processes = new ProcessWatcher(router);
             _folders = new FolderChangeWatcher(rulesProvider, router);
             _audio = new AudioDeviceWatcher(rulesProvider, router, _stateStore);
@@ -57,6 +72,7 @@ public sealed class TriggerCoordinator : IDisposable
     public WifiWatcher Wifi => _wifi;
     public HotkeyManager Hotkeys => _hotkeys;
     public TriggerStateStore? State => _stateStore;
+    internal EnvironmentTriggerWatcher? Environment => _environment;
     public event EventHandler<string>? UsbStatusChanged
     {
         add => _usb.StatusChanged += value;

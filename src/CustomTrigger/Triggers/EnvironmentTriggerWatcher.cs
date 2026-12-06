@@ -12,34 +12,63 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
     private readonly TriggerRouter _router;
     private readonly TriggerStateStore _stateStore;
     private readonly IEnvironmentStateProbe _environment;
+    private readonly IdlePhaseMachine _idlePhaseMachine;
+    private readonly IdleTraceSink _idleTrace;
+    private readonly IdleDispatchPump _idleDispatch;
+    private readonly TimeSpan _idleInterval;
     private readonly System.Threading.Timer _bootTimer;
     private readonly System.Threading.Timer _idleTimer;
+    private readonly System.Threading.Timer _sessionLockTimer;
     private readonly System.Threading.Timer _powerTimer;
     private readonly SemaphoreSlim _bootGate = new(1, 1);
-    private readonly SemaphoreSlim _idleGate = new(1, 1);
     private readonly SemaphoreSlim _powerGate = new(1, 1);
     private DateTimeOffset _startedAt;
     private bool _started;
     private bool _disposed;
-    private bool _sessionLockProbePending;
     private long _transitionSequence;
 
     public EnvironmentTriggerWatcher(Func<IReadOnlyList<Rule>> rulesProvider, TriggerRouter router,
         TriggerStateStore stateStore)
-        : this(rulesProvider, router, stateStore, new WindowsEnvironmentStateProbe())
+        : this(rulesProvider, router, stateStore, new WindowsEnvironmentStateProbe(),
+            TimeSpan.FromSeconds(5), new IdlePhaseMachine(), new IdleTraceSink())
     {
     }
 
     internal EnvironmentTriggerWatcher(Func<IReadOnlyList<Rule>> rulesProvider, TriggerRouter router,
         TriggerStateStore stateStore, IEnvironmentStateProbe environment)
+        : this(rulesProvider, router, stateStore, environment, TimeSpan.FromSeconds(5),
+            new IdlePhaseMachine(), new IdleTraceSink())
+    {
+    }
+
+    internal EnvironmentTriggerWatcher(Func<IReadOnlyList<Rule>> rulesProvider, TriggerRouter router,
+        TriggerStateStore stateStore, Func<TimeSpan> idleSecondsProbe,
+        TimeSpan idleInterval, IdlePhaseMachine phaseMachine, IdleTraceSink trace)
+        : this(rulesProvider, router, stateStore,
+            new WindowsEnvironmentStateProbe(idleSecondsProbe, new SessionLockProbe()),
+            idleInterval, phaseMachine, trace)
+    {
+    }
+
+    internal EnvironmentTriggerWatcher(Func<IReadOnlyList<Rule>> rulesProvider, TriggerRouter router,
+        TriggerStateStore stateStore, IEnvironmentStateProbe environment, TimeSpan idleInterval,
+        IdlePhaseMachine phaseMachine, IdleTraceSink trace)
     {
         _rulesProvider = rulesProvider;
         _router = router;
         _stateStore = stateStore;
         _environment = environment;
+        _idlePhaseMachine = phaseMachine;
+        _idleTrace = trace;
+        _idleInterval = idleInterval;
+        _idleDispatch = new IdleDispatchPump(DispatchIdleObservationAsync,
+            IdleDispatchErrors.TraceError);
         _bootTimer = new Timer(_ => _ = TickBootAsync(), null, Timeout.Infinite, Timeout.Infinite);
-        _idleTimer = new Timer(_ => _ = TickIdleAsync(), null, Timeout.Infinite, Timeout.Infinite);
-        _powerTimer = new Timer(_ => _ = TickPowerAsync(), null, Timeout.Infinite, Timeout.Infinite);
+        _idleTimer = new Timer(_ => TickIdle(), null, Timeout.Infinite, Timeout.Infinite);
+        _sessionLockTimer = new Timer(_ => TickSessionLock(), null, Timeout.Infinite,
+            Timeout.Infinite);
+        _powerTimer = new Timer(_ => _ = TickPowerAsync(), null, Timeout.Infinite,
+            Timeout.Infinite);
     }
 
     public void Start()
@@ -54,7 +83,8 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
         SystemEvents.SessionSwitch += SystemEvents_SessionSwitch;
         SystemEvents.PowerModeChanged += SystemEvents_PowerModeChanged;
         _bootTimer.Change(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
-        _idleTimer.Change(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
+        _idleTimer.Change(_idleInterval, _idleInterval);
+        _sessionLockTimer.Change(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
         _powerTimer.Change(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
     }
 
@@ -62,6 +92,10 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
     {
         InitializeState();
     }
+
+    public string CanonicalIdlePhase => _idlePhaseMachine.CurrentPhase;
+
+    internal IReadOnlyList<IdleTickTraceSnapshot> IdleTraceSnapshot() => _idleTrace.Snapshot();
 
     public void Dispose()
     {
@@ -74,9 +108,10 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
         SystemEvents.PowerModeChanged -= SystemEvents_PowerModeChanged;
         _bootTimer.Dispose();
         _idleTimer.Dispose();
+        _sessionLockTimer.Dispose();
         _powerTimer.Dispose();
+        _idleDispatch.Dispose();
         _bootGate.Dispose();
-        _idleGate.Dispose();
         _powerGate.Dispose();
     }
 
@@ -116,43 +151,116 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
         }
     }
 
-    private async Task TickIdleAsync()
+    private void TickIdle()
     {
-        await ObserveIdleTimeAsync().ConfigureAwait(false);
+        try
+        {
+            ObserveIdleTime(completion: null);
+        }
+        catch (Exception exception)
+        {
+            IdleDispatchErrors.TraceError(
+                $"observation failed; the next timer tick will retry: {exception}");
+        }
     }
 
     internal async Task ObserveIdleTimeAsync()
     {
-        if (!await _idleGate.WaitAsync(0).ConfigureAwait(false))
+        TaskCompletionSource completion =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ObserveIdleTime(completion);
+        await completion.Task.ConfigureAwait(false);
+    }
+
+    private void ObserveIdleTime(TaskCompletionSource? completion)
+    {
+        TimeSpan idleTime = _environment.IdleTime;
+        IdlePhaseTransition transition = _idlePhaseMachine.Observe(idleTime);
+        IdleTickTrace trace = _idleTrace.Begin(idleTime, transition);
+        IdleDispatchWork work = new(trace, completion);
+        bool queued = _idleDispatch.TryEnqueue(work);
+        trace.SetQueued(queued);
+        if (!queued)
+        {
+            const string message = "idle observation could not be queued";
+            trace.SetDispatchError(message);
+            _idleDispatch.Log(message);
+            completion?.TrySetException(new InvalidOperationException(message));
+        }
+    }
+
+    private async Task DispatchIdleObservationAsync(IdleTickTrace trace)
+    {
+        try
+        {
+            _stateStore.AdvanceCanonicalIdlePhase(trace.CanonicalPhase);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _idleDispatch.Log($"canonical state persistence failed: {exception.Message}");
+        }
+
+        IReadOnlyList<RunRecord> records = await _router.DispatchAsync(new TriggerEvent
+        {
+            TriggerType = RuleTypes.Idle,
+            Source = RuleTypes.Idle,
+            DeduplicationKey =
+                $"idle|{trace.Sequence}|{Interlocked.Increment(ref _transitionSequence)}",
+            Data = new JsonObject
+            {
+                ["phase"] = trace.CanonicalPhase,
+                ["canonicalPhase"] = trace.CanonicalPhase,
+                ["canonicalTransition"] = trace.CanonicalTransition,
+                ["idleSeconds"] = trace.IdleTime.TotalSeconds
+            }
+        }).ConfigureAwait(false);
+
+        IdleRuleDispatchTrace[] dispatches = records.Select(record =>
+            new IdleRuleDispatchTrace(
+                RuleTypes.Idle,
+                record.RuleId,
+                record.RuleName,
+                record.Result,
+                record.SkippedReason,
+                record.Steps
+                    .Where(step => step.Result is StepResults.Failed or StepResults.Timeout)
+                    .Select(step => $"{step.Id}:{step.ErrorCode ?? step.Result}")
+                    .ToList())).ToArray();
+        trace.AddDispatches(dispatches);
+
+        string[] failures = records
+            .Where(record => record.Result != RunResults.Ok)
+            .Select(record =>
+                $"{record.RuleId}:{record.Result}:{record.SkippedReason ?? "failed"}")
+            .ToArray();
+        if (failures.Length > 0)
+        {
+            string message = string.Join("; ", failures);
+            trace.SetDispatchError(message);
+            _idleDispatch.Log(message);
+        }
+    }
+
+    private void TickSessionLock()
+    {
+        SessionLockObservation observation = _environment.ObserveSessionLock();
+        if (!TriggerStateStore.IsKnownSessionLockState(observation.State))
         {
             return;
         }
+        _ = DispatchObservedSessionStateAsync(observation.State);
+    }
+
+    private async Task DispatchObservedSessionStateAsync(string state)
+    {
         try
         {
-            TimeSpan idle = _environment.IdleTime;
-            List<Rule> idleRules = _rulesProvider()
-                .Where(rule => rule.Enabled && rule.Trigger.Type == RuleTypes.Idle)
-                .ToList();
-            foreach (IGrouping<int, Rule> group in idleRules.GroupBy(rule =>
-                         IdleTriggerPolicy.ThresholdFor(rule, idleRules)))
-            {
-                int threshold = group.Key;
-                string phase = idle >= TimeSpan.FromMinutes(threshold) ? "idle" : "active";
-                if (string.Equals(_stateStore.IdlePhase(threshold), phase,
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-                await DispatchIdleAsync(threshold, phase).ConfigureAwait(false);
-            }
-            if (_sessionLockProbePending)
-            {
-                await ObserveCurrentSessionLockStateAsync().ConfigureAwait(false);
-            }
+            await DispatchSessionAsync(state).ConfigureAwait(false);
         }
-        finally
+        catch (Exception exception)
         {
-            _idleGate.Release();
+            IdleDispatchErrors.TraceError(
+                $"session lock dispatch failed; the next probe will retry: {exception}");
         }
     }
 
@@ -189,20 +297,18 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
         {
             return;
         }
-        _ = DispatchSessionAsync(state);
+        _ = DispatchObservedSessionStateAsync(state);
     }
 
-    private async Task DispatchSessionAsync(string state)
-    {
-        await _router.DispatchAsync(new TriggerEvent
+    private Task DispatchSessionAsync(string state) =>
+        _router.DispatchAsync(new TriggerEvent
         {
             TriggerType = RuleTypes.SessionLock,
             Source = RuleTypes.SessionLock,
             DeduplicationKey =
                 $"session|{state}|{Interlocked.Increment(ref _transitionSequence)}",
             Data = new JsonObject { ["state"] = state }
-        }).ConfigureAwait(false);
-    }
+        });
 
     private void SystemEvents_PowerModeChanged(object sender, PowerModeChangedEventArgs e)
     {
@@ -215,35 +321,39 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
     private void InitializeState()
     {
         TimeSpan idle = _environment.IdleTime;
+        string canonicalPhase =
+            idle >= TimeSpan.FromMinutes(IdleTriggerPolicy.ContinuousThresholdMinutes)
+                ? "idle"
+                : "active";
+        _idlePhaseMachine.Reset(canonicalPhase);
+        _stateStore.InitializeCanonicalIdlePhase(canonicalPhase);
+
         List<Rule> idleRules = _rulesProvider()
             .Where(rule => rule.Trigger.Type == RuleTypes.Idle)
             .ToList();
         foreach (int threshold in idleRules
-                     .Select(rule => IdleTriggerPolicy.ThresholdFor(rule, idleRules))
+                     .Select(IdleTriggerPolicy.ThresholdFor)
                      .Distinct())
         {
             string phase = idle >= TimeSpan.FromMinutes(threshold) ? "idle" : "active";
             _stateStore.InitializeIdlePhase(threshold, phase);
             foreach (Rule rule in idleRules.Where(rule =>
-                         IdleTriggerPolicy.ThresholdFor(rule, idleRules) == threshold))
+                         IdleTriggerPolicy.ThresholdFor(rule) == threshold))
             {
                 _stateStore.Update(rule.Id, state => state.IdlePhase = phase);
             }
         }
-        string lockState = _environment.SessionLockState;
-        if (TriggerStateStore.IsKnownSessionLockState(lockState))
+
+        SessionLockObservation lockObservation = _environment.ObserveSessionLock();
+        if (TriggerStateStore.IsKnownSessionLockState(lockObservation.State))
         {
-            _sessionLockProbePending = false;
-            _stateStore.InitializeSessionLockState(lockState);
+            _stateStore.InitializeSessionLockState(lockObservation.State);
             foreach (Rule rule in _rulesProvider().Where(rule =>
                          rule.Trigger.Type == RuleTypes.SessionLock))
             {
-                _stateStore.Update(rule.Id, state => state.LastLockState = lockState);
+                _stateStore.Update(rule.Id,
+                    state => state.LastLockState = lockObservation.State);
             }
-        }
-        else
-        {
-            _sessionLockProbePending = true;
         }
         string powerSource = _environment.PowerSource;
         _stateStore.InitializePowerSource(powerSource);
@@ -258,21 +368,17 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
 
     internal async Task ObserveCurrentSessionLockStateAsync()
     {
-        string state = _environment.SessionLockState;
-        if (!TriggerStateStore.IsKnownSessionLockState(state))
+        SessionLockObservation observation = _environment.ObserveSessionLock();
+        if (!TriggerStateStore.IsKnownSessionLockState(observation.State))
         {
             return;
         }
-        _sessionLockProbePending = false;
-        await DispatchSessionAsync(state).ConfigureAwait(false);
+        await DispatchSessionAsync(observation.State).ConfigureAwait(false);
     }
 
     internal Task ObservePowerSourceAsync(string source) => DispatchPowerAsync(source);
 
     internal Task ObserveIdlePhaseAsync(int threshold, string phase) =>
-        DispatchIdleAsync(threshold, phase);
-
-    private Task DispatchIdleAsync(int threshold, string phase) =>
         _router.DispatchAsync(new TriggerEvent
         {
             TriggerType = RuleTypes.Idle,
@@ -282,7 +388,12 @@ public sealed class EnvironmentTriggerWatcher : IDisposable
             Data = new JsonObject
             {
                 ["phase"] = phase,
-                ["thresholdMinutes"] = threshold
+                ["canonicalPhase"] = phase,
+                ["canonicalTransition"] = true,
+                ["idleSeconds"] =
+                    (string.Equals(phase, "idle", StringComparison.OrdinalIgnoreCase)
+                        ? TimeSpan.FromMinutes(threshold)
+                        : TimeSpan.Zero).TotalSeconds
             }
         });
 

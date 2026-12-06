@@ -508,21 +508,29 @@ internal static partial class Program
 
     private static async Task TestM2LockProbeUnknownRetryAsync()
     {
-        bool failOpen = true;
-        int openCalls = 0;
-        WindowsEnvironmentStateProbe injectedProbe = new(
-            querySessionLockState: () => null,
-            openInputDesktop: () =>
+        int closeCalls = 0;
+        SessionLockProbe successProbe = new(
+            () => new DesktopOpenObservation(new IntPtr(42), 0),
+            _ =>
             {
-                openCalls++;
-                return failOpen ? IntPtr.Zero : new IntPtr(1);
-            },
-            closeDesktop: _ => { });
+                closeCalls++;
+                return true;
+            });
+        SessionLockObservation success = successProbe.Probe();
+        Equal("unlocked", success.State);
+        Equal(1, closeCalls);
 
-        Equal("unknown", injectedProbe.SessionLockState);
-        failOpen = false;
-        Equal("unlocked", injectedProbe.SessionLockState);
-        Equal(2, openCalls);
+        SessionLockProbe accessDeniedProbe = new(
+            () => new DesktopOpenObservation(IntPtr.Zero, 5),
+            _ => false);
+        Equal("locked", accessDeniedProbe.Probe().State);
+
+        SessionLockProbe unknownProbe = new(
+            () => new DesktopOpenObservation(IntPtr.Zero, 87),
+            _ => false);
+        SessionLockObservation unknown = unknownProbe.Probe();
+        Equal("unknown", unknown.State);
+        Equal(87, unknown.ErrorCode);
 
         using TestArea area = new("m2-d-m2-06-lock-retry");
         RuleExecutionService execution = NewPathExecution(area, ImmediateRunner());
@@ -533,30 +541,28 @@ internal static partial class Program
             new JsonObject { ["mode"] = "unlock" }, 0);
         Rule[] rules = [lockRule, unlockRule];
         TriggerRouter router = new(() => rules, execution, stateStore: state);
-        bool failWatcherProbe = true;
-        int watcherProbeCalls = 0;
-        WindowsEnvironmentStateProbe sequencedProbe = new(
-            querySessionLockState: () => null,
-            openInputDesktop: () =>
-            {
-                watcherProbeCalls++;
-                return failWatcherProbe ? IntPtr.Zero : new IntPtr(1);
-            },
-            closeDesktop: _ => { });
+        MutableEnvironmentStateProbe sequencedProbe = new() { SessionLockState = "unknown" };
         using EnvironmentTriggerWatcher watcher =
             new(() => rules, router, state, sequencedProbe);
 
         watcher.Start();
         Equal("unlocked", state.SessionLockState);
         Equal(0, area.LogStore.ReadRecent(20).Count);
+        int initialProbeCalls = sequencedProbe.LockProbeCalls;
 
-        failWatcherProbe = false;
-        await watcher.ObserveIdleTimeAsync();
+        await watcher.ObserveCurrentSessionLockStateAsync();
         Equal("unlocked", state.SessionLockState);
         Equal(0, area.LogStore.ReadRecent(20).Count);
-        Equal(2, watcherProbeCalls);
+        Equal(initialProbeCalls + 1, sequencedProbe.LockProbeCalls);
 
         await watcher.ObserveSessionStateAsync("locked");
+        Equal("locked", state.SessionLockState);
+        sequencedProbe.SessionLockState = "unknown";
+        await watcher.ObserveCurrentSessionLockStateAsync();
+        Equal("locked", state.SessionLockState);
+        Equal(0, area.LogStore.ReadRecent(20).Count(record =>
+            record.RuleId == unlockRule.Id));
+        sequencedProbe.SessionLockState = "unlocked";
         await watcher.ObserveCurrentSessionLockStateAsync();
         Equal(1, area.LogStore.ReadRecent(20).Count(record =>
             record.RuleId == lockRule.Id && record.Result == RunResults.Ok));
@@ -564,8 +570,8 @@ internal static partial class Program
             record.RuleId == unlockRule.Id && record.Result == RunResults.Ok));
         Equal("unlocked", state.SessionLockState);
         Console.WriteLine(
-            "      D-M2-06 probe sequence: OpenInputDesktop failure=unknown, " +
-            "retry=unlocked; no false action; lock/unlock actions=1/1");
+            "      D-M2-06 mapping: handle=unlocked, error 5=locked, error 87=unknown; " +
+            "unknown retried without action; lock/unlock actions=1/1");
     }
 
     private static async Task TestM2LimitsCancellationAndExpiryAsync()
@@ -1031,7 +1037,8 @@ internal static partial class Program
         public string BootId { get; init; } = "2026-12-06T03:00Z";
         public TimeSpan IdleTime => Idle;
         public string PowerSource => Power;
-        public string SessionLockState => Lock;
+        public SessionLockObservation ObserveSessionLock() =>
+            new(Lock, $"fake state={Lock}", IntPtr.Zero, 0, CloseSucceeded: false);
     }
 
     private sealed class MutableEnvironmentStateProbe : IEnvironmentStateProbe
@@ -1041,7 +1048,14 @@ internal static partial class Program
         public TimeSpan IdleTime { get; set; } = TimeSpan.Zero;
         public string PowerSource { get; set; } = "ac";
         public string SessionLockState { get; set; } = "unlocked";
+        public int LockProbeCalls { get; private set; }
         public string BootId { get; set; } = "2026-12-06T03:00Z";
+        public SessionLockObservation ObserveSessionLock()
+        {
+            LockProbeCalls++;
+            return new SessionLockObservation(SessionLockState,
+                $"fake state={SessionLockState}", IntPtr.Zero, 0, CloseSucceeded: false);
+        }
     }
 
     private static string TriggerConstantName(string type) => type switch

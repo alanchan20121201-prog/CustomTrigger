@@ -9,6 +9,7 @@ using CustomTrigger.Execution;
 using CustomTrigger.Infrastructure;
 using CustomTrigger.Models;
 using CustomTrigger.Services;
+using CustomTrigger.Triggers;
 using CustomTrigger.UI;
 
 namespace CustomTrigger.Tests;
@@ -60,6 +61,19 @@ internal static partial class Program
                 Console.WriteLine("FAIL  RC7 packaged captures: " + exception.Message);
                 return 1;
             }
+        }
+        int lockProbeIndex = Array.FindIndex(arguments, argument =>
+            argument.Equals("--session-lock-probe", StringComparison.OrdinalIgnoreCase));
+        if (lockProbeIndex >= 0)
+        {
+            if (lockProbeIndex + 1 >= arguments.Length)
+            {
+                Console.WriteLine("FAIL  --session-lock-probe requires an output path.");
+                return 1;
+            }
+            return RunSessionLockProbe(arguments[lockProbeIndex + 1],
+                arguments.Any(argument => argument.Equals("--lock-workstation",
+                    StringComparison.OrdinalIgnoreCase)));
         }
         await RunAsync("version metadata", TestVersionMetadataAsync);
         await RunAsync("rules v1 actions migration", TestRulesMigrationAsync);
@@ -170,8 +184,12 @@ internal static partial class Program
         await RunAsync("M2 paired trigger transitions", TestM2PairedTriggerTransitionsAsync);
         await RunAsync("M2 V-051 production idle start-end-start",
             TestM2IdleWatcherSegmentsAsync);
-        await RunAsync("M2 D-M2-06 lock probe unknown retry",
+        await RunAsync("M2 V-052 / D-M2-06 OpenInputDesktop mapping and unknown retry",
             TestM2LockProbeUnknownRetryAsync);
+        await RunAsync("M2d V-051 application idle lifecycle",
+            TestM2dIdleApplicationLifecycleAsync);
+        await RunAsync("M2d idle dispatch failure isolation",
+            TestM2dIdleDispatchFailureIsolationAsync);
         await RunAsync("M2 run/block limits, cancellation, and expiry", TestM2LimitsCancellationAndExpiryAsync);
         await RunAsync("M2 editor, UIA, and Debug-hook contracts", TestM2UiAndReleaseContractsAsync);
         await RunAsync("M2 Release test-control isolation", TestM2ReleaseIsolationAsync);
@@ -226,6 +244,57 @@ internal static partial class Program
             "NotifyIcon requires WinForms.");
         return Task.CompletedTask;
     }
+
+    private static int RunSessionLockProbe(string outputPath, bool lockWorkstation)
+    {
+        string path = Path.GetFullPath(outputPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        SessionLockProbe probe = new();
+        SessionLockObservation before = probe.Probe();
+        bool? lockRequestSucceeded = null;
+        int lockRequestError = 0;
+        SessionLockObservation after = before;
+        if (lockWorkstation)
+        {
+            lockRequestSucceeded = NativeMethods.LockWorkStation();
+            lockRequestError = Marshal.GetLastWin32Error();
+            Thread.Sleep(4000);
+            after = probe.Probe();
+        }
+
+        JsonObject document = new()
+        {
+            ["schema"] = "customtrigger.rc-m2d.session-lock-probe.v1",
+            ["timestamp"] = DateTimeOffset.Now.ToString("O"),
+            ["method"] = "OpenInputDesktop + GetLastError only",
+            ["before"] = LockObservationJson(before),
+            ["lockRequestSucceeded"] = lockRequestSucceeded,
+            ["lockRequestError"] = lockRequestSucceeded is null ? null : lockRequestError,
+            ["after"] = LockObservationJson(after)
+        };
+        AtomicJsonStore.WriteUtf8NoBom(path,
+            document.ToJsonString(JsonDefaults.Options) + Environment.NewLine);
+        Console.WriteLine($"BEFORE state={before.State} raw={before.RawResult}");
+        if (lockWorkstation)
+        {
+            Console.WriteLine(
+                $"LOCK request={lockRequestSucceeded.ToString()?.ToLowerInvariant()} " +
+                $"error={lockRequestError}");
+            Console.WriteLine($"AFTER state={after.State} raw={after.RawResult}");
+            return after.State == "locked" ? 0 : 2;
+        }
+        return before.State == "unlocked" ? 0 : 2;
+    }
+
+    private static JsonObject LockObservationJson(SessionLockObservation observation) =>
+        new()
+        {
+            ["state"] = observation.State,
+            ["rawWin32Result"] = observation.RawResult,
+            ["desktopHandle"] = $"0x{observation.DesktopHandle.ToInt64():X16}",
+            ["errorCode"] = observation.ErrorCode,
+            ["closeSucceeded"] = observation.CloseSucceeded
+        };
 
     private static async Task TestRulesMigrationAsync()
     {
