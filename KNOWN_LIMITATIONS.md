@@ -1,12 +1,37 @@
-# Known Limitations — v1.1.0 M2
+# Known Limitations — v1.2.0（M3＋M4）
 
 ## Deliberately out of scope
 
-- M3 variables, magic variables, data types, JSON/regex/string/list/dictionary blocks, and conditional skip are not in this build. M1 conditions use literal operands only.
-- M4 scripts and `.ctrule` import/export are not in this build. The palette shows these categories greyed out with an explanation.
 - No installer, updater, cloud sync, telemetry, AI, or network feature is included.
+- Conditional skip (「若 … → 跳過本輪」) is still not a block; the unconditional skip remains. Variables now exist, but the conditional variant was not part of M3's delivery.
+- `.ctrule` exports every rule at once; per-rule selection is not implemented.
 
-## Behavior limits
+## Variables and data (M3)
+
+- Variables live for one run only. A waiting run that resumes after a restart starts with an empty variable store; expressions that reference variables then fail with `variable_not_found`, and a `forEach` over an unresolvable list records `skipped(variable_lost)` for the remaining iterations.
+- Values are limited to text (1 MB), number (double), boolean, list (10,000 items) and dictionary (1,000 keys). There are no dates, binary values, or nested type declarations.
+- Names are 1–50 characters of letters, digits and underscore; at most 32 distinct variables per run.
+- `previousOutput` is the previous block's output inside the same sequence; loop iterations do not propagate their output back to the parent sequence.
+- Conditions compare numbers numerically, booleans as booleans, everything else as text. Ordering a number against non-numeric text fails the block with `type_error` instead of guessing.
+- The condition editor still edits left/right operands as plain text; the value-expression menu is available on block value fields, not in the `if` editor yet.
+- Regular expressions use .NET syntax with a one-second timeout; catastrophic patterns fail with `regex_timeout`.
+
+## Scripts (M4)
+
+- Scripts are off by default. Both the global 「允許腳本積木」 setting and the per-rule consent must be set; otherwise the rule cannot be saved and the engine refuses to run it.
+- Scripts run with the user's own token; there is no elevation, no service, and no UAC prompt. Scripts that need administrator rights fail.
+- PowerShell runs with `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File`; cmd runs with `/d /c`. Windows are hidden, stdout/stderr are capped at 64 KB each, and the timeout (15–600 seconds, default 60) kills the whole process tree.
+- The full script body, exit code, duration and the first 2,000 characters of stdout are always written to the run log; this cannot be turned off.
+- Scripts can read/write files, use the network and start programs with the user's permissions. CustomTrigger does not sandbox them.
+- A rule with a script shows 「含腳本」 in red on its card; the consent checkbox lives in the script block's parameter panel.
+
+## Import and export (M4)
+
+- `.ctrule` files contain rules only: no logs, history, settings, or consent. Imported rules are always disabled, get new rule and block ids, never overwrite same-named rules, and lose script consent.
+- Unknown block or trigger types in an imported file are rejected by validation; the file itself is not modified.
+- Import/export only reads and writes local files. Exported files contain whatever the rules contain, including script bodies.
+
+## Behaviour limits carried over from v1.1
 
 - USB recognizes mounted volumes with a drive letter. MTP and unsupported/encrypted devices are skipped.
 - Wi-Fi SSID availability depends on Windows location permission; without it, detection degrades to connection state.
@@ -22,20 +47,19 @@
 - At most three enabled folder-change rules are allowed globally. Folder events use a 5-second debounce and are not queued while the app is closed.
 - `untilManual` mute is not restored automatically after the process exits or Windows restarts.
 - Lock, power, copied/moved files, written files, clipboard changes, sound, and dialog choices have real side effects. There is no rollback.
-- Power tests use sign-out/logout only. Automated tests use a recording power controller and never invoke shutdown.
 
 ## V-029 semantics
 
-Skip Current Iteration is unconditional and has no hidden one-shot state. It skips only the remaining blocks in the current loop iteration, does not terminate the loop or shortcut, and is not a failure. Conditional skip waits for M3 variables.
+Skip Current Iteration is unconditional and has no hidden one-shot state. It skips only the remaining blocks in the current loop iteration, does not terminate the loop or shortcut, and is not a failure.
 
-## Platform verification still requiring a human or physical environment
+## Verification gaps
 
-- Actual audio-device switching, 30-minute wall-clock mute restoration, and physical power-source transitions.
-- Physical USB, Wi-Fi location permission, sleep/wake, display lock, and UAC behavior.
-- Windows SmartScreen/Defender reputation and clean-machine launch.
-- The owner’s acceptance on their Windows hardware.
+- The M3 and M4 engine logic is covered by `tests/CustomTrigger.DataTests` (18 checks) and `tests/CustomTrigger.HeadlessTests` (12 checks), both of which run without Windows. They were built and executed on Linux with `EnableWindowsTargeting`.
+- The WPF editor, settings dialog, import/export dialogs, real cmd/PowerShell execution, log files, and UAC behaviour still need a Windows pass with `tests/CustomTrigger.Tests`.
+- The new value fields, variable menu, consent checkbox, and settings group have not had a Designer visual sign-off.
 
 ## Technical debt
 
-- The editor is WPF code-behind. Service and editor-model tests cover deterministic behavior, while the package smoke exercises real window construction and old-rule editing.
-- No installer, updater, scheduler service, code signing, or release publication is part of this M1 handoff.
+- The editor is WPF code-behind; the new value editors follow the existing pattern.
+- Variables are not written into run checkpoints; restoring them would change the checkpoint schema and is deferred.
+- The condition editor has not been upgraded to the value-expression model.

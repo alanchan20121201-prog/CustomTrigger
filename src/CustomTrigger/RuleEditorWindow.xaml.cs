@@ -1029,15 +1029,18 @@ public partial class RuleEditorWindow : Window
         PanelListScroller.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         if (empty)
         {
-            bool milestone = SelectedPanelTab == PlusPanelTab.Blocks &&
-                             M15DesignSystem.IsUnavailableMilestoneQuery(query);
-            PanelEmptyTitle.Text = milestone
-                ? "資料積木（M3）與腳本積木（M4）尚未推出"
+            bool scriptsOff = SelectedPanelTab == PlusPanelTab.Blocks &&
+                              !_controller.Settings.AllowScripts &&
+                              M15DesignSystem.IsUnavailableMilestoneQuery(query) &&
+                              (query.Contains("腳本", StringComparison.OrdinalIgnoreCase) ||
+                               query.Contains("script", StringComparison.OrdinalIgnoreCase));
+            PanelEmptyTitle.Text = scriptsOff
+                ? "腳本積木未開啟"
                 : $"找不到「{query}」";
-            PanelEmptySuggestion.Text = milestone
-                ? "目前可插入的只有 M1 動作與控制流積木。"
-                : "可試：通知、資料夾、等待、重複";
-            ClearSearchButton.Visibility = milestone ? Visibility.Collapsed : Visibility.Visible;
+            PanelEmptySuggestion.Text = scriptsOff
+                ? "請到「設定 → 進階」開啟「允許腳本積木」；開啟後仍需逐條勾選同意。"
+                : "可試：通知、資料夾、等待、重複、設定變數";
+            ClearSearchButton.Visibility = scriptsOff ? Visibility.Collapsed : Visibility.Visible;
         }
         if (_panelItemButtons.Count > 0)
         {
@@ -1057,6 +1060,10 @@ public partial class RuleEditorWindow : Window
             AddPanelCategory(category, items.Count);
             foreach (BlockCatalogItem item in items.Where(item => item.IsAvailable))
             {
+                if (item.Type == RuleTypes.Script && !_controller.Settings.AllowScripts)
+                {
+                    continue;
+                }
                 AddPanelItem(item, item.Name,
                     M15DesignSystem.NormalizeEnglishSearchKey(item),
                     CategoryBrush(item.Category), CategoryTintBrush(item.Category),
@@ -2636,6 +2643,45 @@ public partial class RuleEditorWindow : Window
                 }
                 break;
             }
+            case RuleTypes.Script:
+                panel.Children.Add(InlineNote(
+                    "腳本以目前使用者權限執行，不會跳 UAC；每次執行都寫完整日誌，無法關閉。"));
+                panel.Children.Add(BlockCombo(block, "language", "類型",
+                    [("powershell", "PowerShell"), ("cmd", "cmd")], Changed));
+                panel.Children.Add(BlockField(panel, block, "script", "腳本內容", Changed, 520,
+                    multiline: true));
+                panel.Children.Add(BlockField(panel, block, "timeoutSeconds", "逾時秒數 15–600",
+                    Changed, 140));
+                panel.Children.Add(BlockField(panel, block, "workingDir", "工作目錄（選填）",
+                    Changed, 520));
+                {
+                    CheckBox consent = new()
+                    {
+                        Content = "此捷徑包含腳本，我已了解它可以用我的權限做任何事",
+                        IsChecked = _model.Rule.ScriptConsent,
+                        IsEnabled = _controller.Settings.AllowScripts,
+                        Margin = new Thickness(0, 4, 0, 6)
+                    };
+                    AutomationProperties.SetName(consent,
+                        "此捷徑包含腳本，我已了解它可以用我的權限做任何事");
+                    consent.Checked += (_, _) =>
+                    {
+                        _model.Rule.ScriptConsent = true;
+                        MarkDirty();
+                    };
+                    consent.Unchecked += (_, _) =>
+                    {
+                        _model.Rule.ScriptConsent = false;
+                        MarkDirty();
+                    };
+                    panel.Children.Add(consent);
+                    if (!_controller.Settings.AllowScripts)
+                    {
+                        panel.Children.Add(InlineNote(
+                            "腳本積木未開啟：請到「設定 → 進階」開啟，否則無法儲存。"));
+                    }
+                }
+                break;
             case RuleTypes.Stop:
                 panel.Children.Add(InlineNote("立即終止這次整條捷徑執行；結果記為「已停止」，不是失敗。"));
                 break;
@@ -3993,7 +4039,7 @@ public partial class RuleEditorWindow : Window
         RuleValidator.Normalize(_model.Rule);
         ValidationResult result = RuleValidator.Validate(_model.Rule,
             combination => _controller.CanUseHotkey(combination, _model.Rule.Id), checkFileSystem,
-            _controller.Rules);
+            _controller.Rules, allowScripts: _controller.Settings.AllowScripts);
         _lastValidation = result;
         ShowValidation(result);
         return result;
@@ -4169,6 +4215,7 @@ public partial class RuleEditorWindow : Window
             RuleTypes.GetKey => $"取得字典值：{Truncate(Get(p, "key"), 20)}",
             RuleTypes.ParseJson => "JSON 解析",
             RuleTypes.RegexBlock => $"正規表達式：{Truncate(Get(p, "pattern"), 24)}",
+            RuleTypes.Script => $"腳本：{Get(p, "language")}",
             RuleTypes.StringOp => Get(p, "mode") switch
             {
                 "join" => "字串：合併",
@@ -4384,6 +4431,7 @@ public partial class RuleEditorWindow : Window
             RuleTypes.ParseJson => ["文字轉資料"],
             RuleTypes.RegexBlock => [Truncate(Get(p, "pattern"), 60), Get(p, "mode")],
             RuleTypes.StringOp => [Get(p, "mode")],
+            RuleTypes.Script => [Get(p, "language"), "腳本"],
             RuleTypes.Skip => ["略過本輪剩餘"],
             _ => []
         };

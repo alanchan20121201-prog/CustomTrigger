@@ -40,6 +40,9 @@ public sealed class Rule
     public string? LastResult { get; set; }
     public DateTimeOffset? ExpiredAt { get; set; }
 
+    /// <summary>M4: the rule contains a script block and the owner ticked the consent box.</summary>
+    public bool ScriptConsent { get; set; }
+
     public Rule Clone()
     {
         return new Rule
@@ -54,7 +57,8 @@ public sealed class Rule
             UpdatedAt = UpdatedAt,
             LastRunAt = LastRunAt,
             LastResult = LastResult,
-            ExpiredAt = ExpiredAt
+            ExpiredAt = ExpiredAt,
+            ScriptConsent = ScriptConsent
         };
     }
 }
@@ -144,6 +148,7 @@ public sealed class SettingsModel
     public int LogRetentionDays { get; set; } = 30;
     public int HistoryLimit { get; set; } = 200;
     public bool ResumeWaitingOnStart { get; set; } = true;
+    public bool AllowScripts { get; set; }
     public int RunLimitMinutes { get; set; } = 24 * 60;
     public int BlockLimit { get; set; } = 5000;
     public int MaxParallelRunning { get; set; } = 3;
@@ -163,6 +168,10 @@ public sealed class StepRunRecord
     public string? Output { get; set; }
     public string? ErrorCode { get; set; }
     public string? Error { get; set; }
+    public string? ScriptCommand { get; set; }
+    public int? ScriptExitCode { get; set; }
+    public long? ScriptDurationMs { get; set; }
+    public string? ScriptOutputPreview { get; set; }
     public int? Iteration { get; set; }
     public int? CurrentIndex { get; set; }
     public string? CurrentItem { get; set; }

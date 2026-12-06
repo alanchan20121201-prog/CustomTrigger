@@ -262,9 +262,7 @@ internal static partial class Program
             "English search should find wait.");
         BlockCatalogItem script = BlockCatalog.Find("script") ??
                                   throw new InvalidOperationException("Script category missing.");
-        True(!script.IsAvailable, "Script must stay disabled in M4.");
-        True(script.DisabledReason?.Contains("M4", StringComparison.Ordinal) == true,
-            "Disabled script must explain M4.");
+        True(script.IsAvailable, "Script ships in v1.2 behind the settings switch.");
         True(BlockCatalog.Categories.All(category =>
                 BlockCatalog.Search("", category).Count > 0), "All categories must be represented.");
         return Task.CompletedTask;

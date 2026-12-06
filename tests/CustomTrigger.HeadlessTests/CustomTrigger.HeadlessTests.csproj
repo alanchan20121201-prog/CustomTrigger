@@ -24,6 +24,7 @@
     <Compile Include="../../src/CustomTrigger/Services/PrivacyMasker.cs" Link="Source/Services/PrivacyMasker.cs" />
     <Compile Include="../../src/CustomTrigger/Services/RunLogStore.cs" Link="Source/Services/RunLogStore.cs" />
     <Compile Include="../../src/CustomTrigger/Services/RuleValidator.cs" Link="Source/Services/RuleValidator.cs" />
+    <Compile Include="../../src/CustomTrigger/Services/RulePackageService.cs" Link="Source/Services/RulePackageService.cs" />
     <Compile Include="../../src/CustomTrigger/Execution/FifoAsyncLock.cs" Link="Source/Execution/FifoAsyncLock.cs" />
     <Compile Include="../../src/CustomTrigger/Execution/RunCheckpointStore.cs" Link="Source/Execution/RunCheckpointStore.cs" />
     <Compile Include="../../src/CustomTrigger/Execution/CheckpointRecoveryService.cs" Link="Source/Execution/CheckpointRecoveryService.cs" />

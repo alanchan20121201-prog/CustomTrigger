@@ -10,6 +10,7 @@ public sealed class AppPaths
     public required string StateDirectory { get; init; }
     public required string RunsDirectory { get; init; }
     public string TriggersStateFile => Path.Combine(StateDirectory, "triggers.json");
+    public string TempDirectory => Path.Combine(DataDirectory, "tmp");
     public required IReadOnlyList<string> EditorExpandedBlockIds { get; init; }
     public string? LogFileOverride { get; init; }
     public string? TestClockFile { get; init; }

@@ -202,6 +202,9 @@ internal static partial class Program
         await RunAsync("M3 for-each item and index magic values", TestM3LoopMagicAsync);
         await RunAsync("M3 regex to count pipeline", TestM3RegexChainAsync);
         await RunAsync("M3 validation for variables, limits, and regex", TestM3ValidationAsync);
+        await RunAsync("M4 script execution with consent", TestM4ScriptExecutionAsync);
+        await RunAsync("M4 script without consent is refused", TestM4ScriptRefusalWithoutConsentAsync);
+        await RunAsync("M4 ctrule import keeps rules disabled", TestM4ImportDisablesAsync);
 
         Console.WriteLine();
         Console.WriteLine($"AUTOMATED TESTS: {_passed} passed, {_failed} failed, " +

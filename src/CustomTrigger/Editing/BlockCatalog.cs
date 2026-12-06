@@ -57,8 +57,8 @@ public static class BlockCatalog
             "取第一個、取全部或取代"),
         Item(RuleTypes.StringOp, DataCategory, "字串操作", "String operation",
             "合併、分割、取代、修剪、大小寫、長度、子字串"),
-        new(RuleTypes.Script, ScriptCategory, "執行腳本", "Run script", "M4 才提供", false,
-            "腳本積木延後到 M4，且預設關閉；M1 不建立或執行此積木。")
+        Item(RuleTypes.Script, ScriptCategory, "執行腳本", "Run script",
+            "PowerShell 或 cmd；預設關閉，需設定開啟並逐條同意")
     ];
 
     public static IReadOnlyList<string> Categories { get; } =

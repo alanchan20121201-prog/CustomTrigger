@@ -1,3 +1,5 @@
+using System.IO;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Automation;
@@ -248,14 +250,23 @@ public partial class MainWindow : Window
         header.Children.Add(chevron);
         grid.Children.Add(header);
 
+        bool hasScript = BlockEditorModel.Flatten(rule.Blocks)
+            .Any(block => block.Type == RuleTypes.Script);
         TextBlock subtitle = new()
         {
-            Text = $"{TriggerSentence(rule)} · {BlockEditorModel.CountBlocks(rule.Blocks)} 個動作",
+            Text = (hasScript ? "含腳本 · " : "") +
+                   $"{TriggerSentence(rule)} · {BlockEditorModel.CountBlocks(rule.Blocks)} 個動作",
             FontSize = 13,
-            Foreground = (Brush)FindResource("TextMutedBrush"),
+            Foreground = hasScript
+                ? new SolidColorBrush(MediaColor.FromRgb(180, 35, 24))
+                : (Brush)FindResource("TextMutedBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             Margin = new Thickness(54, 8, 0, 0)
         };
+        if (hasScript)
+        {
+            AutomationProperties.SetName(subtitle, "此捷徑包含腳本");
+        }
         Grid.SetRow(subtitle, 1);
         grid.Children.Add(subtitle);
 
@@ -743,6 +754,107 @@ public partial class MainWindow : Window
     {
         HistoryWindow window = new(_controller) { Owner = this };
         window.ShowDialog();
+    }
+
+    private void ImportButton_Click(object sender, RoutedEventArgs e)
+    {
+        Microsoft.Win32.OpenFileDialog dialog = new()
+        {
+            Title = "匯入捷徑",
+            Filter = "CustomTrigger 捷徑 (*.ctrule)|*.ctrule|JSON (*.json)|*.json",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+        string json;
+        try
+        {
+            json = File.ReadAllText(dialog.FileName, Encoding.UTF8);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, "無法讀取檔案：" + exception.Message, "匯入",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        RuleImportResult result = RulePackageService.Import(json);
+        if (!result.IsValid)
+        {
+            MessageBox.Show(this, result.Error ?? "匯入失敗。", "匯入",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        int scripts = result.Rules.Count(rule =>
+            rule.Blocks.Any(block => block.Type == RuleTypes.Script) ||
+            BlockEditorModel.Flatten(rule.Blocks).Any(block => block.Type == RuleTypes.Script));
+        string preview = string.Join(Environment.NewLine,
+            result.Rules.Take(8).Select(rule => "・" + rule.Name));
+        if (result.Rules.Count > 8)
+        {
+            preview += Environment.NewLine + $"…另有 {result.Rules.Count - 8} 條";
+        }
+        string message = $"將匯入 {result.Rules.Count} 條捷徑（全部停用）：" +
+                         Environment.NewLine + Environment.NewLine + preview;
+        if (scripts > 0)
+        {
+            message += Environment.NewLine + Environment.NewLine +
+                       $"其中 {scripts} 條含腳本；匯入後必須重新勾選同意才能執行。";
+        }
+        if (result.Warnings.Count > 0)
+        {
+            message += Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine,
+                result.Warnings.Take(5));
+        }
+        message += Environment.NewLine + Environment.NewLine + "要繼續嗎？";
+        if (MessageBox.Show(this, message, "匯入預覽", MessageBoxButton.OKCancel,
+                MessageBoxImage.Information) != MessageBoxResult.OK)
+        {
+            return;
+        }
+        foreach (Rule rule in result.Rules)
+        {
+            _controller.AddRule(rule);
+        }
+        MessageBox.Show(this, $"已匯入 {result.Rules.Count} 條捷徑（停用）。", "匯入",
+            MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void ExportButton_Click(object sender, RoutedEventArgs e)
+    {
+        IReadOnlyList<Rule> rules = _controller.Rules;
+        if (rules.Count == 0)
+        {
+            MessageBox.Show(this, "目前沒有可匯出的捷徑。", "匯出",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        Microsoft.Win32.SaveFileDialog dialog = new()
+        {
+            Title = "匯出捷徑",
+            Filter = "CustomTrigger 捷徑 (*.ctrule)|*.ctrule",
+            FileName = "CustomTrigger-rules.ctrule",
+            AddExtension = true,
+            DefaultExt = ".ctrule"
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+        try
+        {
+            File.WriteAllText(dialog.FileName, RulePackageService.Export(rules),
+                new UTF8Encoding(false));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, "無法寫入檔案：" + exception.Message, "匯出",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        MessageBox.Show(this, $"已匯出 {rules.Count} 條捷徑（不含日誌、歷史與設定）。", "匯出",
+            MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)

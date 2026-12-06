@@ -38,7 +38,13 @@
                                VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="HistoryButton" Content="執行歷史"
+                    <Button x:Name="ImportButton" Content="匯入"
+                            AutomationProperties.AutomationId="Main.Import"
+                            Click="ImportButton_Click" />
+                    <Button x:Name="ExportButton" Content="匯出" Margin="8,0,0,0"
+                            AutomationProperties.AutomationId="Main.Export"
+                            Click="ExportButton_Click" />
+                    <Button x:Name="HistoryButton" Content="執行歷史" Margin="8,0,0,0"
                             AutomationProperties.AutomationId="Main.History"
                             Click="HistoryButton_Click" />
                     <Button x:Name="SettingsButton" Content="設定" Margin="8,0,0,0"
@@ -208,7 +214,7 @@
                 <TextBlock x:Name="StatusText" VerticalAlignment="Center"
                            FontSize="{StaticResource TypeCaption}"
                            Foreground="{StaticResource TextMutedBrush}" />
-                <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Text="v1.1.0"
+                <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Text="v1.2.0"
                            VerticalAlignment="Center" HorizontalAlignment="Right"
                            FontSize="{StaticResource TypeCaption}"
                            Foreground="{StaticResource TextMutedBrush}" />

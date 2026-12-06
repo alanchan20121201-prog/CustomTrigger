@@ -1,5 +1,47 @@
 # Changelog
 
+## [1.2.0] - 2026-12-06
+
+### Added
+
+- M3 variables, magic variables (previous output, item, index, menu choice, now),
+  typed values with text/number/boolean/list/dictionary, and the 32-variable limit.
+- Eleven data blocks: set variable, text, number, list, dictionary, get item,
+  count, get key, parse JSON, regular expression, and string operations.
+- Typed condition operators (equals, ordering, contains, starts/ends with,
+  regex with a one-second timeout, is empty) and environment checks.
+- Value fields in the editor with an insert-variable menu, text-part editor, and
+  summaries/chips for the new blocks.
+- M4 script block for PowerShell and cmd, off by default, per-rule consent,
+  hidden windows, 15–600 second timeout with process-tree termination, 64 KB
+  output caps, and an always-on log entry with the full script, exit code and
+  output preview.
+- `.ctrule` export and import: new rule and block ids, imported rules disabled,
+  script consent cleared, format/version validation, and a preview before import.
+- Settings toggle for scripts with a one-time warning dialog; script rules show
+  a red "含腳本" marker on the card.
+
+### Changed
+
+- `schemaVersion` stays 3; the new trigger/block params and `scriptConsent` are additive.
+- Invalid literal numbers are a save-time warning and fail at run time with `type_error`.
+
+### Fixed
+
+- Blank shortcuts could not pick a trigger: the + panel refused to open the trigger
+  tab while no trigger was selected.
+
+### Known limitations
+
+- Variables live for one run and are not restored when a waiting run resumes.
+- Script execution, UAC behaviour, and the WPF dialogs still need a Windows pass.
+
+## [1.1.1] - 2026-12-06
+
+### Fixed
+
+- 空白捷徑無法選觸發器：按「選擇」或點觸發器列時只閃出「先選擇觸發器」提示，選單永遠不開。觸發器分頁與範本分頁現在都能在尚未選擇觸發器時開啟。
+
 ## [1.1.0] - 2026-12-06
 
 ### Added

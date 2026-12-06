@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -28,6 +29,7 @@ public sealed class RuleExecutionService
     private readonly RunLogStore _logStore;
     private readonly SettingsModel _settings;
     private readonly IEnvironmentConditions _environment;
+    private readonly AppPaths? _paths;
     private readonly FifoAsyncLock _globalActionGate = new();
     private readonly ConcurrentDictionary<string, byte> _inFlight = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _runCancellations =
@@ -55,6 +57,7 @@ public sealed class RuleExecutionService
         _logStore = logStore;
         _settings = settings;
         _environment = environment ?? new DefaultEnvironmentConditions();
+        _paths = paths;
         _promptService = promptService ?? new AllowUserPromptService();
         _checkpointStore = paths is null ? null : new RunCheckpointStore(paths);
         _legacySerialization = paths is null;
@@ -430,7 +433,8 @@ public sealed class RuleExecutionService
             return record;
         }
 
-        ValidationResult validation = RuleValidator.Validate(rule);
+        ValidationResult validation = RuleValidator.Validate(rule,
+            allowScripts: _settings.AllowScripts);
         if (!validation.IsValid)
         {
             record.Result = RunResults.Failed;
@@ -548,6 +552,8 @@ public sealed class RuleExecutionService
                     RuleTypes.Dictionary or RuleTypes.GetItem or RuleTypes.Count or
                     RuleTypes.GetKey or RuleTypes.ParseJson or RuleTypes.RegexBlock or
                     RuleTypes.StringOp => ExecuteDataBlock(block, record, context),
+                RuleTypes.Script => await ExecuteScriptAsync(rule, block, record, context,
+                    cancellationToken).ConfigureAwait(false),
                 RuleTypes.Dialog => await ExecuteDialogAsync(rule, block, record, context,
                     cancellationToken).ConfigureAwait(false),
                 _ => await ExecuteActionBlockAsync(rule, block, record, context,
@@ -1036,6 +1042,226 @@ public sealed class RuleExecutionService
                 ParentBlockId = block.Id,
                 BranchIndex = selected
             }).ConfigureAwait(false);
+    }
+
+    private const int MaximumScriptOutputBytes = 64 * 1024;
+    private const int MaximumScriptLogPreview = 2000;
+
+    private async Task<SequenceOutcome> ExecuteScriptAsync(Rule rule, StepDefinition block,
+        RunRecord record, ExecutionContext context, CancellationToken cancellationToken)
+    {
+        StepRunRecord step = new()
+        {
+            Id = block.Id,
+            Type = block.Type
+        };
+        string? scriptPath = null;
+        try
+        {
+            if (!_settings.AllowScripts)
+            {
+                throw new CtValueException("script_disabled",
+                    "腳本積木未開啟：請到設定開啟「允許腳本積木（風險自負）」。");
+            }
+            if (!rule.ScriptConsent)
+            {
+                throw new CtValueException("script_consent_required",
+                    "這條捷徑含腳本，必須勾選「我已了解腳本可用我的權限做任何事」。");
+            }
+            string language = PrivacyMasker.GetString(block.Params, "language");
+            string content = PrivacyMasker.GetString(block.Params, "script");
+            string workingDirectory = PrivacyMasker.GetString(block.Params, "workingDir");
+            int timeoutSeconds = Math.Clamp(
+                PrivacyMasker.GetInt(block.Params, "timeoutSeconds", 60), 15, 600);
+            if (language is not ("powershell" or "cmd"))
+            {
+                throw new CtValueException("script_language",
+                    "腳本類型必須是 powershell 或 cmd。");
+            }
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                throw new CtValueException("script_empty", "腳本內容是空的。");
+            }
+
+            SaveCheckpoint(rule, record, context, "inAction", block.Id, dueAtUtc: null);
+            string root = _paths?.TempDirectory ??
+                          Path.Combine(Path.GetTempPath(), "CustomTrigger", "tmp");
+            Directory.CreateDirectory(root);
+            scriptPath = Path.Combine(root,
+                $"script_{Guid.NewGuid():N}{(language == "cmd" ? ".cmd" : ".ps1")}");
+            await File.WriteAllTextAsync(scriptPath, content, new UTF8Encoding(false),
+                cancellationToken).ConfigureAwait(false);
+
+            ProcessStartInfo startInfo = new()
+            {
+                FileName = language == "cmd" ? "cmd.exe" : "powershell.exe",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            if (language == "cmd")
+            {
+                startInfo.ArgumentList.Add("/d");
+                startInfo.ArgumentList.Add("/c");
+            }
+            else
+            {
+                startInfo.ArgumentList.Add("-NoProfile");
+                startInfo.ArgumentList.Add("-NonInteractive");
+                startInfo.ArgumentList.Add("-ExecutionPolicy");
+                startInfo.ArgumentList.Add("Bypass");
+                startInfo.ArgumentList.Add("-File");
+            }
+            startInfo.ArgumentList.Add(scriptPath);
+            if (!string.IsNullOrWhiteSpace(workingDirectory))
+            {
+                startInfo.WorkingDirectory = workingDirectory;
+            }
+
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            using Process process = new() { StartInfo = startInfo };
+            try
+            {
+                process.Start();
+            }
+            catch (Exception exception) when (exception is System.ComponentModel.Win32Exception
+                                                  or InvalidOperationException)
+            {
+                throw new CtValueException("script_start_failed",
+                    "無法啟動腳本：" + exception.Message);
+            }
+
+            bool timedOut = false;
+            string stdout;
+            string stderr;
+            try
+            {
+                Task<string> stdoutTask = ReadCappedAsync(process.StandardOutput,
+                    MaximumScriptOutputBytes);
+                Task<string> stderrTask = ReadCappedAsync(process.StandardError,
+                    MaximumScriptOutputBytes);
+                Task exitTask = process.WaitForExitAsync(cancellationToken);
+                Task timeoutTask = Task.Delay(TimeSpan.FromSeconds(timeoutSeconds),
+                    cancellationToken);
+                Task finished = await Task.WhenAny(exitTask, timeoutTask).ConfigureAwait(false);
+                timedOut = finished != exitTask;
+                if (timedOut)
+                {
+                    TryKillTree(process);
+                }
+                await exitTask.ConfigureAwait(false);
+                stdout = await stdoutTask.ConfigureAwait(false);
+                stderr = await stderrTask.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                TryKillTree(process);
+                throw;
+            }
+            stopwatch.Stop();
+
+            step.ScriptCommand = content;
+            step.ScriptDurationMs = stopwatch.ElapsedMilliseconds;
+            step.ScriptOutputPreview = Truncate(stdout, MaximumScriptLogPreview);
+            step.Output = Truncate(stdout, 10_000);
+            context.LastOutput = stdout;
+            context.LastValue = CtValue.OfText(stdout);
+            if (timedOut)
+            {
+                step.Result = StepResults.Failed;
+                step.ErrorCode = "timeout";
+                step.Error = $"腳本超過 {timeoutSeconds} 秒，已連同子行程終止。";
+                step.Summary = $"腳本（{language}）：逾時 {timeoutSeconds} 秒，已終止";
+            }
+            else
+            {
+                step.ScriptExitCode = process.ExitCode;
+                if (process.ExitCode == 0)
+                {
+                    step.Result = StepResults.Ok;
+                    step.Summary =
+                        $"腳本（{language}）：離開碼 0，{stopwatch.ElapsedMilliseconds} ms，" +
+                        $"輸出 {stdout.Length:N0} 字元";
+                }
+                else
+                {
+                    step.Result = StepResults.Failed;
+                    step.ErrorCode = "script_exit";
+                    step.Error = $"腳本離開碼 {process.ExitCode}。" +
+                                 (string.IsNullOrWhiteSpace(stderr)
+                                     ? ""
+                                     : " stderr：" + Truncate(stderr, 500));
+                    step.Summary = $"腳本（{language}）：離開碼 {process.ExitCode}";
+                    context.HasFailure = true;
+                }
+            }
+        }
+        catch (CtValueException exception)
+        {
+            step.Result = StepResults.Failed;
+            step.ErrorCode = exception.Code;
+            step.Error = exception.Message;
+            step.Summary = "腳本未執行";
+            context.HasFailure = true;
+        }
+        finally
+        {
+            if (scriptPath is not null)
+            {
+                try
+                {
+                    File.Delete(scriptPath);
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+        CopyIterationContext(step, context);
+        record.Steps.Add(step);
+        return step.Result == StepResults.Failed
+            ? SequenceOutcome.Failed
+            : SequenceOutcome.Success;
+    }
+
+    private static async Task<string> ReadCappedAsync(StreamReader reader, int limit)
+    {
+        char[] buffer = new char[4096];
+        StringBuilder builder = new();
+        while (builder.Length < limit)
+        {
+            int read = await reader.ReadAsync(buffer.AsMemory(0,
+                Math.Min(buffer.Length, limit - builder.Length))).ConfigureAwait(false);
+            if (read == 0)
+            {
+                break;
+            }
+            builder.Append(buffer, 0, read);
+        }
+        return builder.ToString();
+    }
+
+    private static void TryKillTree(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+        }
     }
 
     private async Task<SequenceOutcome> ExecuteDialogAsync(Rule rule, StepDefinition block,

@@ -8,6 +8,7 @@ namespace CustomTrigger;
 public partial class SettingsWindow : Window
 {
     private readonly AppController _controller;
+    private bool _initializing = true;
 
     public SettingsWindow(AppController controller)
     {
@@ -23,8 +24,10 @@ public partial class SettingsWindow : Window
         LogLevelCombo.SelectedIndex = settings.LogLevel == "verbose" ? 1 : 0;
         RetentionTextBox.Text = settings.LogRetentionDays.ToString();
         HistoryLimitTextBox.Text = settings.HistoryLimit.ToString();
+        AllowScriptsCheckBox.IsChecked = settings.AllowScripts;
         DataPathText.Text = controller.Paths.DataDirectory;
         UpdateTimestampWarning();
+        _initializing = false;
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -50,6 +53,7 @@ public partial class SettingsWindow : Window
                            "normal";
         updated.LogRetentionDays = retention;
         updated.HistoryLimit = historyLimit;
+        updated.AllowScripts = AllowScriptsCheckBox.IsChecked == true;
         try
         {
             _controller.SaveSettings(updated);
@@ -66,6 +70,29 @@ public partial class SettingsWindow : Window
     private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
 
     private void LogTimestamp_Changed(object sender, RoutedEventArgs e) => UpdateTimestampWarning();
+
+    private void AllowScripts_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+        if (AllowScriptsCheckBox.IsChecked != true)
+        {
+            return;
+        }
+        MessageBoxResult answer = MessageBox.Show(this,
+            "腳本可以用你的權限讀寫任何檔案、連網、執行任何程式；CustomTrigger 無法限制內容。" +
+            Environment.NewLine + Environment.NewLine + "確定要開啟腳本積木嗎？",
+            "開啟腳本積木", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
+        if (answer == MessageBoxResult.OK)
+        {
+            return;
+        }
+        _initializing = true;
+        AllowScriptsCheckBox.IsChecked = false;
+        _initializing = false;
+    }
 
     private void UpdateTimestampWarning()
     {

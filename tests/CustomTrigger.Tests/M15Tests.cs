@@ -193,8 +193,8 @@ internal static partial class Program
             .Any(item => item.Type == RuleTypes.OpenFolder),
             "Chinese block search must work.");
         True(!BlockCatalog.Search("script", BlockCatalog.ActionCategory).Any() &&
-             BlockCatalog.Search("script", BlockCatalog.ScriptCategory).Single().IsAvailable == false,
-            "Script must match only the disabled future feature.");
+             BlockCatalog.Search("script", BlockCatalog.ScriptCategory).Single().IsAvailable,
+            "Script lives in its own category and is available behind the setting.");
         True(M15DesignSystem.IsUnavailableMilestoneQuery("腳本") &&
              M15DesignSystem.IsUnavailableMilestoneQuery("data"),
             "Unreleased milestones need a dedicated empty-result message.");

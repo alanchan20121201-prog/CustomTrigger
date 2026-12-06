@@ -56,6 +56,15 @@
                                    Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,10,0,0" />
                     </StackPanel>
                 </GroupBox>
+                <GroupBox Header="進階（風險自負）" Padding="14" Margin="0,14,0,0">
+                    <StackPanel>
+                        <CheckBox x:Name="AllowScriptsCheckBox" Content="允許腳本積木（預設關）"
+                                  AutomationProperties.Name="允許腳本積木，預設關"
+                                  Checked="AllowScripts_Changed" />
+                        <TextBlock Text="腳本可用你的權限讀寫任何檔案、連網、執行任何程式；CustomTrigger 無法限制內容。開啟後，每條含腳本的捷徑仍需個別勾選同意。"
+                                   Foreground="#B42318" TextWrapping="Wrap" Margin="22,5,0,0" />
+                    </StackPanel>
+                </GroupBox>
                 <GroupBox Header="本機資料" Padding="14" Margin="0,14,0,0">
                     <StackPanel>
                         <TextBlock x:Name="DataPathText" TextWrapping="Wrap" />

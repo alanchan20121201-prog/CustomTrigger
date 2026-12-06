@@ -35,6 +35,12 @@ internal static class Program
         await RunAsync("variable missing at runtime fails the block",
             TestMissingVariableAsync);
         await RunAsync("menu choice variable inside its branch (V-067)", TestMenuChoiceAsync);
+        await RunAsync("ctrule round-trip keeps blocks and disables (V-075/V-076)",
+            TestPackageRoundTripAsync);
+        await RunAsync("ctrule rejects foreign files", TestPackageRejectsForeignFiles);
+        await RunAsync("script blocks need the global switch and per-rule consent (V-068/V-069)",
+            TestScriptValidation);
+        await RunAsync("engine refuses scripts when the switch is off", TestScriptRefusalAsync);
 
         Console.WriteLine();
         Console.WriteLine($"M3 headless engine tests: {_passed} passed, {Failures.Count} failed");
@@ -317,6 +323,125 @@ internal static class Program
         Equal("B", bodies[0]);
     }
 
+    private static Task TestPackageRoundTripAsync()
+    {
+        Rule original = MinimalRule("r_export");
+        original.Name = "匯出測試";
+        original.ScriptConsent = true;
+        original.Steps =
+        [
+            new StepDefinition
+            {
+                Id = "b_repeat",
+                Type = RuleTypes.Repeat,
+                Params = new JsonObject { ["count"] = 2 },
+                Body =
+                [
+                    SetVar("b_set", "名字", new JsonObject { ["literal"] = "小華" }),
+                    Notify("b_notify", "問候", new JsonObject { ["variable"] = "名字" })
+                ]
+            }
+        ];
+
+        string json = RulePackageService.Export([original]);
+        RuleImportResult imported = RulePackageService.Import(json);
+        True(imported.IsValid, imported.Error ?? "import should succeed");
+        Equal(1, imported.Rules.Count);
+        Rule rule = imported.Rules[0];
+        True(rule.Id != original.Id, "imported rule gets a new id");
+        False(rule.Enabled, "imported rule is disabled");
+        False(rule.ScriptConsent, "imported script consent is cleared");
+        Equal(1, rule.Blocks.Count);
+        Equal(RuleTypes.Repeat, rule.Blocks[0].Type);
+        Equal(2, rule.Blocks[0].Body.Count);
+        Equal("名字", rule.Blocks[0].Body[0].Params["name"]!.ToString());
+        Equal("名字", rule.Blocks[0].Body[1].Params["body"]!["variable"]!.ToString());
+        True(rule.Blocks[0].Id != original.Blocks[0].Id, "block ids are regenerated");
+        return Task.CompletedTask;
+    }
+
+    private static Task TestPackageRejectsForeignFiles()
+    {
+        True(!RulePackageService.Import("not json").IsValid, "garbage rejected");
+        True(!RulePackageService.Import("""{"format":"SomethingElse","formatVersion":1,"rules":[]}""")
+            .IsValid, "foreign format rejected");
+        True(!RulePackageService.Import(
+                """{"format":"CustomTrigger.Rules","formatVersion":99,"rules":[]}""").IsValid,
+            "unknown version rejected");
+        return Task.CompletedTask;
+    }
+
+    private static Task TestScriptValidation()
+    {
+        Rule scripted = MinimalRule("r_script");
+        scripted.Steps =
+        [
+            new StepDefinition
+            {
+                Id = "b_script",
+                Type = RuleTypes.Script,
+                Params = new JsonObject
+                {
+                    ["language"] = "powershell",
+                    ["script"] = "Write-Output 'hi'",
+                    ["timeoutSeconds"] = 60
+                }
+            }
+        ];
+
+        ValidationResult off = RuleValidator.Validate(scripted, allowScripts: false);
+        True(!off.IsValid, "script rule rejected while the switch is off");
+        True(off.Errors.Any(error => error.Contains("腳本積木未開啟")),
+            "switch-off error explains the setting");
+
+        ValidationResult noConsent = RuleValidator.Validate(scripted, allowScripts: true);
+        True(!noConsent.IsValid, "script rule rejected without per-rule consent");
+        True(noConsent.Errors.Any(error => error.Contains("勾選")),
+            "consent error is explicit");
+
+        scripted.ScriptConsent = true;
+        True(RuleValidator.Validate(scripted, allowScripts: true).IsValid,
+            "script rule validates with switch and consent");
+
+        Rule badLanguage = scripted.Clone();
+        badLanguage.Steps[0].Params["language"] = "python";
+        True(!RuleValidator.Validate(badLanguage, allowScripts: true).IsValid,
+            "unsupported script language rejected");
+
+        Rule badTimeout = scripted.Clone();
+        badTimeout.Steps[0].Params["timeoutSeconds"] = 5;
+        True(!RuleValidator.Validate(badTimeout, allowScripts: true).IsValid,
+            "timeout below 15 seconds rejected");
+        return Task.CompletedTask;
+    }
+
+    private static async Task TestScriptRefusalAsync()
+    {
+        using TempArea area = new("script-off");
+        RuleExecutionService execution = NewExecution(area, new ScriptedRunner((_, _) =>
+            Task.FromResult(ActionExecutionResult.Ok())));
+
+        Rule rule = MinimalRule("r_script_off");
+        rule.ScriptConsent = true;
+        rule.Steps =
+        [
+            new StepDefinition
+            {
+                Id = "b_script",
+                Type = RuleTypes.Script,
+                Params = new JsonObject
+                {
+                    ["language"] = "powershell",
+                    ["script"] = "Write-Output 'hi'",
+                    ["timeoutSeconds"] = 60
+                }
+            }
+        ];
+        RunRecord record = await execution.ExecuteManualAsync(rule);
+        Equal(RunResults.Failed, record.Result);
+        Equal("invalid_rule", record.Steps[0].ErrorCode);
+    }
+
     private static Rule MinimalRule(string id) => new()
     {
         Id = id,
@@ -381,6 +506,14 @@ internal static class Program
     private static void True(bool condition, string label)
     {
         if (!condition)
+        {
+            throw new InvalidOperationException(label);
+        }
+    }
+
+    private static void False(bool condition, string label)
+    {
+        if (condition)
         {
             throw new InvalidOperationException(label);
         }

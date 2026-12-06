@@ -15,7 +15,8 @@ public static class RuleValidator
     ];
 
     public static ValidationResult Validate(Rule rule, Func<string, bool>? hotkeyAvailability = null,
-        bool checkFileSystem = false, IReadOnlyList<Rule>? siblingRules = null)
+        bool checkFileSystem = false, IReadOnlyList<Rule>? siblingRules = null,
+        bool allowScripts = false)
     {
         ValidationResult result = new();
         if (string.IsNullOrWhiteSpace(rule.Name))
@@ -39,6 +40,7 @@ public static class RuleValidator
             atRoot: true, checkFileSystem);
         ValidateTerminalActions(rule, result);
         ValidateVariables(rule, result);
+        ValidateScripts(rule, allowScripts, result);
         if (rule.Trigger.Type == RuleTypes.Hotkey && rule.Blocks.Count > 1)
         {
             result.AddWarning("快捷鍵捷徑可包含多塊；請確認每塊都可安全且可預期地執行。");
@@ -695,6 +697,24 @@ public static class RuleValidator
                 }
                 break;
             }
+            case RuleTypes.Script:
+            {
+                string language = GetString(parameters, "language");
+                if (language is not ("powershell" or "cmd"))
+                {
+                    result.AddError("腳本類型必須是 powershell 或 cmd。", id, path);
+                }
+                if (string.IsNullOrWhiteSpace(GetString(parameters, "script")))
+                {
+                    result.AddError("腳本內容不能是空的。", id, path);
+                }
+                int timeoutSeconds = GetInt(parameters, "timeoutSeconds", 60);
+                if (timeoutSeconds is < 15 or > 600)
+                {
+                    result.AddError("腳本逾時必須是 15–600 秒。", id, path);
+                }
+                break;
+            }
             case RuleTypes.Stop:
                 break;
         }
@@ -973,6 +993,23 @@ public static class RuleValidator
         catch (Exception exception) when (exception is InvalidOperationException or FormatException)
         {
             return parameters[key]?.ToString() ?? "";
+        }
+    }
+
+    private static void ValidateScripts(Rule rule, bool allowScripts, ValidationResult result)
+    {
+        if (!BlockEditorModel.Flatten(rule.Blocks).Any(block => block.Type == RuleTypes.Script))
+        {
+            return;
+        }
+        if (!allowScripts)
+        {
+            result.AddError(
+                "腳本積木未開啟：請到設定開啟「允許腳本積木（風險自負）」，再儲存含腳本的捷徑。");
+        }
+        if (!rule.ScriptConsent)
+        {
+            result.AddError("含腳本的捷徑必須勾選「我已了解腳本可用我的權限做任何事」才能儲存。");
         }
     }
 
